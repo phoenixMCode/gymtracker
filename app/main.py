@@ -11,8 +11,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
+from urllib.parse import urlparse
 
-from app.config import get_settings
+from app.config import get_settings, validate_configuration
+from app import auth
 from app.database import connect, migrate, transaction
 from app.schema import MIGRATIONS
 from app.muscles import muscle_map, set_muscles, recommend_substitutions
@@ -33,13 +35,15 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
+    validate_configuration(settings)
     if not settings.database_url:
         settings.database_path.parent.mkdir(parents=True, exist_ok=True)
-    settings.media_path.mkdir(parents=True, exist_ok=True)
+    if not settings.cloud_mode:
+        settings.media_path.mkdir(parents=True, exist_ok=True)
     with connect(settings.database_target) as database:
         migrate(database, MIGRATIONS)
-        if not database.execute("SELECT 1 FROM split_templates LIMIT 1").fetchone():
-            with transaction(database):
+        with transaction(database):
+            if not database.execute("SELECT 1 FROM split_templates LIMIT 1").fetchone():
                 install_baseline(database)
     yield
 
@@ -47,18 +51,42 @@ async def lifespan(application: FastAPI):
 app = FastAPI(title="Private Workout Server", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     TrustedHostMiddleware,
-    allowed_hosts=os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(","),
+    allowed_hosts=os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") + ([urlparse(settings.app_url).hostname] if settings.app_url else []),
 )
 
 
 @app.middleware("http")
 async def restrict_clients(request: Request, call_next):
-    allowed = os.getenv("ALLOWED_CLIENT_IPS", "127.0.0.1,::1,testclient").split(",")
-    if request.client is None or request.client.host not in allowed:
-        return PlainTextResponse("Forbidden", status_code=403)
+    session = None
+    request.state.cloud_mode = settings.cloud_mode
+    if settings.cloud_mode:
+        if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
+            origin = request.headers.get('origin')
+            if origin and origin != settings.app_url:
+                return PlainTextResponse('Forbidden origin', status_code=403)
+        public = request.url.path in {'/login', '/health'} or request.url.path.startswith('/static/')
+        if not public:
+            try:
+                allowed, session = await auth.authenticate(settings, request)
+            except HTTPException as error:
+                return PlainTextResponse(error.detail, status_code=error.status_code)
+            if not allowed:
+                response = RedirectResponse('/login', status_code=303)
+                auth.clear_session(response)
+                response.headers['Cache-Control'] = 'no-store'
+                return response
+    else:
+        allowed = os.getenv("ALLOWED_CLIENT_IPS", "127.0.0.1,::1,testclient").split(",")
+        if request.client is None or request.client.host not in allowed:
+            return PlainTextResponse("Forbidden", status_code=403)
     response = await call_next(request)
+    if session and request.url.path != '/logout':
+        auth.set_session(response, session)
     # Revalidate bundled assets and avoid caching private, changing workout pages.
     response.headers['Cache-Control'] = 'no-cache' if request.url.path.startswith('/static/') else 'no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Referrer-Policy'] = 'same-origin'
     return response
 
 
@@ -73,8 +101,49 @@ def csrf_token(request: Request) -> str:
 
 
 def validate_csrf(request: Request, submitted: str) -> None:
-    if not submitted or submitted != request.cookies.get("csrf_token"):
-        raise HTTPException(status_code=403, detail="Invalid CSRF token")
+    auth.validate_csrf(request, submitted)
+
+
+@app.get('/login', response_class=HTMLResponse)
+def login_page(request: Request):
+    if not settings.cloud_mode:
+        return RedirectResponse('/', status_code=303)
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, 'login.html', {'csrf_token': token})
+    response.set_cookie('csrf_token', token, httponly=True, secure=True, samesite='strict')
+    return response
+
+
+@app.post('/login')
+async def login(request: Request, email: str = Form(), password: str = Form(), csrf_token_value: str = Form(alias='csrf_token')):
+    if not settings.cloud_mode:
+        raise HTTPException(404)
+    validate_csrf(request, csrf_token_value)
+    session = await auth.auth_request(settings, 'POST', 'token?grant_type=password',
+                                      payload={'email': email, 'password': password})
+    if not session or not auth.is_owner(settings, session.get('user')):
+        return templates.TemplateResponse(request, 'login.html', {
+            'csrf_token': csrf_token_value, 'error': 'Unable to sign in with this account.'}, status_code=401)
+    response = RedirectResponse('/', status_code=303)
+    auth.set_session(response, session)
+    response.set_cookie('csrf_token', secrets.token_urlsafe(32), httponly=True, secure=True, samesite='strict')
+    return response
+
+
+@app.get('/account', response_class=HTMLResponse)
+def account(request: Request):
+    return templates.TemplateResponse(request, 'account.html', {'csrf_token': csrf_token(request)})
+
+
+@app.post('/logout')
+async def logout(request: Request, csrf_token_value: str = Form(alias='csrf_token')):
+    validate_csrf(request, csrf_token_value)
+    if settings.cloud_mode and request.cookies.get(auth.ACCESS):
+        await auth.auth_request(settings, 'POST', 'logout?scope=local', token=request.cookies[auth.ACCESS])
+    response = RedirectResponse('/login', status_code=303)
+    auth.clear_session(response)
+    response.delete_cookie('csrf_token')
+    return response
 
 
 def workout_redirect(session_id: int) -> RedirectResponse:
@@ -165,7 +234,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
         "planned":planned, "targets_by_exercise": {substitutions.get(item["exercise_id"], item["exercise_id"]): item for item in planned},
     })
     if not request.cookies.get("csrf_token"):
-        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+        response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
     return response
 
 
@@ -239,7 +308,7 @@ def program(request: Request, exercise_day: int | None = None, exercise_notice: 
         "active_split":active_split,"split_days":split_days,"template_exercises":template_exercises,
     })
     if not request.cookies.get("csrf_token"):
-        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+        response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
     return response
 
 
@@ -520,7 +589,7 @@ def videos(request: Request, set_id: int | None = None) -> HTMLResponse:
         "page_title":"Videos", "videos":rows, "sets":sets, "selected_set":selected_set, "csrf_token":token,
     })
     if not request.cookies.get("csrf_token"):
-        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+        response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
     return response
 
 
@@ -638,7 +707,7 @@ def history(request: Request) -> HTMLResponse:
     token = csrf_token(request)
     response = templates.TemplateResponse(request, "history.html", {"page_title": "History", "sessions": sessions, "session_sets": session_sets, "csrf_token": token})
     if not request.cookies.get("csrf_token"):
-        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+        response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
     return response
 
 
@@ -671,7 +740,7 @@ def coaching(request: Request) -> HTMLResponse:
         "page_title": "Coaching", "exercises": exercises, "proposals": proposals, "csrf_token": token,
     })
     if not request.cookies.get("csrf_token"):
-        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+        response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
     return response
 
 
@@ -746,7 +815,7 @@ def overview(request: Request) -> HTMLResponse:
         "page_title": "Overview", "snapshot":snapshot, "review":review, "featured":featured, "split_plan": split_plan, "summary": summary, "weight_history": weight_history, "csrf_token": token,
     })
     if not request.cookies.get("csrf_token"):
-        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+        response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
     return response
 
 
@@ -820,7 +889,7 @@ def coaching_chat(request: Request) -> HTMLResponse:
         "page_title": "Coach chat", "messages": messages, "csrf_token": token,
     })
     if not request.cookies.get("csrf_token"):
-        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+        response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
     return response
 
 

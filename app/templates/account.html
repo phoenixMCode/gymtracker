@@ -1,0 +1,4 @@
+{% extends 'layout.html' %}
+{% block content %}<h1>Account</h1><form method="post" action="/logout">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Sign out</button>
+</form>{% endblock %}

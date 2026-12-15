@@ -1,4 +1,5 @@
 {% set path = request.url.path %}
+{% if request.state.cloud_mode %}<p class="shell"><a href="/account">Account</a></p>{% endif %}
 <nav class="tabs" aria-label="Primary navigation">
     <a href="/overview" class="{{ 'active' if path == '/overview' else '' }}" aria-label="Overview" {% if path == '/overview' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z"/></svg><span>Overview</span></a>
     <a href="/progress" class="{{ 'active' if path == '/progress' else '' }}" aria-label="Progress" {% if path == '/progress' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 4 2 5-7"/></svg><span>Progress</span></a>

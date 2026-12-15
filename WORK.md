@@ -244,3 +244,8 @@
 - Added private-schema PostgreSQL adapter, transactional migrations, explicit packaging and dual-database SQL fixes; retained SQLite defaults.
 - Validation: existing 70 tests pass; 2 PostgreSQL adapter/integration checks pass against disposable local PGlite, including migrations, rollback, idempotent sets, baseline, RLS and primary pages. Added GitHub CI with PostgreSQL 17.
 - Next: owner authentication and optional PC features. No real database or remote schema accessed.
+
+### 2026-12-15 - Cloud step 2: owner authentication
+- Added validated cloud configuration, owner UUID enforcement with Supabase Auth, secure HTTP-only session cookies, refresh/logout, CSRF and origin checks. Local network allowlist remains the default.
+- Validation: 76 passed, 1 PostgreSQL integration test skipped in this local-only run; added login, unauthorized routes, wrong owner, refresh, logout and outage tests. PostgreSQL integration was validated in step 1.
+- No credentials stored in source; no live service restarted.
