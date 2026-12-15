@@ -105,8 +105,9 @@ async def restrict_clients(request: Request, call_next):
     return response
 
 
-app.mount("/static", StaticFiles(directory="app/static"), name="static")
-templates = Jinja2Templates(directory="app/templates")
+APP_DIRECTORY = Path(__file__).resolve().parent
+app.mount("/static", StaticFiles(directory=APP_DIRECTORY / 'static'), name="static")
+templates = Jinja2Templates(directory=APP_DIRECTORY / 'templates')
 templates.env.filters['phase_details'] = json.loads
 
 

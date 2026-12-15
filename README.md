@@ -2,6 +2,9 @@
 
 Local, single-user workout dashboard specified in `Workout_Server_Plan.md`.
 
+Cloud tracking setup (Render Free + Supabase Free, optional PC coaching, PC-only
+videos): see [docs/cloud-setup.md](docs/cloud-setup.md). Local mode stays the default.
+
 ## Development
 
 Python 3.12 is required.

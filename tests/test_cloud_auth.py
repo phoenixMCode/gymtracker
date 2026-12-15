@@ -3,7 +3,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from app import auth
-from app.config import validate_configuration
+from app.config import validate_configuration, get_settings
 import app.main as main
 
 
@@ -19,6 +19,23 @@ def cloud_client(monkeypatch):
 def test_cloud_requires_postgres_and_auth_configuration():
     with pytest.raises(ValueError, match='DATABASE_URL'):
         validate_configuration(replace(main.settings, cloud_mode=True))
+
+
+def test_render_configuration_requires_tls_and_uses_service_origin(monkeypatch):
+    monkeypatch.setenv('RENDER', 'true')
+    with pytest.raises(ValueError, match='APP_MODE'):
+        validate_configuration(main.settings)
+    monkeypatch.setenv('RENDER_EXTERNAL_URL', 'https://gymtracker.onrender.com')
+    monkeypatch.delenv('APP_URL', raising=False)
+    assert get_settings().app_url == 'https://gymtracker.onrender.com'
+    configured = replace(main.settings, cloud_mode=True, database_url='postgresql://example/db?sslmode=require',
+        supabase_url='https://example.supabase.co', supabase_key='publishable', owner_user_id='owner',
+        app_url='https://gymtracker.onrender.com')
+    validate_configuration(configured)
+    with pytest.raises(ValueError, match='sslmode'):
+        validate_configuration(replace(configured, database_url='postgresql://example/db'))
+    with pytest.raises(ValueError, match='OWNER_USER_ID'):
+        validate_configuration(replace(configured, owner_user_id=''))
 
 
 def test_all_private_routes_require_login(cloud_client):

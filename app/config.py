@@ -39,7 +39,7 @@ def get_settings() -> Settings:
         supabase_url=os.getenv('SUPABASE_URL', '').rstrip('/'),
         supabase_key=os.getenv('SUPABASE_PUBLISHABLE_KEY', ''),
         owner_user_id=os.getenv('OWNER_USER_ID', ''),
-        app_url=os.getenv('APP_URL', '').rstrip('/'),
+        app_url=os.getenv('APP_URL', os.getenv('RENDER_EXTERNAL_URL', '')).rstrip('/'),
         worker_token=os.getenv('PC_WORKER_TOKEN', ''),
         pc_dashboard_url=os.getenv('PC_DASHBOARD_URL', '').rstrip('/'),
     )

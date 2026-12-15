@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: gymtracker
+    runtime: python
+    plan: free
+    branch: main
+    autoDeployTrigger: off
+    buildCommand: python -m pip install .
+    startCommand: python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: APP_MODE
+        value: cloud
+      - key: DISPLAY_TIMEZONE
+        value: America/Toronto
+      - key: SUPABASE_URL
+        value: https://lbtlofvhzhztqtegdhnn.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: OWNER_USER_ID
+        sync: false
+# No Render database, paid worker, persistent disk, or cloud video storage.
+# Optional PC_WORKER_TOKEN and PC_DASHBOARD_URL are entered in Render settings.
