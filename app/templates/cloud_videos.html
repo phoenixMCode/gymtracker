@@ -1,0 +1,7 @@
+{% extends 'layout.html' %}
+{% block content %}<h1>Videos on your PC</h1><section class="card">
+<p>Your videos stay on your PC. Cloud video uploads and playback are disabled.</p>
+{% if pc_dashboard_url %}<a class="button" href="{{ pc_dashboard_url }}/videos" rel="noreferrer">Open PC video library</a>
+<p class="muted">Your PC must be awake, its local dashboard running, and your phone connected through Tailscale. This opens the existing local library.</p>
+{% else %}<p class="muted">Open your existing private PC dashboard to view or upload videos when your PC is online.</p>{% endif %}
+<a href="/">Continue workout tracking</a></section>{% endblock %}

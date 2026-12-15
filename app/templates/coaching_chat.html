@@ -11,6 +11,7 @@
   {% include 'nav.html' %}
   <main class="shell chat-shell">
     <header class="page-header"><div><p class="eyebrow"><a href="/coaching">Coaching</a></p><h1>Coach chat</h1></div></header>
+    {% include 'pc_coach_status.html' %}
     <section class="chat-log" aria-live="polite">
       {% if messages %}
       {% for message in messages %}
@@ -24,7 +25,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <label for="coach_question">Question</label>
       <textarea id="coach_question" name="message" rows="3" maxlength="2000" required placeholder="How should I approach my next deadlift session?"></textarea>
-      <button class="primary" type="submit">Ask coach</button>
+      <button class="primary" type="submit" {% if request.state.cloud_mode and (not pc_status.online or pc_status.pending) %}disabled{% endif %}>Ask coach</button>
     </form>
   </main>
   <script>

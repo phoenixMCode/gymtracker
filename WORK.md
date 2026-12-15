@@ -249,3 +249,8 @@
 - Added validated cloud configuration, owner UUID enforcement with Supabase Auth, secure HTTP-only session cookies, refresh/logout, CSRF and origin checks. Local network allowlist remains the default.
 - Validation: 76 passed, 1 PostgreSQL integration test skipped in this local-only run; added login, unauthorized routes, wrong owner, refresh, logout and outage tests. PostgreSQL integration was validated in step 1.
 - No credentials stored in source; no live service restarted.
+
+### 2026-12-15 - Cloud step 3: optional PC features
+- Added authenticated outbound PC coaching worker with bounded jobs, leases, expiry, validated results and duplicate-result protection. Tracking does not wait for Ollama; cloud UI shows PC availability.
+- Cloud blocks all video uploads, mutation and file routes before reading upload bodies. Videos remain in the existing private PC library, optionally linked by PC_DASHBOARD_URL.
+- Validation: full SQLite/PostgreSQL suite 82 passed; subsequent focused auth/video/worker tests 13 passed after adding worker-client coverage. No PC process or media file changed.

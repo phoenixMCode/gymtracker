@@ -14,6 +14,7 @@ from app.training import get_or_create_session, log_set, complete_session, updat
 from app.muscles import set_muscles
 from app.postgres import translate
 import app.main as main
+from app import pc_jobs
 
 
 def test_sql_translation_preserves_literals():
@@ -53,6 +54,11 @@ def test_postgres_migrations_workouts_and_pages(postgres_url, monkeypatch):
             assert update_session_totals(db, session['id'])['work_set_count'] == 1
         assert db.execute("SELECT COUNT(*) FROM muscle_groups WHERE lower(name)='chest' AND kind='group'").fetchone()[0] == 1
         assert db.execute("SELECT COUNT(*) FROM pg_tables WHERE schemaname='gymtracker' AND NOT rowsecurity AND tablename<>'schema_migrations'").fetchone()[0] == 0
+        pc_jobs.poll(db, True)
+        job_id = pc_jobs.enqueue(db, 'chat', {}, 'How should I train?')
+        job = pc_jobs.poll(db, True)
+        pc_jobs.finish(db, job_id, job['lease'], 'Keep your effort steady.')
+        assert not pc_jobs.status(db)['pending']
     monkeypatch.setattr(main, 'settings', replace(main.settings, database_url=postgres_url))
     with TestClient(main.app) as client:
         for path in ['/', '/overview', '/program', '/history', '/progress', '/coaching', '/coaching/chat', '/videos', '/export/workout-history']:

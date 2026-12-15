@@ -1,0 +1,10 @@
+{% if request.state.cloud_mode %}
+<section class="card" role="status">
+<p>{{ 'PC coach online' if pc_status.online else 'PC coach offline — workout tracking is available.' }}</p>
+{% if pc_status.pending %}<p>Your PC is working on your request. This page will refresh when you are not editing a message.</p>{% endif %}
+{% if pc_status.error %}<p>{{ pc_status.error }}</p>{% endif %}
+</section>
+{% if pc_status.pending %}<script>
+setTimeout(() => { if (!document.querySelector('textarea:focus') && !document.querySelector('textarea')?.value) location.reload(); }, 5000);
+</script>{% endif %}
+{% endif %}

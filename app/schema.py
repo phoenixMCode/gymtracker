@@ -139,3 +139,9 @@ MIGRATIONS[10] = (
     "CREATE TABLE session_exercises (session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, exercise_id INTEGER NOT NULL REFERENCES exercises(id), added_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY(session_id,exercise_id))",
     "CREATE TABLE exercise_tag_reviews (exercise_id INTEGER PRIMARY KEY REFERENCES exercises(id), status TEXT NOT NULL, notes TEXT NOT NULL, sources_json TEXT NOT NULL DEFAULT '[]', reviewed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))",
 )
+
+MIGRATIONS[11] = (
+    "CREATE TABLE pc_worker (name TEXT PRIMARY KEY, last_seen REAL NOT NULL, ready INTEGER NOT NULL CHECK(ready IN (0,1)))",
+    "CREATE TABLE coaching_jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('chat','proposal')), context_json TEXT NOT NULL, question TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('queued','running','succeeded','failed')), created_at REAL NOT NULL, deadline REAL NOT NULL, lease TEXT, error TEXT)",
+    "CREATE INDEX coaching_jobs_pending ON coaching_jobs(state,created_at)",
+)

@@ -15,6 +15,8 @@ from urllib.parse import urlparse
 
 from app.config import get_settings, validate_configuration
 from app import auth
+from app import pc_jobs
+from pydantic import BaseModel, Field, StrictBool
 from app.database import connect, migrate, transaction
 from app.schema import MIGRATIONS
 from app.muscles import muscle_map, set_muscles, recommend_substitutions
@@ -65,7 +67,11 @@ async def restrict_clients(request: Request, call_next):
             if origin and origin != settings.app_url:
                 return PlainTextResponse('Forbidden origin', status_code=403)
         public = request.url.path in {'/login', '/health'} or request.url.path.startswith('/static/')
-        if not public:
+        if request.url.path.startswith('/worker/'):
+            expected = 'Bearer ' + settings.worker_token
+            if not settings.worker_token or not secrets.compare_digest(request.headers.get('authorization', ''), expected):
+                return PlainTextResponse('Unauthorized worker', status_code=401)
+        elif not public:
             try:
                 allowed, session = await auth.authenticate(settings, request)
             except HTTPException as error:
@@ -75,6 +81,15 @@ async def restrict_clients(request: Request, call_next):
                 auth.clear_session(response)
                 response.headers['Cache-Control'] = 'no-store'
                 return response
+        if request.url.path == '/videos' and request.method == 'GET':
+            response = templates.TemplateResponse(request, 'cloud_videos.html', {
+                'page_title': 'Videos on your PC', 'pc_dashboard_url': settings.pc_dashboard_url})
+            response.headers['Cache-Control'] = 'no-store'
+            if session:
+                auth.set_session(response, session)
+            return response
+        if request.url.path.startswith('/videos'):
+            return PlainTextResponse('Videos are stored and served only on your PC.', status_code=403)
     else:
         allowed = os.getenv("ALLOWED_CLIENT_IPS", "127.0.0.1,::1,testclient").split(",")
         if request.client is None or request.client.host not in allowed:
@@ -158,6 +173,36 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+class WorkerPoll(BaseModel):
+    ready: StrictBool
+
+
+class WorkerResult(BaseModel):
+    lease: str = Field(min_length=20, max_length=100)
+    result: str | dict | None = None
+    failed: StrictBool = False
+
+
+@app.post('/worker/poll')
+def worker_poll(payload: WorkerPoll):
+    if not settings.cloud_mode:
+        raise HTTPException(404)
+    with connect(settings.database_target) as db:
+        return {'job': pc_jobs.poll(db, payload.ready)}
+
+
+@app.post('/worker/jobs/{job_id}')
+def worker_result(job_id: str, payload: WorkerResult):
+    if not settings.cloud_mode:
+        raise HTTPException(404)
+    with connect(settings.database_target) as db:
+        try:
+            pc_jobs.finish(db, job_id, payload.lease, payload.result, payload.failed)
+        except (ValueError, TypeError, KeyError):
+            raise HTTPException(409, 'Invalid result or expired coaching job') from None
+    return {'ok': True}
+
+
 @app.get("/", response_class=HTMLResponse)
 def today(request: Request, split_day_id: int | None = None, session_id: int | None = None, exercise_id: int | None = None) -> HTMLResponse:
     with connect(settings.database_target) as database:
@@ -174,7 +219,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 'csrf_token': token,
             })
             if not request.cookies.get('csrf_token'):
-                response.set_cookie('csrf_token', token, httponly=True, samesite='strict')
+                response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
             return response
         if session_id is not None:
             session = database.execute("SELECT * FROM sessions WHERE id=? AND status='in_progress'", (session_id,)).fetchone()
@@ -733,11 +778,12 @@ def add_template_exercise(request: Request, csrf_token_value: str = Form(alias="
 @app.get("/coaching", response_class=HTMLResponse)
 def coaching(request: Request) -> HTMLResponse:
     with connect(settings.database_target) as database:
+        pc_status = pc_jobs.status(database) if settings.cloud_mode else None
         exercises = list_exercises(database)
         proposals = [present_proposal(database, row) for row in database.execute("SELECT * FROM coaching_proposals ORDER BY created_at DESC")]
     token = csrf_token(request)
     response = templates.TemplateResponse(request, "coaching.html", {
-        "page_title": "Coaching", "exercises": exercises, "proposals": proposals, "csrf_token": token,
+        "page_title": "Coaching", "exercises": exercises, "proposals": proposals, "csrf_token": token, "pc_status": pc_status,
     })
     if not request.cookies.get("csrf_token"):
         response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
@@ -860,6 +906,12 @@ def ollama_coach(request: Request, csrf_token_value: str = Form(alias="csrf_toke
         context['training_calendar'] = phase_context(database)
         context['program'] = program_context(database)
         context['exercise_classifications'] = [r[0] for r in database.execute('SELECT classification FROM template_exercises WHERE exercise_id=?',(exercise_id,))]
+        if settings.cloud_mode:
+            try:
+                pc_jobs.enqueue(database, 'proposal', context)
+            except ValueError as error:
+                raise HTTPException(503, str(error))
+            return RedirectResponse('/coaching', status_code=303)
         try:
             proposal = propose_json(settings.ollama_base_url, os.getenv("OLLAMA_MODEL", "gym-coach:1"), context)
             validation_state = "valid"
@@ -881,12 +933,13 @@ def ollama_coach(request: Request, csrf_token_value: str = Form(alias="csrf_toke
 @app.get("/coaching/chat", response_class=HTMLResponse)
 def coaching_chat(request: Request) -> HTMLResponse:
     with connect(settings.database_target) as database:
+        pc_status = pc_jobs.status(database) if settings.cloud_mode else None
         messages = database.execute(
             "SELECT * FROM coaching_chat_messages ORDER BY created_at ASC LIMIT 100"
         ).fetchall()
     token = csrf_token(request)
     response = templates.TemplateResponse(request, "coaching_chat.html", {
-        "page_title": "Coach chat", "messages": messages, "csrf_token": token,
+        "page_title": "Coach chat", "messages": messages, "csrf_token": token, "pc_status": pc_status,
     })
     if not request.cookies.get("csrf_token"):
         response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
@@ -926,6 +979,12 @@ def coaching_chat_send(request: Request, csrf_token_value: str = Form(alias="csr
             "active_session": dict(active_session) if active_session else None,
             "recent_chat": [dict(row) for row in reversed(prior)],
         }
+        if settings.cloud_mode:
+            try:
+                pc_jobs.enqueue(database, 'chat', workout_context, question)
+            except ValueError as error:
+                raise HTTPException(503, str(error))
+            return RedirectResponse('/coaching/chat', status_code=303)
         try:
             answer = chat(settings.ollama_base_url, os.getenv("OLLAMA_MODEL", "gym-coach:1"), question, workout_context)
         except Exception:
