@@ -1,0 +1,62 @@
+"""Integration tests run only against an explicitly supplied disposable local DB."""
+import os
+from dataclasses import replace
+from urllib.parse import urlparse
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from app.database import connect, migrate, transaction
+from app.schema import MIGRATIONS
+from app.baseline import install_baseline
+from app.training import get_or_create_session, log_set, complete_session, update_session_totals
+from app.muscles import set_muscles
+from app.postgres import translate
+import app.main as main
+
+
+def test_sql_translation_preserves_literals():
+    assert translate("SELECT '?' AS literal WHERE id=?") == "SELECT '?' AS literal WHERE id=%s"
+
+
+@pytest.fixture
+def postgres_url():
+    url = os.getenv('TEST_POSTGRES_URL')
+    if not url:
+        pytest.skip('Set TEST_POSTGRES_URL to a disposable local PostgreSQL database')
+    assert urlparse(url).hostname in {'127.0.0.1', 'localhost'}, 'Never reset a remote database'
+    with psycopg.connect(url, autocommit=True) as db:
+        db.execute('DROP SCHEMA IF EXISTS gymtracker CASCADE')
+    yield url
+
+
+def test_postgres_migrations_workouts_and_pages(postgres_url, monkeypatch):
+    with connect(postgres_url) as db:
+        migrate(db, MIGRATIONS)
+        migrate(db, MIGRATIONS)
+        with transaction(db):
+            install_baseline(db)
+        day = db.execute('SELECT id FROM split_days ORDER BY id LIMIT 1').fetchone()[0]
+        exercise = db.execute('SELECT id FROM exercises ORDER BY id LIMIT 1').fetchone()[0]
+        with transaction(db):
+            session = get_or_create_session(db, day)
+            performed, created = log_set(db, session['id'], exercise, 5, 100, 'lb', 'pg-once')
+            assert created
+            repeated, created = log_set(db, session['id'], exercise, 5, 100, 'lb', 'pg-once')
+            assert not created and repeated['id'] == performed['id']
+            set_muscles(db, exercise, ['Chest', 'chest'], [])
+        with pytest.raises(psycopg.errors.ForeignKeyViolation), transaction(db):
+            db.execute('INSERT INTO session_exercises(session_id,exercise_id) VALUES (?,?)', (-1, exercise))
+        with transaction(db):
+            complete_session(db, session['id'])
+            assert update_session_totals(db, session['id'])['work_set_count'] == 1
+        assert db.execute("SELECT COUNT(*) FROM muscle_groups WHERE lower(name)='chest' AND kind='group'").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM pg_tables WHERE schemaname='gymtracker' AND NOT rowsecurity AND tablename<>'schema_migrations'").fetchone()[0] == 0
+    monkeypatch.setattr(main, 'settings', replace(main.settings, database_url=postgres_url))
+    with TestClient(main.app) as client:
+        for path in ['/', '/overview', '/program', '/history', '/progress', '/coaching', '/coaching/chat', '/videos', '/export/workout-history']:
+            response = client.get(path)
+            assert response.status_code == 200, (path, response.text[:200])
+        response = client.get(f'/?split_day_id={day}')
+        assert response.status_code == 200

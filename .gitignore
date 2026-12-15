@@ -13,3 +13,6 @@ imports/
 .backup/
 .pytest_cache/
 .coverage
+*.egg-info/
+build/
+dist/

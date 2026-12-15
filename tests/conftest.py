@@ -11,6 +11,6 @@ def isolated_application_data(tmp_path, monkeypatch):
     database = tmp_path / 'test.sqlite3'
     media = tmp_path / 'media'
     media.mkdir()
-    monkeypatch.setattr(main,'settings',replace(main.settings,database_path=database,media_path=media))
+    monkeypatch.setattr(main,'settings',replace(main.settings,database_path=database,media_path=media,database_url=""))
     with connect(database) as db:
         migrate(db,MIGRATIONS)

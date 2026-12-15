@@ -33,9 +33,10 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    settings.database_path.parent.mkdir(parents=True, exist_ok=True)
+    if not settings.database_url:
+        settings.database_path.parent.mkdir(parents=True, exist_ok=True)
     settings.media_path.mkdir(parents=True, exist_ok=True)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         migrate(database, MIGRATIONS)
         if not database.execute("SELECT 1 FROM split_templates LIMIT 1").fetchone():
             with transaction(database):
@@ -77,7 +78,7 @@ def validate_csrf(request: Request, submitted: str) -> None:
 
 
 def workout_redirect(session_id: int) -> RedirectResponse:
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         session = database.execute('SELECT split_day_id FROM sessions WHERE id=?', (session_id,)).fetchone()
     location = f"/?session_id={session_id}#log-set" if session else '/'
     return RedirectResponse(location, status_code=303)
@@ -90,7 +91,7 @@ def health() -> dict[str, str]:
 
 @app.get("/", response_class=HTMLResponse)
 def today(request: Request, split_day_id: int | None = None, session_id: int | None = None, exercise_id: int | None = None) -> HTMLResponse:
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         if split_day_id is None and session_id is None:
             splits = list_active_splits(database)
             ongoing = {row['split_day_id']: row for row in database.execute(
@@ -171,7 +172,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
 @app.post('/sessions/{session_id}/exercises', response_class=RedirectResponse)
 def add_workout_exercise(session_id: int, request: Request, csrf_token_value: str = Form(alias='csrf_token'), exercise_id: int = Form()):
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database, transaction(database):
+    with connect(settings.database_target) as database, transaction(database):
         try:
             add_session_exercise(database, session_id, exercise_id)
         except ValueError as error:
@@ -196,7 +197,7 @@ def create_set(
     validate_csrf(request, csrf_token_value)
     if reps < 0 or (load is not None and load < 0):
         raise HTTPException(status_code=422, detail="Reps and load must be non-negative")
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             performed_set, created = log_set(database, session_id, exercise_id, reps, load, units, idempotency_key, set_kind)
             record_set_effort(database, performed_set["id"], rpe, rir)
@@ -206,7 +207,7 @@ def create_set(
 @app.post("/sets/undo", response_class=RedirectResponse)
 def undo_set(request: Request, csrf_token_value: str = Form(alias="csrf_token"), session_id: int = Form()) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             undo_last_set(database, session_id)
     return workout_redirect(session_id)
@@ -214,7 +215,7 @@ def undo_set(request: Request, csrf_token_value: str = Form(alias="csrf_token"),
 
 @app.get("/program", response_class=HTMLResponse)
 def program(request: Request, exercise_day: int | None = None, exercise_notice: str = "") -> HTMLResponse:
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         exercises = list_exercises(database)
         splits = list_active_splits(database)
         muscles = muscle_map(database)
@@ -245,7 +246,7 @@ def program(request: Request, exercise_day: int | None = None, exercise_notice: 
 @app.post('/program/phases')
 def schedule_phase(request: Request, csrf_token_value: str = Form(alias='csrf_token'), name: str = Form(), kind: str = Form(), starts_on: str = Form(), ends_on: str = Form(), review_on: str = Form(default=''), tempo: str = Form(default=''), notes: str = Form(default='')):
     validate_csrf(request,csrf_token_value)
-    with connect(settings.database_path) as db, transaction(db):
+    with connect(settings.database_target) as db, transaction(db):
         try:
             add_phase(db,name,kind,starts_on,ends_on,review_on,tempo,notes)
         except ValueError as error:
@@ -260,7 +261,7 @@ def set_workout_date(request: Request, session_id: int, csrf_token_value: str = 
         day=date.fromisoformat(workout_date)
     except ValueError:
         raise HTTPException(status_code=422,detail='Enter a valid date')
-    with connect(settings.database_path) as db, transaction(db):
+    with connect(settings.database_target) as db, transaction(db):
         session=db.execute('SELECT * FROM sessions WHERE id=?',(session_id,)).fetchone()
         if not session or session['status']!='in_progress' or db.execute('SELECT 1 FROM performed_sets WHERE session_id=?',(session_id,)).fetchone():
             raise HTTPException(status_code=409,detail='Workout date is locked after the first set')
@@ -293,7 +294,7 @@ def create_exercise_for_day(
             or primary_group not in MUSCLE_GROUPS or (focus and focus not in MUSCLE_GROUPS[primary_group])
             or not (1 <= target_sets <= 100 and 1 <= target_reps_min <= target_reps_max <= 1000)):
         return result("invalid")
-    with connect(settings.database_path) as db, transaction(db):
+    with connect(settings.database_target) as db, transaction(db):
         active_day = db.execute(
             "SELECT d.id FROM split_days d JOIN split_templates s ON s.id=d.split_id "
             "WHERE d.id=? AND s.is_active=1", (day_id,),
@@ -317,7 +318,7 @@ def create_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_t
     validate_csrf(request, csrf_token_value)
     if not name.strip() or len(name) > 120 or units not in ('lb','kg'):
         raise HTTPException(status_code=422, detail="Exercise name is required")
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             exercise = add_exercise(database, name, units)
             try:
@@ -331,7 +332,7 @@ def create_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_t
 @app.post('/program/exercises/{exercise_id}/muscles')
 def edit_muscles(request: Request, exercise_id: int, csrf_token_value: str = Form(alias='csrf_token'), muscle_groups: str = Form(default=''), focus: str = Form(default=''), equipment: str = Form(default=''), primary_muscles: str | None = Form(default=None), supporting_muscles: str = Form(default='')):
     validate_csrf(request,csrf_token_value)
-    with connect(settings.database_path) as db, transaction(db):
+    with connect(settings.database_target) as db, transaction(db):
         try:
             if primary_muscles is not None:
                 current = db.execute('SELECT movement FROM exercise_details WHERE exercise_id=?',(exercise_id,)).fetchone()
@@ -350,7 +351,7 @@ def edit_muscles(request: Request, exercise_id: int, csrf_token_value: str = For
 
 @app.get('/exercises/{exercise_id}/substitutions')
 def muscle_substitutions(exercise_id: int):
-    with connect(settings.database_path) as db:
+    with connect(settings.database_target) as db:
         try:
             return recommend_substitutions(db,exercise_id)
         except ValueError as error:
@@ -364,7 +365,7 @@ def import_history(request: Request, exercise_id: str = '', page: int = 1, issue
         selected_exercise = int(exercise_id) if exercise_id else None
     except ValueError:
         raise HTTPException(status_code=422,detail='Invalid exercise')
-    with connect(settings.database_path) as db:
+    with connect(settings.database_target) as db:
         counts = {table: db.execute('SELECT COUNT(*) FROM '+table).fetchone()[0]
                   for table in ('notion_sources','notion_pages','notion_records','notion_history')}
         exercises = db.execute('SELECT id,display_name,source_label FROM exercises WHERE source_page IS NOT NULL ORDER BY display_name,id').fetchall()
@@ -385,7 +386,7 @@ def import_history(request: Request, exercise_id: str = '', page: int = 1, issue
 
 @app.get('/imports/source')
 def import_source(key: str):
-    with connect(settings.database_path) as db:
+    with connect(settings.database_target) as db:
         row = db.execute('SELECT * FROM notion_records WHERE source_key=?',(key,)).fetchone()
         if not row:
             raise HTTPException(status_code=404,detail='Source record not found')
@@ -398,7 +399,7 @@ def create_program_split(request: Request, csrf_token_value: str = Form(alias="c
     day_names = [line.strip() for line in days.splitlines() if line.strip()]
     if not name.strip() or not day_names:
         raise HTTPException(status_code=422, detail="Split name and at least one day are required")
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             create_split(database, name, day_names)
     return RedirectResponse("/program#edit-split", status_code=303)
@@ -407,7 +408,7 @@ def create_program_split(request: Request, csrf_token_value: str = Form(alias="c
 @app.post("/program/splits/{split_id}/rename", response_class=RedirectResponse)
 def rename_program_split(split_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form()) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as db, transaction(db):
+    with connect(settings.database_target) as db, transaction(db):
         rename_split(db, split_id, name)
     return RedirectResponse("/program#edit-split", status_code=303)
 
@@ -415,7 +416,7 @@ def rename_program_split(split_id: int, request: Request, csrf_token_value: str 
 @app.post("/program/days/{split_day_id}/rename", response_class=RedirectResponse)
 def rename_program_day(split_day_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form()) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as db, transaction(db):
+    with connect(settings.database_target) as db, transaction(db):
         rename_split_day(db, split_day_id, name)
     return split_day_redirect(split_day_id)
 
@@ -423,7 +424,7 @@ def rename_program_day(split_day_id: int, request: Request, csrf_token_value: st
 @app.post("/program/days/{split_day_id}/move", response_class=RedirectResponse)
 def move_program_day(split_day_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), direction: int = Form()) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as db, transaction(db):
+    with connect(settings.database_target) as db, transaction(db):
         move_split_day(db, split_day_id, direction)
     return split_day_redirect(split_day_id)
 
@@ -431,7 +432,7 @@ def move_program_day(split_day_id: int, request: Request, csrf_token_value: str 
 @app.post("/program/days/{split_day_id}/delete", response_class=RedirectResponse)
 def delete_program_day(split_day_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as db, transaction(db):
+    with connect(settings.database_target) as db, transaction(db):
         delete_split_day(db, split_day_id)
     return RedirectResponse("/program#edit-split", status_code=303)
 
@@ -443,7 +444,7 @@ def split_day_redirect(day_id: int) -> RedirectResponse:
 @app.post("/program/template-exercises/{template_id}/edit", response_class=RedirectResponse)
 def edit_program_template(template_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), target_sets: int | None = Form(default=None), target_reps_min: int | None = Form(default=None), target_reps_max: int | None = Form(default=None), approve_fixed_change: bool = Form(default=False)) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as db, transaction(db):
+    with connect(settings.database_target) as db, transaction(db):
         try:
             edit_template_exercise(db, template_id, target_sets, target_reps_min, target_reps_max,approve_fixed_change)
         except ValueError as error:
@@ -457,14 +458,14 @@ def edit_program_template(template_id: int, request: Request, csrf_token_value: 
 @app.post("/program/template-exercises/{template_id}/delete", response_class=RedirectResponse)
 def delete_program_template(template_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as db, transaction(db):
+    with connect(settings.database_target) as db, transaction(db):
         delete_template_exercise(db, template_id)
     return RedirectResponse("/program", status_code=303)
 
 
 @app.get("/progress", response_class=HTMLResponse)
 def progress(request: Request, exercise_id: int | None = None, metric: str = 'e1rm', units: str = 'lb', days: int = 84) -> HTMLResponse:
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         exercises = list_exercises(database)
         selected = database.execute('SELECT * FROM exercises WHERE id=?',(exercise_id,)).fetchone() if exercise_id is not None else None
         if exercise_id is not None and selected is None:
@@ -501,7 +502,7 @@ def video_set_snapshot(database, set_id):
 
 @app.get("/videos", response_class=HTMLResponse)
 def videos(request: Request, set_id: int | None = None) -> HTMLResponse:
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         sets = video_set_options(database)
         selected_set = video_set_snapshot(database, set_id) if set_id is not None else None
         rows = []
@@ -526,7 +527,7 @@ def videos(request: Request, set_id: int | None = None) -> HTMLResponse:
 @app.post("/videos", response_class=RedirectResponse)
 def upload_video(request: Request, file: UploadFile = File(), csrf_token_value: str = Form(alias="csrf_token"), set_id: int = Form()) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         video_set_snapshot(database, set_id)
     if file.content_type not in ALLOWED_VIDEO_TYPES:
         raise HTTPException(status_code=415, detail="Only MP4 and MOV videos are supported")
@@ -536,7 +537,7 @@ def upload_video(request: Request, file: UploadFile = File(), csrf_token_value: 
         raise HTTPException(status_code=415, detail=str(error))
     try:
         size = stream_upload(file.file, destination, max_bytes=2 * 1024 * 1024 * 1024)
-        with connect(settings.database_path) as database, transaction(database):
+        with connect(settings.database_target) as database, transaction(database):
             snapshot = video_set_snapshot(database, set_id)
             database.execute(
                 "INSERT INTO videos(stable_id,local_path,original_name,format,size_bytes,session_id,set_id,set_snapshot) VALUES(?,?,?,?,?,?,?,?)",
@@ -554,7 +555,7 @@ def upload_video(request: Request, file: UploadFile = File(), csrf_token_value: 
 @app.post('/videos/{video_id}/attach', response_class=RedirectResponse)
 def attach_video(video_id: int, request: Request, csrf_token_value: str = Form(alias='csrf_token'), set_id: int = Form()):
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database, transaction(database):
+    with connect(settings.database_target) as database, transaction(database):
         snapshot = video_set_snapshot(database,set_id)
         row = database.execute('SELECT id FROM videos WHERE id=? AND deleted_at IS NULL',(video_id,)).fetchone()
         if not row: raise HTTPException(status_code=404,detail='Video not found')
@@ -564,7 +565,7 @@ def attach_video(video_id: int, request: Request, csrf_token_value: str = Form(a
 
 @app.get("/videos/{video_id}/file")
 def play_video(video_id: int) -> FileResponse:
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         row = database.execute("SELECT * FROM videos WHERE id=? AND deleted_at IS NULL", (video_id,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Video not found")
@@ -577,7 +578,7 @@ def play_video(video_id: int) -> FileResponse:
 @app.post("/videos/{video_id}/delete", response_class=RedirectResponse)
 def delete_video(video_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             row = database.execute("SELECT local_path FROM videos WHERE id=? AND deleted_at IS NULL", (video_id,)).fetchone()
             if row:
@@ -590,7 +591,7 @@ def delete_video(video_id: int, request: Request, csrf_token_value: str = Form(a
 @app.post("/sessions/{session_id}/complete", response_class=RedirectResponse)
 def finish_session(session_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             complete_session(database, session_id)
             update_session_totals(database, session_id)
@@ -600,7 +601,7 @@ def finish_session(session_id: int, request: Request, csrf_token_value: str = Fo
 @app.post('/sessions/{session_id}/reopen', response_class=RedirectResponse)
 def reopen_workout(session_id: int, request: Request, csrf_token_value: str = Form(alias='csrf_token')):
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database, transaction(database):
+    with connect(settings.database_target) as database, transaction(database):
         try:
             reopen_session(database, session_id)
         except ValueError as error:
@@ -613,16 +614,16 @@ def delete_workout(session_id: int, request: Request, csrf_token_value: str = Fo
     validate_csrf(request, csrf_token_value)
     if not confirm_delete:
         raise HTTPException(status_code=422, detail='Confirm deletion of the workout and its sets')
-    with connect(settings.database_path) as database, transaction(database):
+    with connect(settings.database_target) as database, transaction(database):
         delete_session(database, session_id)
     return RedirectResponse('/history', status_code=303)
 
 
 @app.get("/history", response_class=HTMLResponse)
 def history(request: Request) -> HTMLResponse:
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         sessions = database.execute(
-            "SELECT s.*,COUNT(p.id) AS set_count,SUM(p.set_kind='work') AS work_set_count,"
+            "SELECT s.*,COUNT(p.id) AS set_count,SUM(CASE WHEN p.set_kind='work' THEN 1 ELSE 0 END) AS work_set_count,"
             "COALESCE(SUM(p.reps),0) AS total_reps,"
             "COALESCE(SUM(p.reps*p.load*CASE WHEN p.units='lb' THEN 0.45359237 ELSE 1 END),0) AS total_volume "
             "FROM sessions s LEFT JOIN performed_sets p ON p.session_id=s.id AND p.deleted_at IS NULL "
@@ -644,7 +645,7 @@ def history(request: Request) -> HTMLResponse:
 @app.post("/sets/{performed_set_id}/effort", response_class=RedirectResponse)
 def set_effort(performed_set_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), rpe: float | None = Form(default=None), rir: float | None = Form(default=None)) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             record_set_effort(database, performed_set_id, rpe, rir)
             row = database.execute('SELECT session_id FROM performed_sets WHERE id=?', (performed_set_id,)).fetchone()
@@ -654,7 +655,7 @@ def set_effort(performed_set_id: int, request: Request, csrf_token_value: str = 
 @app.post("/program/template-exercise", response_class=RedirectResponse)
 def add_template_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_token"), split_day_id: int = Form(), exercise_id: int = Form(), target_sets: int = Form(), target_reps_min: int = Form(), target_reps_max: int = Form()) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             assign_template_exercise(database, split_day_id, exercise_id, target_sets, target_reps_min, target_reps_max)
     return RedirectResponse("/program", status_code=303)
@@ -662,7 +663,7 @@ def add_template_exercise(request: Request, csrf_token_value: str = Form(alias="
 
 @app.get("/coaching", response_class=HTMLResponse)
 def coaching(request: Request) -> HTMLResponse:
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         exercises = list_exercises(database)
         proposals = [present_proposal(database, row) for row in database.execute("SELECT * FROM coaching_proposals ORDER BY created_at DESC")]
     token = csrf_token(request)
@@ -677,7 +678,7 @@ def coaching(request: Request) -> HTMLResponse:
 @app.post("/coaching/propose", response_class=RedirectResponse)
 def propose(request: Request, csrf_token_value: str = Form(alias="csrf_token"), exercise_id: int = Form()) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         proposal = rules_based_proposal(database, exercise_id)
         with transaction(database):
             database.execute(
@@ -694,7 +695,7 @@ def decide_proposal(proposal_id: int, decision: str, request: Request, csrf_toke
     if decision not in {"accept", "decline"}:
         raise HTTPException(status_code=422, detail="Invalid proposal decision")
     state = "accepted" if decision == "accept" else "declined"
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             database.execute(
                 "UPDATE coaching_proposals SET validation_state=?,resolved_at=? WHERE id=? AND validation_state IN ('pending','valid')",
@@ -705,7 +706,7 @@ def decide_proposal(proposal_id: int, decision: str, request: Request, csrf_toke
 
 @app.get("/export/workout-history")
 def export_workout_history(request: Request):
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         rows = database.execute(
             "SELECT s.completed_at,s.status,s.name AS session_name,e.display_name AS exercise_name,"
             "ps.reps,ps.load,ps.units,ps.set_kind,ps.rpe,ps.completed_at AS set_completed_at "
@@ -731,7 +732,7 @@ def export_workout_history(request: Request):
 
 @app.get("/overview", response_class=HTMLResponse)
 def overview(request: Request) -> HTMLResponse:
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         summary = overview_summary(database)
         snapshot = training_snapshot(database)
         with transaction(database):
@@ -754,7 +755,7 @@ def add_body_weight(request: Request, csrf_token_value: str = Form(alias="csrf_t
     validate_csrf(request, csrf_token_value)
     if weight <= 0:
         raise HTTPException(status_code=422, detail="Body weight must be positive")
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             record_body_weight(database, weight, units, measured_at)
     return RedirectResponse("/overview", status_code=303)
@@ -763,7 +764,7 @@ def add_body_weight(request: Request, csrf_token_value: str = Form(alias="csrf_t
 @app.post("/goals", response_class=RedirectResponse)
 def add_goal(request: Request, csrf_token_value: str = Form(alias="csrf_token"), title: str = Form(), goal_type: str = Form(), target_value: float = Form(), units: str | None = Form(default=None), exercise_id: int | None = Form(default=None), starts_at: str = Form(), target_at: str | None = Form(default=None)) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             create_goal(database, title, goal_type, target_value, units, exercise_id, starts_at, target_at)
     return RedirectResponse("/overview", status_code=303)
@@ -772,7 +773,7 @@ def add_goal(request: Request, csrf_token_value: str = Form(alias="csrf_token"),
 @app.post("/sessions/{session_id}/substitute", response_class=RedirectResponse)
 def substitute(request: Request, session_id: int, csrf_token_value: str = Form(alias="csrf_token"), original_exercise_id: int = Form(), substitute_exercise_id: int = Form()) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         with transaction(database):
             substitute_exercise(database, session_id, original_exercise_id, substitute_exercise_id)
     return workout_redirect(session_id)
@@ -781,7 +782,7 @@ def substitute(request: Request, session_id: int, csrf_token_value: str = Form(a
 @app.post("/coaching/ollama", response_class=RedirectResponse)
 def ollama_coach(request: Request, csrf_token_value: str = Form(alias="csrf_token"), exercise_id: int = Form()) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         exercise = database.execute("SELECT id,display_name,load_increment,units FROM exercises WHERE id=?", (exercise_id,)).fetchone()
         if not exercise:
             raise HTTPException(status_code=422, detail="Unknown exercise")
@@ -810,7 +811,7 @@ def ollama_coach(request: Request, csrf_token_value: str = Form(alias="csrf_toke
 
 @app.get("/coaching/chat", response_class=HTMLResponse)
 def coaching_chat(request: Request) -> HTMLResponse:
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         messages = database.execute(
             "SELECT * FROM coaching_chat_messages ORDER BY created_at ASC LIMIT 100"
         ).fetchall()
@@ -832,7 +833,7 @@ def coaching_chat_send(request: Request, csrf_token_value: str = Form(alias="csr
     if len(question) > 2000:
         raise HTTPException(status_code=422, detail="Question is too long")
 
-    with connect(settings.database_path) as database:
+    with connect(settings.database_target) as database:
         recent_sets = database.execute(
             "SELECT e.display_name,ps.reps,ps.load,ps.units,ps.rpe,ps.completed_at "
             "FROM performed_sets ps JOIN exercises e ON e.id=ps.exercise_id "

@@ -11,7 +11,7 @@ def set_muscles(db, exercise_id, groups, focus):
             if len(name) > 80:
                 raise ValueError('Muscle names must be at most 80 characters')
             db.execute('INSERT OR IGNORE INTO muscle_groups(name,kind) VALUES (?,?)',(name,kind))
-            db.execute('INSERT OR IGNORE INTO exercise_muscles VALUES (?,(SELECT id FROM muscle_groups WHERE name=? AND kind=?))',
+            db.execute('INSERT OR IGNORE INTO exercise_muscles VALUES (?,(SELECT id FROM muscle_groups WHERE lower(name)=lower(?) AND kind=?))',
                        (exercise_id,name,kind))
 
 

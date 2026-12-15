@@ -170,7 +170,7 @@ def apply_catalog(db):
         if 'Enter Exercise Name' in name:
             set_muscles(db,row['id'],[],[])
             db.execute('DELETE FROM exercise_details WHERE exercise_id=?',(row['id'],))
-            db.execute("INSERT OR REPLACE INTO exercise_tag_reviews(exercise_id,status,notes,sources_json) VALUES(?,'needs_name',?,'[]')",(row['id'],'Imported placeholder. Name the exercise before assigning anatomy or counting muscle coverage.'))
+            db.execute("INSERT INTO exercise_tag_reviews(exercise_id,status,notes,sources_json) VALUES(?,'needs_name',?,'[]') ON CONFLICT(exercise_id) DO UPDATE SET status=excluded.status,notes=excluded.notes,sources_json=excluded.sources_json",(row['id'],'Imported placeholder. Name the exercise before assigning anatomy or counting muscle coverage.'))
             report['needs_name'].append({'id':row['id'],'name':name})
             continue
         key=NAME_PROFILES.get(name.casefold())

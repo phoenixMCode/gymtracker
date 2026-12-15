@@ -53,7 +53,7 @@ def install_baseline(db):
             if name=='Chest-supported machine row':
                 db.execute('UPDATE exercises SET stable_id=?,equipment=?,tracking_mode=? WHERE id=?',(stable,'Machine','weighted',eid))
                 set_muscles(db,eid,['Back'],['Lats','Rhomboids','Middle trapezius','Biceps','Rear deltoids'])
-                db.execute('INSERT OR REPLACE INTO exercise_details VALUES (?,?,?,?,?)',
+                db.execute('INSERT INTO exercise_details VALUES (?,?,?,?,?) ON CONFLICT(exercise_id) DO UPDATE SET movement=excluded.movement,primary_muscles=excluded.primary_muscles,secondary_muscles=excluded.secondary_muscles,tracking=excluded.tracking',
                     (eid,'Horizontal pull',json.dumps(['Lats','Rhomboids','Middle trapezius']),json.dumps(['Biceps','Rear deltoids']),json.dumps(['Weight','Reps','Sets','RPE','RIR'])))
             db.execute('INSERT INTO template_exercises(split_day_id,exercise_id,exercise_order,target_sets,fixed_sets,classification,label) VALUES (?,?,?,?,?,?,?)',
                 (day['id'],eid,order,fixed,fixed,classification,label))

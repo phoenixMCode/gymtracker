@@ -13,6 +13,14 @@ import sqlite3
 @contextmanager
 def connect(path: str | Path) -> Iterator[sqlite3.Connection]:
     """Open an existing database location with foreign keys and explicit writes."""
+    if str(path).startswith(("postgresql://", "postgres://")):
+        from app.postgres import PostgresConnection
+        connection = PostgresConnection(str(path))
+        try:
+            yield connection
+        finally:
+            connection.close()
+        return
     connection = sqlite3.connect(str(path), isolation_level=None, timeout=10)
     connection.row_factory = sqlite3.Row
     try:
@@ -50,6 +58,8 @@ def migrate(
     if versions != list(range(1, len(versions) + 1)):
         raise ValueError("Migration versions must be contiguous starting at 1")
     with transaction(connection):
+        if getattr(connection, "dialect", None) == "postgres":
+            connection.prepare_schema()
         connection.execute(
             "CREATE TABLE IF NOT EXISTS schema_migrations ("
             "version INTEGER PRIMARY KEY, "

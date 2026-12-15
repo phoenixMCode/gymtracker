@@ -282,7 +282,7 @@ def create_goal(database: sqlite3.Connection, title: str, goal_type: str, target
 
 def update_session_totals(database: sqlite3.Connection, session_id: int) -> sqlite3.Row:
     row = database.execute(
-        "SELECT COUNT(*) AS set_count,SUM(set_kind='work') AS work_set_count,"
+        "SELECT COUNT(*) AS set_count,SUM(CASE WHEN set_kind='work' THEN 1 ELSE 0 END) AS work_set_count,"
         "COALESCE(SUM(reps),0) AS total_reps,"
         "COALESCE(SUM(CASE WHEN load IS NOT NULL THEN reps*load ELSE 0 END),0) AS total_volume "
         "FROM performed_sets WHERE session_id=? AND deleted_at IS NULL",
