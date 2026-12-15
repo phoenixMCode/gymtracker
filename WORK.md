@@ -254,3 +254,7 @@
 - Added authenticated outbound PC coaching worker with bounded jobs, leases, expiry, validated results and duplicate-result protection. Tracking does not wait for Ollama; cloud UI shows PC availability.
 - Cloud blocks all video uploads, mutation and file routes before reading upload bodies. Videos remain in the existing private PC library, optionally linked by PC_DASHBOARD_URL.
 - Validation: full SQLite/PostgreSQL suite 82 passed; subsequent focused auth/video/worker tests 13 passed after adding worker-client coverage. No PC process or media file changed.
+
+### 2026-12-15 - Cloud step 4: safe transfer utility
+- Added read-only SQLite snapshot preview and explicit apply-to-empty-PostgreSQL transfer. Excludes video records/local paths and transient jobs; preserves IDs, checks foreign keys/counts and resets sequences. Refuses existing cloud data.
+- Validation: 3 PostgreSQL tests pass, including synthetic transfer, unchanged source bytes, video exclusion, next-ID allocation and overwrite refusal. Real workout data was not read or transferred.

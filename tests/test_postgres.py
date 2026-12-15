@@ -15,6 +15,7 @@ from app.muscles import set_muscles
 from app.postgres import translate
 import app.main as main
 from app import pc_jobs
+from app.cloud_transfer import source_snapshot, copy_snapshot
 
 
 def test_sql_translation_preserves_literals():
@@ -66,3 +67,25 @@ def test_postgres_migrations_workouts_and_pages(postgres_url, monkeypatch):
             assert response.status_code == 200, (path, response.text[:200])
         response = client.get(f'/?split_day_id={day}')
         assert response.status_code == 200
+
+
+def test_transfer_preserves_ids_excludes_videos_and_refuses_overwrite(postgres_url, tmp_path):
+    source_path = tmp_path / 'source.sqlite3'
+    with connect(source_path) as source:
+        migrate(source, MIGRATIONS)
+        with transaction(source):
+            install_baseline(source)
+            source.execute("INSERT INTO exercises(id,stable_id,display_name) VALUES(500,'high-id','High ID')")
+            source.execute("INSERT INTO videos(stable_id,local_path) VALUES('video','private-pc-path.mp4')")
+    original = source_path.read_bytes()
+    with source_snapshot(source_path) as source, connect(postgres_url) as target:
+        counts = copy_snapshot(source, target)
+        assert counts['exercises'] > 0
+        assert target.execute('SELECT COUNT(*) FROM videos').fetchone()[0] == 0
+        assert target.execute("SELECT display_name FROM exercises WHERE id=500").fetchone()[0] == 'High ID'
+        inserted = target.execute("INSERT INTO exercises(stable_id,display_name) VALUES('next','Next')")
+        assert inserted.lastrowid > 500
+        with pytest.raises(ValueError, match='not empty'):
+            copy_snapshot(source, target)
+        assert target.execute('SELECT COUNT(*) FROM exercises').fetchone()[0] == counts['exercises'] + 1
+    assert source_path.read_bytes() == original
