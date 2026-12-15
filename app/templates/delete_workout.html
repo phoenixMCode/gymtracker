@@ -1,0 +1,9 @@
+<details class="delete-workout">
+    <summary>Delete workout</summary>
+    <form method="post" action="/sessions/{{ session.id }}/delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <p>This permanently removes this workout and its logged sets from history and progress. Uploaded videos are kept.</p>
+        <label><input type="checkbox" name="confirm_delete" value="true" required> Delete {{ session.name }}{% if session.workout_date %} ({{ session.workout_date }}){% endif %} and its sets</label>
+        <button class="danger" type="submit">Permanently delete workout</button>
+    </form>
+</details>

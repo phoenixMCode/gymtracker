@@ -1,0 +1,872 @@
+from contextlib import asynccontextmanager
+import os
+import secrets
+import json
+import io
+import csv
+
+from fastapi import FastAPI, Form, HTTPException, Request, File, UploadFile
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, FileResponse, StreamingResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pathlib import Path
+
+from app.config import get_settings
+from app.database import connect, migrate, transaction
+from app.schema import MIGRATIONS
+from app.muscles import muscle_map, set_muscles, recommend_substitutions
+from app.phases import add_phase, phase_context, stamp_session, KINDS, phase_targets, PHASE_TARGETS
+from app.baseline import install_baseline, program_context, day_items
+from datetime import date
+from app.training import add_session_exercise, reopen_session, delete_session, add_exercise, assign_template_exercise, body_weight_history, completed_sessions, complete_session, create_goal, create_split, delete_split_day, delete_template_exercise, edit_last_set, edit_template_exercise, get_or_create_session, list_active_splits, list_exercises, log_set, move_split_day, recommended_set, record_body_weight, record_set_effort, rename_split, rename_split_day, substitute_exercise, update_session_totals, undo_last_set, utc_now
+from app.progress import exercise_history, overview_summary
+from app.analytics import exercise_chart, training_snapshot, weekly_review, METRICS
+from app.muscle_catalog import save_roles, MUSCLE_GROUPS, MUSCLE_TO_GROUP
+from app.coaching import present_proposal
+from app.videos import ALLOWED_VIDEO_TYPES, media_type, safe_upload_path, stream_upload
+from app.coaching import rules_based_proposal
+from app.ollama import chat, propose_json
+
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    settings.database_path.parent.mkdir(parents=True, exist_ok=True)
+    settings.media_path.mkdir(parents=True, exist_ok=True)
+    with connect(settings.database_path) as database:
+        migrate(database, MIGRATIONS)
+        if not database.execute("SELECT 1 FROM split_templates LIMIT 1").fetchone():
+            with transaction(database):
+                install_baseline(database)
+    yield
+
+
+app = FastAPI(title="Private Workout Server", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(","),
+)
+
+
+@app.middleware("http")
+async def restrict_clients(request: Request, call_next):
+    allowed = os.getenv("ALLOWED_CLIENT_IPS", "127.0.0.1,::1,testclient").split(",")
+    if request.client is None or request.client.host not in allowed:
+        return PlainTextResponse("Forbidden", status_code=403)
+    response = await call_next(request)
+    # Revalidate bundled assets and avoid caching private, changing workout pages.
+    response.headers['Cache-Control'] = 'no-cache' if request.url.path.startswith('/static/') else 'no-store'
+    return response
+
+
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+templates = Jinja2Templates(directory="app/templates")
+templates.env.filters['phase_details'] = json.loads
+
+
+def csrf_token(request: Request) -> str:
+    token = request.cookies.get("csrf_token")
+    return token or secrets.token_urlsafe(32)
+
+
+def validate_csrf(request: Request, submitted: str) -> None:
+    if not submitted or submitted != request.cookies.get("csrf_token"):
+        raise HTTPException(status_code=403, detail="Invalid CSRF token")
+
+
+def workout_redirect(session_id: int) -> RedirectResponse:
+    with connect(settings.database_path) as database:
+        session = database.execute('SELECT split_day_id FROM sessions WHERE id=?', (session_id,)).fetchone()
+    location = f"/?session_id={session_id}#log-set" if session else '/'
+    return RedirectResponse(location, status_code=303)
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/", response_class=HTMLResponse)
+def today(request: Request, split_day_id: int | None = None, session_id: int | None = None, exercise_id: int | None = None) -> HTMLResponse:
+    with connect(settings.database_path) as database:
+        if split_day_id is None and session_id is None:
+            splits = list_active_splits(database)
+            ongoing = {row['split_day_id']: row for row in database.execute(
+                "SELECT s.id, s.split_day_id, s.workout_date, COUNT(p.id) AS set_count FROM sessions s "
+                "LEFT JOIN performed_sets p ON p.session_id=s.id AND p.deleted_at IS NULL "
+                "WHERE s.status='in_progress' GROUP BY s.id ORDER BY s.started_at"
+            )}
+            token = csrf_token(request)
+            response = templates.TemplateResponse(request, 'workout_picker.html', {
+                'page_title': 'Choose workout', 'splits': splits, 'ongoing': ongoing,
+                'csrf_token': token,
+            })
+            if not request.cookies.get('csrf_token'):
+                response.set_cookie('csrf_token', token, httponly=True, samesite='strict')
+            return response
+        if session_id is not None:
+            session = database.execute("SELECT * FROM sessions WHERE id=? AND status='in_progress'", (session_id,)).fetchone()
+            if not session:
+                raise HTTPException(status_code=404, detail='Active workout not found')
+        else:
+            if not database.execute(
+                'SELECT d.id FROM split_days d JOIN split_templates t ON t.id=d.split_id WHERE d.id=? AND t.is_active=1',
+                (split_day_id,),
+            ).fetchone():
+                raise HTTPException(status_code=404, detail='Workout day not found in active split')
+            with transaction(database):
+                session = get_or_create_session(database, split_day_id)
+        session_id = session["id"]
+        calendar = phase_context(database)
+        library_exercises = list_exercises(database)
+        exercises = library_exercises
+        extra_ids = {r[0] for r in database.execute('SELECT exercise_id FROM session_exercises WHERE session_id=?',(session_id,))}
+        # Preserve logged exercise choices even if the split or library later changes.
+        logged_ids = {r[0] for r in database.execute('SELECT exercise_id FROM performed_sets WHERE session_id=? AND deleted_at IS NULL',(session_id,))}
+        substitutions = {}
+        session_phase = json.loads(session['phase_snapshot']) if session['phase_snapshot'] else None
+        planned = phase_targets(day_items(database,session['split_day_id']), session_phase)
+        if planned:
+            by_id={e['id']:e for e in database.execute('SELECT * FROM exercises')}
+            substitutions={r['original_exercise_id']:r['substitute_exercise_id'] for r in database.execute('SELECT * FROM exercise_substitutions WHERE session_id=?',(session['id'],))}
+            extra_ids = {substitutions.get(eid,eid) for eid in extra_ids}
+            selected_ids = list(dict.fromkeys(substitutions.get(item['exercise_id'],item['exercise_id']) for item in planned))
+            exercises=[by_id[eid] for eid in selected_ids]
+            exercises += [by_id[eid] for eid in sorted(extra_ids | logged_ids) if eid not in selected_ids]
+        selected_exercise_ids = {e['id'] for e in exercises}
+        extra_choices = [e for e in library_exercises if e['id'] not in selected_exercise_ids and 'Enter Exercise Name' not in e['display_name']]
+        recommended_by_exercise = {
+            exercise["id"]: recommended_set(database, exercise["id"])
+            for exercise in exercises
+        }
+        splits = list_active_splits(database)
+        for item in planned:
+            eid=substitutions.get(item['exercise_id'],item['exercise_id'])
+            if (session_phase and session_phase['kind'] in PHASE_TARGETS) or recommended_by_exercise[eid]['load'] is None:
+                recommended_by_exercise[eid]['reps']=item['target_reps_min']
+        set_videos = {}
+        for clip in database.execute("SELECT id,set_id FROM videos WHERE session_id=? AND deleted_at IS NULL",(session_id,)):
+            set_videos.setdefault(clip["set_id"],[]).append(dict(clip))
+        sets = database.execute(
+            "SELECT s.*, e.display_name FROM performed_sets s "
+            "JOIN exercises e ON e.id=s.exercise_id "
+            "WHERE s.session_id=? AND s.deleted_at IS NULL ORDER BY s.set_order",
+            (session_id,),
+        ).fetchall()
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, "today.html", {
+        "page_title": "Today", "session": session, "exercises": exercises,
+        "splits": splits, "sets": sets, "set_videos":set_videos, "extra_choices":extra_choices, "extra_ids":extra_ids, "selected_exercise_id":exercise_id if exercise_id in selected_exercise_ids else None, "recommended_by_exercise": recommended_by_exercise,
+        "csrf_token": token,
+        "calendar":calendar, "session_phase":json.loads(session['phase_snapshot']) if session['phase_snapshot'] else None,
+        "planned":planned, "targets_by_exercise": {substitutions.get(item["exercise_id"], item["exercise_id"]): item for item in planned},
+    })
+    if not request.cookies.get("csrf_token"):
+        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+    return response
+
+
+@app.post('/sessions/{session_id}/exercises', response_class=RedirectResponse)
+def add_workout_exercise(session_id: int, request: Request, csrf_token_value: str = Form(alias='csrf_token'), exercise_id: int = Form()):
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database, transaction(database):
+        try:
+            add_session_exercise(database, session_id, exercise_id)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    return RedirectResponse(f'/?session_id={session_id}&exercise_id={exercise_id}#log-set',status_code=303)
+
+
+@app.post("/sets", response_class=RedirectResponse)
+def create_set(
+    request: Request,
+    csrf_token_value: str = Form(alias="csrf_token"),
+    session_id: int = Form(),
+    exercise_id: int = Form(),
+    reps: float = Form(),
+    load: float | None = Form(default=None),
+    units: str = Form(default="kg"),
+    set_kind: str = Form(default="work"),
+    rpe: float | None = Form(default=None),
+    rir: float | None = Form(default=None),
+    idempotency_key: str = Form(),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    if reps < 0 or (load is not None and load < 0):
+        raise HTTPException(status_code=422, detail="Reps and load must be non-negative")
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            performed_set, created = log_set(database, session_id, exercise_id, reps, load, units, idempotency_key, set_kind)
+            record_set_effort(database, performed_set["id"], rpe, rir)
+    return workout_redirect(session_id)
+
+
+@app.post("/sets/undo", response_class=RedirectResponse)
+def undo_set(request: Request, csrf_token_value: str = Form(alias="csrf_token"), session_id: int = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            undo_last_set(database, session_id)
+    return workout_redirect(session_id)
+
+
+@app.get("/program", response_class=HTMLResponse)
+def program(request: Request, exercise_day: int | None = None, exercise_notice: str = "") -> HTMLResponse:
+    with connect(settings.database_path) as database:
+        exercises = list_exercises(database)
+        splits = list_active_splits(database)
+        muscles = muscle_map(database)
+        muscle_options = [{'name':name,'kind':'group'} for name in MUSCLE_GROUPS] + [{'name':name,'kind':'focus'} for names in MUSCLE_GROUPS.values() for name in names]
+        tag_reviews = {row['exercise_id']:dict(row) for row in database.execute('SELECT * FROM exercise_tag_reviews')}
+        exercise_details={r['exercise_id']:dict(r) for r in database.execute('SELECT * FROM exercise_details')}
+        phases = database.execute('SELECT * FROM training_phases ORDER BY starts_on').fetchall()
+        calendar = phase_context(database)
+        active_split = database.execute("SELECT id,name FROM split_templates WHERE is_active=1 LIMIT 1").fetchone()
+        split_days = database.execute("SELECT id,day_name,day_order,split_id FROM split_days WHERE split_id=? ORDER BY day_order", (active_split["id"],)).fetchall() if active_split else []
+        template_exercises = database.execute("SELECT te.*,e.display_name FROM template_exercises te JOIN exercises e ON e.id=te.exercise_id WHERE te.split_day_id IN (SELECT id FROM split_days WHERE split_id=?) ORDER BY te.split_day_id,te.exercise_order", (active_split["id"],)).fetchall() if active_split else []
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, "program.html", {
+        "page_title": "Program", "exercises": exercises, "splits": splits, "csrf_token": token,
+        "muscles": muscles, "muscle_options": muscle_options,
+        "muscle_catalog": MUSCLE_GROUPS, "exercise_day": exercise_day,
+        "exercise_notice": CUSTOM_EXERCISE_NOTICES.get(exercise_notice),
+        "exercise_added": exercise_notice == "added",
+        "exercise_details":exercise_details, "tag_reviews":tag_reviews,
+        "phases":phases,"calendar":calendar,"phase_kinds":KINDS,"phase_presets":PHASE_TARGETS,
+        "active_split":active_split,"split_days":split_days,"template_exercises":template_exercises,
+    })
+    if not request.cookies.get("csrf_token"):
+        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+    return response
+
+
+@app.post('/program/phases')
+def schedule_phase(request: Request, csrf_token_value: str = Form(alias='csrf_token'), name: str = Form(), kind: str = Form(), starts_on: str = Form(), ends_on: str = Form(), review_on: str = Form(default=''), tempo: str = Form(default=''), notes: str = Form(default='')):
+    validate_csrf(request,csrf_token_value)
+    with connect(settings.database_path) as db, transaction(db):
+        try:
+            add_phase(db,name,kind,starts_on,ends_on,review_on,tempo,notes)
+        except ValueError as error:
+            raise HTTPException(status_code=422,detail=str(error))
+    return RedirectResponse('/program',status_code=303)
+
+
+@app.post('/sessions/{session_id}/date')
+def set_workout_date(request: Request, session_id: int, csrf_token_value: str = Form(alias='csrf_token'), workout_date: str = Form()):
+    validate_csrf(request,csrf_token_value)
+    try:
+        day=date.fromisoformat(workout_date)
+    except ValueError:
+        raise HTTPException(status_code=422,detail='Enter a valid date')
+    with connect(settings.database_path) as db, transaction(db):
+        session=db.execute('SELECT * FROM sessions WHERE id=?',(session_id,)).fetchone()
+        if not session or session['status']!='in_progress' or db.execute('SELECT 1 FROM performed_sets WHERE session_id=?',(session_id,)).fetchone():
+            raise HTTPException(status_code=409,detail='Workout date is locked after the first set')
+        stamp_session(db,session_id,day)
+    return workout_redirect(session_id)
+
+
+CUSTOM_EXERCISE_NOTICES = {
+    "added": "Exercise saved to your library and added to this day.",
+    "duplicate": "That exercise is already in your library. Use Add exercise to a day to assign it.",
+    "invalid": "Enter a name, valid muscle and rep range. A specific muscle must match its group.",
+    "day": "That workout day is no longer in your active split.",
+}
+
+
+@app.post("/program/days/{day_id}/custom-exercise", response_class=RedirectResponse)
+def create_exercise_for_day(
+    request: Request, day_id: int, csrf_token_value: str = Form(alias="csrf_token"),
+    name: str = Form(), primary_group: str = Form(), focus: str = Form(default=""),
+    equipment: str = Form(default=""), units: str = Form(default="lb"),
+    target_sets: int = Form(default=3), target_reps_min: int = Form(default=6),
+    target_reps_max: int = Form(default=10),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    def result(code):
+        return RedirectResponse(f"/program?exercise_day={day_id}&exercise_notice={code}#split-day-{day_id}", status_code=303)
+    name = " ".join(name.split())
+    equipment = equipment.strip()
+    if (not name or len(name) > 120 or len(equipment) > 120 or units not in ("lb", "kg")
+            or primary_group not in MUSCLE_GROUPS or (focus and focus not in MUSCLE_GROUPS[primary_group])
+            or not (1 <= target_sets <= 100 and 1 <= target_reps_min <= target_reps_max <= 1000)):
+        return result("invalid")
+    with connect(settings.database_path) as db, transaction(db):
+        active_day = db.execute(
+            "SELECT d.id FROM split_days d JOIN split_templates s ON s.id=d.split_id "
+            "WHERE d.id=? AND s.is_active=1", (day_id,),
+        ).fetchone()
+        if not active_day:
+            return result("day")
+        if any(" ".join(row["display_name"].split()).casefold() == name.casefold() for row in list_exercises(db)):
+            return result("duplicate")
+        exercise_id = add_exercise(db, name, units)["id"]
+        if focus:
+            save_roles(db, exercise_id, [focus], [], status="custom", notes="Created from the split editor.")
+        else:
+            set_muscles(db, exercise_id, [primary_group], [])
+        db.execute("UPDATE exercises SET equipment=? WHERE id=?", (equipment, exercise_id))
+        assign_template_exercise(db, day_id, exercise_id, target_sets, target_reps_min, target_reps_max)
+    return result("added")
+
+
+@app.post("/program/exercises", response_class=RedirectResponse)
+def create_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form(), units: str = Form(default="lb"), muscle_groups: str = Form(default=""), focus: str = Form(default=""), equipment: str = Form(default="")) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    if not name.strip() or len(name) > 120 or units not in ('lb','kg'):
+        raise HTTPException(status_code=422, detail="Exercise name is required")
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            exercise = add_exercise(database, name, units)
+            try:
+                set_muscles(database,exercise['id'],muscle_groups.split(','),focus.split(','))
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error))
+            database.execute('UPDATE exercises SET equipment=? WHERE id=?',(equipment[:120],exercise['id']))
+    return RedirectResponse("/program", status_code=303)
+
+
+@app.post('/program/exercises/{exercise_id}/muscles')
+def edit_muscles(request: Request, exercise_id: int, csrf_token_value: str = Form(alias='csrf_token'), muscle_groups: str = Form(default=''), focus: str = Form(default=''), equipment: str = Form(default=''), primary_muscles: str | None = Form(default=None), supporting_muscles: str = Form(default='')):
+    validate_csrf(request,csrf_token_value)
+    with connect(settings.database_path) as db, transaction(db):
+        try:
+            if primary_muscles is not None:
+                current = db.execute('SELECT movement FROM exercise_details WHERE exercise_id=?',(exercise_id,)).fetchone()
+                save_roles(db,exercise_id,primary_muscles.split(','),supporting_muscles.split(','),
+                           current['movement'] if current else 'User-defined exercise',notes='Muscle roles edited by you.',status='custom')
+            else:
+                set_muscles(db,exercise_id,muscle_groups.split(','),focus.split(','))
+                # Old clients editing simple tags must not leave stale reviewed roles behind.
+                db.execute('DELETE FROM exercise_details WHERE exercise_id=?',(exercise_id,))
+                db.execute('DELETE FROM exercise_tag_reviews WHERE exercise_id=?',(exercise_id,))
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+        db.execute('UPDATE exercises SET equipment=? WHERE id=?',(equipment[:120],exercise_id))
+    return RedirectResponse(f'/program#library-{exercise_id}',status_code=303)
+
+
+@app.get('/exercises/{exercise_id}/substitutions')
+def muscle_substitutions(exercise_id: int):
+    with connect(settings.database_path) as db:
+        try:
+            return recommend_substitutions(db,exercise_id)
+        except ValueError as error:
+            raise HTTPException(status_code=404,detail=str(error))
+
+
+@app.get('/imports', response_class=HTMLResponse)
+def import_history(request: Request, exercise_id: str = '', page: int = 1, issues_only: bool = False):
+    page = max(page,1)
+    try:
+        selected_exercise = int(exercise_id) if exercise_id else None
+    except ValueError:
+        raise HTTPException(status_code=422,detail='Invalid exercise')
+    with connect(settings.database_path) as db:
+        counts = {table: db.execute('SELECT COUNT(*) FROM '+table).fetchone()[0]
+                  for table in ('notion_sources','notion_pages','notion_records','notion_history')}
+        exercises = db.execute('SELECT id,display_name,source_label FROM exercises WHERE source_page IS NOT NULL ORDER BY display_name,id').fetchall()
+        where = ' WHERE 1=1'
+        args = []
+        if selected_exercise is not None:
+            where += ' AND h.exercise_id=?'
+            args.append(selected_exercise)
+        if issues_only:
+            where += " AND h.review_reason<>''"
+        total = db.execute('SELECT COUNT(*) FROM notion_history h'+where,args).fetchone()[0]
+        rows = db.execute('SELECT h.*,e.display_name,e.source_label FROM notion_history h JOIN exercises e ON e.id=h.exercise_id'+where+
+                          ' ORDER BY h.recorded_at DESC,h.source_key LIMIT 50 OFFSET ?',args+[(page-1)*50]).fetchall()
+        unmapped = db.execute("SELECT r.source_key,s.title,r.raw_json,r.review_reason FROM notion_records r JOIN notion_sources s ON s.id=r.source_id WHERE r.review_reason LIKE 'Preserved%' ORDER BY r.source_key").fetchall()
+    return templates.TemplateResponse(request,'imports.html',{'page_title':'Imported history','counts':counts,'exercises':exercises,
+        'rows':rows,'page':page,'total':total,'exercise_id':selected_exercise,'issues_only':issues_only,'unmapped':unmapped})
+
+
+@app.get('/imports/source')
+def import_source(key: str):
+    with connect(settings.database_path) as db:
+        row = db.execute('SELECT * FROM notion_records WHERE source_key=?',(key,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404,detail='Source record not found')
+        return {'source_key':key,'original':json.loads(row['raw_json']),'normalized':json.loads(row['normalized_json']),'review_reason':row['review_reason']}
+
+
+@app.post("/program/split", response_class=RedirectResponse)
+def create_program_split(request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form(), days: str = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    day_names = [line.strip() for line in days.splitlines() if line.strip()]
+    if not name.strip() or not day_names:
+        raise HTTPException(status_code=422, detail="Split name and at least one day are required")
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            create_split(database, name, day_names)
+    return RedirectResponse("/program#edit-split", status_code=303)
+
+
+@app.post("/program/splits/{split_id}/rename", response_class=RedirectResponse)
+def rename_program_split(split_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as db, transaction(db):
+        rename_split(db, split_id, name)
+    return RedirectResponse("/program#edit-split", status_code=303)
+
+
+@app.post("/program/days/{split_day_id}/rename", response_class=RedirectResponse)
+def rename_program_day(split_day_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as db, transaction(db):
+        rename_split_day(db, split_day_id, name)
+    return split_day_redirect(split_day_id)
+
+
+@app.post("/program/days/{split_day_id}/move", response_class=RedirectResponse)
+def move_program_day(split_day_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), direction: int = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as db, transaction(db):
+        move_split_day(db, split_day_id, direction)
+    return split_day_redirect(split_day_id)
+
+
+@app.post("/program/days/{split_day_id}/delete", response_class=RedirectResponse)
+def delete_program_day(split_day_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as db, transaction(db):
+        delete_split_day(db, split_day_id)
+    return RedirectResponse("/program#edit-split", status_code=303)
+
+
+def split_day_redirect(day_id: int) -> RedirectResponse:
+    return RedirectResponse(f"/program?exercise_day={day_id}#split-day-{day_id}", status_code=303)
+
+
+@app.post("/program/template-exercises/{template_id}/edit", response_class=RedirectResponse)
+def edit_program_template(template_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), target_sets: int | None = Form(default=None), target_reps_min: int | None = Form(default=None), target_reps_max: int | None = Form(default=None), approve_fixed_change: bool = Form(default=False)) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as db, transaction(db):
+        try:
+            edit_template_exercise(db, template_id, target_sets, target_reps_min, target_reps_max,approve_fixed_change)
+        except ValueError as error:
+            raise HTTPException(status_code=422,detail=str(error))
+        day = db.execute("SELECT split_day_id FROM template_exercises WHERE id=?", (template_id,)).fetchone()
+    if day is None:
+        raise HTTPException(status_code=404, detail="Exercise not found in the split")
+    return split_day_redirect(day["split_day_id"])
+
+
+@app.post("/program/template-exercises/{template_id}/delete", response_class=RedirectResponse)
+def delete_program_template(template_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as db, transaction(db):
+        delete_template_exercise(db, template_id)
+    return RedirectResponse("/program", status_code=303)
+
+
+@app.get("/progress", response_class=HTMLResponse)
+def progress(request: Request, exercise_id: int | None = None, metric: str = 'e1rm', units: str = 'lb', days: int = 84) -> HTMLResponse:
+    with connect(settings.database_path) as database:
+        exercises = list_exercises(database)
+        selected = database.execute('SELECT * FROM exercises WHERE id=?',(exercise_id,)).fetchone() if exercise_id is not None else None
+        if exercise_id is not None and selected is None:
+            raise HTTPException(status_code=404, detail='Exercise not found')
+        try:
+            chart = exercise_chart(database, exercise_id, metric, units, days) if selected else None
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+        history = exercise_history(database)
+    return templates.TemplateResponse(request, 'progress.html', {
+        'page_title':'Progress', 'exercises':exercises, 'selected':selected, 'chart':chart,
+        'metric':metric, 'units':units, 'days':days, 'metrics':METRICS, 'history':history,
+    })
+
+
+def video_set_options(database):
+    return database.execute(
+        "SELECT p.id,p.session_id,p.set_order,p.reps,p.load,p.units,e.display_name,s.workout_date,s.name AS session_name "
+        "FROM performed_sets p JOIN exercises e ON e.id=p.exercise_id JOIN sessions s ON s.id=p.session_id "
+        "WHERE p.deleted_at IS NULL AND s.status IN ('completed','in_progress') ORDER BY p.completed_at DESC,p.id DESC"
+    ).fetchall()
+
+
+def video_set_snapshot(database, set_id):
+    row = database.execute(
+        "SELECT p.id,p.session_id,p.set_order,p.reps,p.load,p.units,e.display_name,s.workout_date,s.name AS session_name "
+        "FROM performed_sets p JOIN exercises e ON e.id=p.exercise_id JOIN sessions s ON s.id=p.session_id "
+        "WHERE p.id=? AND p.deleted_at IS NULL AND s.status IN ('completed','in_progress')", (set_id,)
+    ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail='Choose an existing logged set')
+    return dict(row)
+
+
+@app.get("/videos", response_class=HTMLResponse)
+def videos(request: Request, set_id: int | None = None) -> HTMLResponse:
+    with connect(settings.database_path) as database:
+        sets = video_set_options(database)
+        selected_set = video_set_snapshot(database, set_id) if set_id is not None else None
+        rows = []
+        for row in database.execute("SELECT v.*,p.deleted_at AS set_deleted FROM videos v LEFT JOIN performed_sets p ON p.id=v.set_id WHERE v.deleted_at IS NULL ORDER BY v.created_at DESC"):
+            item = dict(row)
+            item['attachment'] = json.loads(item['set_snapshot']) if item['set_snapshot'] else None
+            item['set_unavailable'] = item['set_id'] is None or item['set_deleted'] is not None
+            if not item['set_unavailable']:
+                item['attachment'] = video_set_snapshot(database, item['set_id'])
+            if selected_set and item['set_id'] != selected_set['id']:
+                continue
+            rows.append(item)
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, "videos.html", {
+        "page_title":"Videos", "videos":rows, "sets":sets, "selected_set":selected_set, "csrf_token":token,
+    })
+    if not request.cookies.get("csrf_token"):
+        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+    return response
+
+
+@app.post("/videos", response_class=RedirectResponse)
+def upload_video(request: Request, file: UploadFile = File(), csrf_token_value: str = Form(alias="csrf_token"), set_id: int = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database:
+        video_set_snapshot(database, set_id)
+    if file.content_type not in ALLOWED_VIDEO_TYPES:
+        raise HTTPException(status_code=415, detail="Only MP4 and MOV videos are supported")
+    try:
+        destination = safe_upload_path(settings.media_path, file.filename or "video.mp4")
+    except ValueError as error:
+        raise HTTPException(status_code=415, detail=str(error))
+    try:
+        size = stream_upload(file.file, destination, max_bytes=2 * 1024 * 1024 * 1024)
+        with connect(settings.database_path) as database, transaction(database):
+            snapshot = video_set_snapshot(database, set_id)
+            database.execute(
+                "INSERT INTO videos(stable_id,local_path,original_name,format,size_bytes,session_id,set_id,set_snapshot) VALUES(?,?,?,?,?,?,?,?)",
+                (secrets.token_urlsafe(24),str(destination),file.filename,media_type(destination),size,snapshot['session_id'],set_id,json.dumps(snapshot)),
+            )
+    except ValueError as error:
+        destination.unlink(missing_ok=True)
+        raise HTTPException(status_code=413, detail=str(error)) from error
+    except BaseException:
+        destination.unlink(missing_ok=True)
+        raise
+    return RedirectResponse(f"/videos?set_id={set_id}#clips", status_code=303)
+
+
+@app.post('/videos/{video_id}/attach', response_class=RedirectResponse)
+def attach_video(video_id: int, request: Request, csrf_token_value: str = Form(alias='csrf_token'), set_id: int = Form()):
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database, transaction(database):
+        snapshot = video_set_snapshot(database,set_id)
+        row = database.execute('SELECT id FROM videos WHERE id=? AND deleted_at IS NULL',(video_id,)).fetchone()
+        if not row: raise HTTPException(status_code=404,detail='Video not found')
+        database.execute('UPDATE videos SET session_id=?,set_id=?,set_snapshot=? WHERE id=?',(snapshot['session_id'],set_id,json.dumps(snapshot),video_id))
+    return RedirectResponse('/videos#clips',status_code=303)
+
+
+@app.get("/videos/{video_id}/file")
+def play_video(video_id: int) -> FileResponse:
+    with connect(settings.database_path) as database:
+        row = database.execute("SELECT * FROM videos WHERE id=? AND deleted_at IS NULL", (video_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Video not found")
+    path = Path(row["local_path"])
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Video file missing")
+    return FileResponse(path, media_type=row["format"] or media_type(path))
+
+
+@app.post("/videos/{video_id}/delete", response_class=RedirectResponse)
+def delete_video(video_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            row = database.execute("SELECT local_path FROM videos WHERE id=? AND deleted_at IS NULL", (video_id,)).fetchone()
+            if row:
+                database.execute("UPDATE videos SET deleted_at=? WHERE id=?", (utc_now(), video_id))
+    if row:
+        Path(row["local_path"]).unlink(missing_ok=True)
+    return RedirectResponse("/videos", status_code=303)
+
+
+@app.post("/sessions/{session_id}/complete", response_class=RedirectResponse)
+def finish_session(session_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            complete_session(database, session_id)
+            update_session_totals(database, session_id)
+    return RedirectResponse("/history", status_code=303)
+
+
+@app.post('/sessions/{session_id}/reopen', response_class=RedirectResponse)
+def reopen_workout(session_id: int, request: Request, csrf_token_value: str = Form(alias='csrf_token')):
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database, transaction(database):
+        try:
+            reopen_session(database, session_id)
+        except ValueError as error:
+            raise HTTPException(status_code=404, detail=str(error))
+    return workout_redirect(session_id)
+
+
+@app.post('/sessions/{session_id}/delete', response_class=RedirectResponse)
+def delete_workout(session_id: int, request: Request, csrf_token_value: str = Form(alias='csrf_token'), confirm_delete: bool = Form(default=False)):
+    validate_csrf(request, csrf_token_value)
+    if not confirm_delete:
+        raise HTTPException(status_code=422, detail='Confirm deletion of the workout and its sets')
+    with connect(settings.database_path) as database, transaction(database):
+        delete_session(database, session_id)
+    return RedirectResponse('/history', status_code=303)
+
+
+@app.get("/history", response_class=HTMLResponse)
+def history(request: Request) -> HTMLResponse:
+    with connect(settings.database_path) as database:
+        sessions = database.execute(
+            "SELECT s.*,COUNT(p.id) AS set_count,SUM(p.set_kind='work') AS work_set_count,"
+            "COALESCE(SUM(p.reps),0) AS total_reps,"
+            "COALESCE(SUM(p.reps*p.load*CASE WHEN p.units='lb' THEN 0.45359237 ELSE 1 END),0) AS total_volume "
+            "FROM sessions s LEFT JOIN performed_sets p ON p.session_id=s.id AND p.deleted_at IS NULL "
+            "WHERE s.status IN ('completed','in_progress') GROUP BY s.id ORDER BY s.started_at DESC"
+        ).fetchall()
+        session_sets = {}
+        for row in database.execute(
+            "SELECT p.*,e.display_name,(SELECT COUNT(*) FROM videos v WHERE v.set_id=p.id AND v.deleted_at IS NULL) AS clip_count "
+            "FROM performed_sets p JOIN exercises e ON e.id=p.exercise_id WHERE p.deleted_at IS NULL ORDER BY p.set_order"
+        ):
+            session_sets.setdefault(row['session_id'],[]).append(dict(row))
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, "history.html", {"page_title": "History", "sessions": sessions, "session_sets": session_sets, "csrf_token": token})
+    if not request.cookies.get("csrf_token"):
+        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+    return response
+
+
+@app.post("/sets/{performed_set_id}/effort", response_class=RedirectResponse)
+def set_effort(performed_set_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), rpe: float | None = Form(default=None), rir: float | None = Form(default=None)) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            record_set_effort(database, performed_set_id, rpe, rir)
+            row = database.execute('SELECT session_id FROM performed_sets WHERE id=?', (performed_set_id,)).fetchone()
+    return workout_redirect(row['session_id'])
+
+
+@app.post("/program/template-exercise", response_class=RedirectResponse)
+def add_template_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_token"), split_day_id: int = Form(), exercise_id: int = Form(), target_sets: int = Form(), target_reps_min: int = Form(), target_reps_max: int = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            assign_template_exercise(database, split_day_id, exercise_id, target_sets, target_reps_min, target_reps_max)
+    return RedirectResponse("/program", status_code=303)
+
+
+@app.get("/coaching", response_class=HTMLResponse)
+def coaching(request: Request) -> HTMLResponse:
+    with connect(settings.database_path) as database:
+        exercises = list_exercises(database)
+        proposals = [present_proposal(database, row) for row in database.execute("SELECT * FROM coaching_proposals ORDER BY created_at DESC")]
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, "coaching.html", {
+        "page_title": "Coaching", "exercises": exercises, "proposals": proposals, "csrf_token": token,
+    })
+    if not request.cookies.get("csrf_token"):
+        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+    return response
+
+
+@app.post("/coaching/propose", response_class=RedirectResponse)
+def propose(request: Request, csrf_token_value: str = Form(alias="csrf_token"), exercise_id: int = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database:
+        proposal = rules_based_proposal(database, exercise_id)
+        with transaction(database):
+            database.execute(
+                "INSERT INTO coaching_proposals(stable_id,context_snapshot,rationale,change_json,validation_state) VALUES(?,?,?,?,?)",
+                (secrets.token_urlsafe(24), json.dumps({"exercise_id": exercise_id}), proposal.reason,
+                 json.dumps({"exercise_id": exercise_id, "weight_delta": proposal.weight_delta, "units": database.execute("SELECT units FROM exercises WHERE id=?", (exercise_id,)).fetchone()[0]}), "valid"),
+            )
+    return RedirectResponse("/coaching", status_code=303)
+
+
+@app.post("/coaching/{proposal_id}/{decision}", response_class=RedirectResponse)
+def decide_proposal(proposal_id: int, decision: str, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    if decision not in {"accept", "decline"}:
+        raise HTTPException(status_code=422, detail="Invalid proposal decision")
+    state = "accepted" if decision == "accept" else "declined"
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            database.execute(
+                "UPDATE coaching_proposals SET validation_state=?,resolved_at=? WHERE id=? AND validation_state IN ('pending','valid')",
+                (state, utc_now(), proposal_id),
+            )
+    return RedirectResponse("/coaching", status_code=303)
+
+
+@app.get("/export/workout-history")
+def export_workout_history(request: Request):
+    with connect(settings.database_path) as database:
+        rows = database.execute(
+            "SELECT s.completed_at,s.status,s.name AS session_name,e.display_name AS exercise_name,"
+            "ps.reps,ps.load,ps.units,ps.set_kind,ps.rpe,ps.completed_at AS set_completed_at "
+            "FROM performed_sets ps "
+            "JOIN sessions s ON s.id=ps.session_id "
+            "JOIN exercises e ON e.id=ps.exercise_id "
+            "WHERE ps.deleted_at IS NULL ORDER BY ps.completed_at,e.display_name"
+        ).fetchall()
+
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=["session","status","completed_at","exercise","reps","load","units","set_kind","rpe"])
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({
+            "session": row["session_name"], "status": row["status"], "completed_at": row["set_completed_at"],
+            "exercise": row["exercise_name"], "reps": row["reps"], "load": row["load"] or "",
+            "units": row["units"], "set_kind": row["set_kind"], "rpe": row["rpe"] or "",
+        })
+    response = StreamingResponse(iter([output.getvalue()]), media_type="text/csv")
+    response.headers["Content-Disposition"] = 'attachment; filename="workout-history.csv"'
+    return response
+
+
+@app.get("/overview", response_class=HTMLResponse)
+def overview(request: Request) -> HTMLResponse:
+    with connect(settings.database_path) as database:
+        summary = overview_summary(database)
+        snapshot = training_snapshot(database)
+        with transaction(database):
+            review = weekly_review(database)
+        latest = database.execute("SELECT p.exercise_id,e.display_name FROM performed_sets p JOIN exercises e ON e.id=p.exercise_id WHERE p.deleted_at IS NULL AND p.set_kind='work' ORDER BY p.completed_at DESC,p.id DESC LIMIT 1").fetchone()
+        featured = {'id':latest['exercise_id'], 'name':latest['display_name'], 'chart':exercise_chart(database,latest['exercise_id'])} if latest else None
+        weight_history = body_weight_history(database)
+        split_plan = [{"day": dict(day), "exercises": phase_targets(day_items(database, day["day_id"]), phase_context(database)["current"])} for day in list_active_splits(database)]
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, "overview.html", {
+        "page_title": "Overview", "snapshot":snapshot, "review":review, "featured":featured, "split_plan": split_plan, "summary": summary, "weight_history": weight_history, "csrf_token": token,
+    })
+    if not request.cookies.get("csrf_token"):
+        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+    return response
+
+
+@app.post("/body-weight", response_class=RedirectResponse)
+def add_body_weight(request: Request, csrf_token_value: str = Form(alias="csrf_token"), weight: float = Form(), units: str = Form(default="kg"), measured_at: str = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    if weight <= 0:
+        raise HTTPException(status_code=422, detail="Body weight must be positive")
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            record_body_weight(database, weight, units, measured_at)
+    return RedirectResponse("/overview", status_code=303)
+
+
+@app.post("/goals", response_class=RedirectResponse)
+def add_goal(request: Request, csrf_token_value: str = Form(alias="csrf_token"), title: str = Form(), goal_type: str = Form(), target_value: float = Form(), units: str | None = Form(default=None), exercise_id: int | None = Form(default=None), starts_at: str = Form(), target_at: str | None = Form(default=None)) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            create_goal(database, title, goal_type, target_value, units, exercise_id, starts_at, target_at)
+    return RedirectResponse("/overview", status_code=303)
+
+
+@app.post("/sessions/{session_id}/substitute", response_class=RedirectResponse)
+def substitute(request: Request, session_id: int, csrf_token_value: str = Form(alias="csrf_token"), original_exercise_id: int = Form(), substitute_exercise_id: int = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database:
+        with transaction(database):
+            substitute_exercise(database, session_id, original_exercise_id, substitute_exercise_id)
+    return workout_redirect(session_id)
+
+
+@app.post("/coaching/ollama", response_class=RedirectResponse)
+def ollama_coach(request: Request, csrf_token_value: str = Form(alias="csrf_token"), exercise_id: int = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_path) as database:
+        exercise = database.execute("SELECT id,display_name,load_increment,units FROM exercises WHERE id=?", (exercise_id,)).fetchone()
+        if not exercise:
+            raise HTTPException(status_code=422, detail="Unknown exercise")
+        recent = database.execute("SELECT reps,load,rpe FROM performed_sets WHERE exercise_id=? AND deleted_at IS NULL ORDER BY completed_at DESC LIMIT 5", (exercise_id,)).fetchall()
+        context = {"exercise_id":exercise_id, "units":exercise["units"], "exercise": exercise["display_name"], "load_increment": exercise["load_increment"], "recent": [dict(row) for row in recent]}
+        context['training_calendar'] = phase_context(database)
+        context['program'] = program_context(database)
+        context['exercise_classifications'] = [r[0] for r in database.execute('SELECT classification FROM template_exercises WHERE exercise_id=?',(exercise_id,))]
+        try:
+            proposal = propose_json(settings.ollama_base_url, os.getenv("OLLAMA_MODEL", "gym-coach:1"), context)
+            validation_state = "valid"
+            reason = proposal["reasoning"]
+            change = proposal
+        except Exception as error:
+            proposal = rules_based_proposal(database, exercise_id)
+            validation_state = "valid"
+            reason = "Ollama unavailable; rules-based fallback: " + proposal.reason
+            change = {"weight_delta": proposal.weight_delta, "reps": 8, "rpe": 8, "reasoning": reason}
+        with transaction(database):
+            database.execute(
+                "INSERT INTO coaching_proposals(stable_id,context_snapshot,rationale,change_json,validation_state) VALUES(?,?,?,?,?)",
+                (secrets.token_urlsafe(24), json.dumps(context), reason, json.dumps(change), validation_state),
+            )
+    return RedirectResponse("/coaching", status_code=303)
+
+
+@app.get("/coaching/chat", response_class=HTMLResponse)
+def coaching_chat(request: Request) -> HTMLResponse:
+    with connect(settings.database_path) as database:
+        messages = database.execute(
+            "SELECT * FROM coaching_chat_messages ORDER BY created_at ASC LIMIT 100"
+        ).fetchall()
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, "coaching_chat.html", {
+        "page_title": "Coach chat", "messages": messages, "csrf_token": token,
+    })
+    if not request.cookies.get("csrf_token"):
+        response.set_cookie("csrf_token", token, httponly=True, samesite="strict")
+    return response
+
+
+@app.post("/coaching/chat", response_class=RedirectResponse)
+def coaching_chat_send(request: Request, csrf_token_value: str = Form(alias="csrf_token"), message: str = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    question = message.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Question is required")
+    if len(question) > 2000:
+        raise HTTPException(status_code=422, detail="Question is too long")
+
+    with connect(settings.database_path) as database:
+        recent_sets = database.execute(
+            "SELECT e.display_name,ps.reps,ps.load,ps.units,ps.rpe,ps.completed_at "
+            "FROM performed_sets ps JOIN exercises e ON e.id=ps.exercise_id "
+            "WHERE ps.deleted_at IS NULL ORDER BY ps.completed_at DESC LIMIT 30"
+        ).fetchall()
+        goals = database.execute(
+            "SELECT title,goal_type,target_value,units,exercise_id,target_at FROM goal_entries "
+            "WHERE active=1 ORDER BY created_at DESC LIMIT 20"
+        ).fetchall()
+        active_session = database.execute(
+            "SELECT name,started_at,status FROM sessions WHERE status='in_progress' ORDER BY started_at DESC LIMIT 1"
+        ).fetchone()
+        prior = database.execute(
+            "SELECT role,content FROM coaching_chat_messages ORDER BY created_at DESC LIMIT 6"
+        ).fetchall()
+        workout_context = {
+            "training_calendar": phase_context(database),
+            "program": program_context(database),
+            "recent_sets": [dict(row) for row in recent_sets],
+            "goals": [dict(row) for row in goals],
+            "active_session": dict(active_session) if active_session else None,
+            "recent_chat": [dict(row) for row in reversed(prior)],
+        }
+        try:
+            answer = chat(settings.ollama_base_url, os.getenv("OLLAMA_MODEL", "gym-coach:1"), question, workout_context)
+        except Exception:
+            answer = "I could not provide a plain-English answer yet. Please ask about one lift or a recent workout, and I will keep the response focused on coaching."
+        with transaction(database):
+            database.execute(
+                "INSERT INTO coaching_chat_messages(role,content,context_json) VALUES(?,?,?)",
+                ("user", question, json.dumps(workout_context)[:100000]),
+            )
+            database.execute(
+                "INSERT INTO coaching_chat_messages(role,content,context_json) VALUES(?,?,?)",
+                ("assistant", answer, json.dumps(workout_context)[:100000]),
+            )
+    return RedirectResponse("/coaching/chat", status_code=303)

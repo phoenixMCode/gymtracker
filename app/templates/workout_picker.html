@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {% include 'theme_meta.html' %}
+    <title>{{ page_title }} — Workout</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+
+<body>
+    {% include 'nav.html' %}
+    <main class="shell">
+        <header class="page-header"><div><p class="eyebrow">Today</p><h1>Choose your workout</h1></div></header>
+        <p class="muted">Which split day are you training?</p>
+        {% if splits %}
+        <section class="card">
+            <form method="get" action="/#log-set">
+                <label for="split_day_id">Split day</label>
+                <select id="split_day_id" name="split_day_id" required>
+                    <option value="" disabled selected>Select a split day</option>
+                    {% for day in splits %}
+                    {% set previous = ongoing.get(day.day_id) %}
+                    <option value="{{ day.day_id }}">{{ day.day_name }}{% if previous and previous.set_count %} &middot; Resume workout{% endif %}</option>
+                    {% endfor %}
+                </select>
+                <button class="primary" type="submit">Open workout</button>
+            </form>
+        </section>
+        {% else %}<section class="card"><p>No split days configured yet.</p><a href="/program">Set up your program</a></section>{% endif %}
+        <p><a href="/history">Workout history &amp; unfinished workouts</a><a href="/program#edit-split">Edit split</a></p>
+    </main>
+</body>
+</html>

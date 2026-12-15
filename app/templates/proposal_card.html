@@ -1,0 +1,10 @@
+<article class="card proposal-card">
+<div class="section-heading"><p class="eyebrow">{{ proposal.exercise_name }}</p><span class="proposal-status">{{ proposal.state_label }}</span></div>
+<h2>{{ proposal.action }}</h2>
+{% if proposal.reps or proposal.rpe %}<div class="proposal-targets">{% if proposal.reps %}<span>{{ proposal.reps }} reps</span>{% endif %}{% if proposal.rpe %}<span>RPE {{ proposal.rpe }}</span>{% endif %}</div>{% endif %}
+<p>{{ proposal.rationale }}</p>
+{% if proposal.validation_state in ['pending','valid'] %}<p class="muted">Saving keeps this suggestion for reference. It does not change your working weight, set targets, or program.</p>
+<div class="field-grid"><form method="post" action="/coaching/{{ proposal.id }}/accept"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="primary">Save suggestion</button></form><form method="post" action="/coaching/{{ proposal.id }}/decline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button>Dismiss</button></form></div>
+{% endif %}
+<small class="muted">Created {{ proposal.created_at[:10] }}</small>
+</article>

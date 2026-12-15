@@ -1,0 +1,27 @@
+from app.database import connect, migrate, transaction
+from app.progress import exercise_history
+from app.schema import MIGRATIONS
+from app.training import add_exercise, get_or_create_session, log_set
+
+
+def test_progress_separates_single_pr_estimate_and_source():
+    with connect(":memory:") as db:
+        migrate(db, MIGRATIONS)
+        exercise = add_exercise(db, "Back squat")
+        session = get_or_create_session(db, None)
+        with transaction(db):
+            ten_rep_set, _ = log_set(db, session["id"], exercise["id"], 10, 100, "kg", "ten")
+            single_set, _ = log_set(db, session["id"], exercise["id"], 1, 140, "kg", "single")
+        history = exercise_history(db)
+        item = history[0]
+        assert item["heaviest"]["load"] == 140
+        assert item["estimate"] is not None
+        assert item["estimate"]["set_id"] == ten_rep_set["id"]
+        assert item["actual_single"]["id"] == single_set["id"]
+
+
+def test_progress_omits_exercise_without_work_sets():
+    with connect(":memory:") as db:
+        migrate(db, MIGRATIONS)
+        add_exercise(db, "Unused exercise")
+        assert exercise_history(db) == []

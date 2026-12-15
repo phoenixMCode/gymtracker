@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {% include 'theme_meta.html' %}
+    <title>{{ page_title }} — Workout</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+
+<body>
+    {% include 'nav.html' %}
+    <main class="shell">
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">Training setup</p>
+                <h1>Program</h1>
+            </div>
+            <a href="#edit-split">Edit split</a>
+        </header>
+
+        <details class="card" id="phases">
+            <summary><h2>Training phases</h2></summary>
+            <p>Today: <strong>{{ calendar.today }}</strong> · {{ calendar.timezone }}</p>
+            {% if calendar.current %}<p>Current: <strong>{{ calendar.current.name }}</strong> · Week {{ calendar.week }}, day {{ calendar.day }}{% if calendar.review_due %} · Review due{% endif %}</p>{% else %}<p>No phase scheduled for today.</p>{% endif %}
+            <p class="muted">Schedule eccentric, isometric and concentric blocks for triphasic training, or use other phases. Dates include the end day. Saving schedules the switch; completed workouts keep their original phase.</p>
+            <form method="post" action="/program/phases">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label>Phase name<input name="name" required maxlength="120" placeholder="Block 1 · Eccentric"></label>
+                <label>Phase type<select name="kind" id="phase-kind">{% for kind in phase_kinds %}<option value="{{ kind }}">{{ kind|capitalize }}</option>{% endfor %}</select></label>
+                <p id="phase-preview" class="target-prescription" aria-live="polite"></p>
+                <p class="muted">Saving applies these default set and rep targets on the scheduled dates. Fixed sets stay unchanged. Workouts with logged sets retain their saved phase. Custom keeps your manual targets. Working weights remain based on your history.</p>
+                <div class="field-grid"><label>Start date<input type="date" name="starts_on" value="{{ calendar.today }}" required></label><label>End date<input type="date" name="ends_on" required></label></div>
+                <label>Review date (defaults to end)<input type="date" name="review_on"></label>
+                <label>Tempo / pauses<input name="tempo" maxlength="120" placeholder="Your prescribed tempo or pause"></label>
+                <label>Phase instructions<textarea name="notes" maxlength="4000" placeholder="Targets and exercise-specific instructions"></textarea></label>
+                <button class="primary">Schedule phase</button>
+            </form>
+            {% for phase in phases %}<article class="card"><strong>{{ phase.name }}</strong> · {{ phase.kind|capitalize }}<p>{{ phase.starts_on }} through {{ phase.ends_on }} · Review {{ phase.review_on }}</p>{% if phase.tempo %}<p>Tempo: {{ phase.tempo }}</p>{% endif %}<p>{{ phase.notes }}</p></article>{% endfor %}
+        </details>
+        <details class="card" id="library">
+            <summary><h2>Exercise library</h2></summary>
+            <form method="post" action="/program/exercises">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="exercise_name">Exercise name</label>
+                <input id="exercise_name" name="name" required maxlength="120" placeholder="Back squat">
+                <label for="exercise_units">Preferred units</label>
+                <select id="exercise_units" name="units">
+                    <option>lb</option>
+                    <option>kg</option>
+                </select>
+                <label for="muscle_groups">Muscle groups (comma separated)</label>
+                <input id="muscle_groups" name="muscle_groups" list="group-options" placeholder="Quadriceps, Glutes" oninput="showMuscleMatches()">
+                <label for="focus">Specific muscles (comma separated)</label>
+                <input id="focus" name="focus" list="focus-options" placeholder="Rectus femoris, Gluteus maximus" oninput="showMuscleMatches()">
+                <label for="equipment">Equipment</label>
+                <input id="equipment" name="equipment" maxlength="120" placeholder="Barbell, cable, dumbbell…">
+                <p class="muted">Choose groups and specific muscles to make this exercise available in matching substitutions.</p>
+                <div id="creation-matches" aria-live="polite"></div>
+                <button type="submit" class="primary">Add exercise</button>
+            </form>
+            <datalist id="group-options">{% for m in muscle_options if m.kind == 'group' %}<option value="{{ m.name }}">{% endfor %}</datalist>
+            <datalist id="focus-options">{% for m in muscle_options if m.kind == 'focus' %}<option value="{{ m.name }}">{% endfor %}</datalist>
+            {% if exercises %}
+            <label for="library-search">Find an exercise or muscle</label>
+            <input id="library-search" type="search" placeholder="Search name, muscle, or source" oninput="filterLibrary(this.value)">
+            <div id="exercise-library">
+                {% for exercise in exercises %}
+                {% set tags = muscles.get(exercise.id, {'group': [], 'focus': []}) %}
+                <details id="library-{{ exercise.id }}" class="card exercise-entry" data-name="{{ exercise.display_name }}" data-muscles="{{ (tags.group + tags.focus)|join(',') }}">
+                    <summary><strong>{{ exercise.display_name }}</strong> · {{ tags.group|join(', ') or 'Needs an exercise name / muscle review' }}</summary>
+                    {% if exercise.source_label %}<p class="muted">Source: {{ exercise.source_label }} · #{{ exercise.id }}</p>{% endif %}
+                    {% set detail = exercise_details.get(exercise.id) %}{% if detail %}<p>{{ detail.movement }}</p><p>Primary: {{ (detail.primary_muscles|phase_details)|join(', ') }}</p><p>Supporting: {{ (detail.secondary_muscles|phase_details)|join(', ') }}</p><p>Track: {{ (detail.tracking|phase_details)|join(', ') }}</p>{% endif %}
+                    {% if tag_reviews.get(exercise.id) %}<p class="muted">{{ tag_reviews[exercise.id].notes }}</p>{% endif %}
+                    <form method="post" action="/program/exercises/{{ exercise.id }}/muscles">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <label>Primary muscles (comma separated)<input name="primary_muscles" list="focus-options" value="{{ (detail.primary_muscles|phase_details)|join(', ') if detail else '' }}" required></label>
+                        <label>Supporting muscles (comma separated)<input name="supporting_muscles" list="focus-options" value="{{ (detail.secondary_muscles|phase_details)|join(', ') if detail else '' }}"></label>
+                        <p class="muted">Muscle groups are derived from these specific muscles. Supporting muscles count separately in Overview.</p>
+                        <label>Equipment<input name="equipment" maxlength="120" value="{{ exercise.equipment or '' }}"></label>
+                        <button type="submit">Save muscle tags</button>
+                    </form>
+                    <a href="/imports?exercise_id={{ exercise.id }}">Imported history</a>
+                </details>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </details>
+
+        <section class="card split-editor" id="edit-split" aria-labelledby="split-heading">
+            <h2 id="split-heading">Weekly split</h2>
+            {% if active_split %}
+            <form method="post" action="/program/splits/{{ active_split.id }}/rename">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label>Split name<input name="name" maxlength="120" required value="{{ active_split.name }}"></label>
+                <button class="secondary" type="submit">Rename split</button>
+            </form>
+            <p class="muted">Open a day to see its exercises. Tap an exercise to edit its targets.</p>
+            {% for day in split_days %}
+            <details class="card split-day" id="split-day-{{ day.id }}"{% if exercise_day == day.id %} open{% endif %}>
+                <summary>{{ day.day_name }}</summary>
+                {% if exercise_day == day.id and exercise_notice %}<p role="status">{{ exercise_notice }}</p>{% endif %}
+                <details class="card custom-exercise"{% if exercise_day == day.id and exercise_notice and not exercise_added %} open{% endif %}>
+                    <summary>+ Create exercise for {{ day.day_name }}</summary>
+                    <form method="post" action="/program/days/{{ day.id }}/custom-exercise">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <label>Exercise name<input name="name" required maxlength="120" placeholder="e.g. Cable lateral raise"></label>
+                        <label>Primary muscle group
+                            <select name="primary_group" required>
+                                <option value="">Choose a muscle group</option>
+                                {% for group in muscle_catalog %}<option value="{{ group }}">{{ group }}</option>{% endfor %}
+                            </select>
+                        </label>
+                        <details>
+                            <summary>Optional: specific muscle, equipment and targets</summary>
+                            <label>Specific primary muscle (match the group above)
+                                <select name="focus"><option value="">Group only</option>
+                                  {% for group, choices in muscle_catalog.items() %}
+                                  <optgroup label="{{ group }}">{% for muscle in choices %}<option value="{{ muscle }}">{{ muscle }}</option>{% endfor %}</optgroup>
+                                  {% endfor %}
+                                </select>
+                            </label>
+                            <label>Equipment<input name="equipment" maxlength="120" placeholder="e.g. Cable"></label>
+                            <div class="field-grid">
+                                <label>Load units<select name="units"><option>lb</option><option>kg</option></select></label>
+                                <label>Sets<input name="target_sets" type="number" inputmode="numeric" min="1" max="100" value="3" required></label>
+                                <label>Min reps<input name="target_reps_min" type="number" inputmode="numeric" min="1" max="1000" value="6" required></label>
+                                <label>Max reps<input name="target_reps_max" type="number" inputmode="numeric" min="1" max="1000" value="10" required></label>
+                            </div>
+                        </details>
+                        <button class="primary" type="submit">Save and add to {{ day.day_name }}</button>
+                    </form>
+                </details>
+                <div class="program-exercise-list">
+                    {% for template in template_exercises if template.split_day_id == day.id %}
+                    {% include 'program_exercise_row.html' %}
+                    {% else %}<p class="muted">No exercises yet. Create one above or assign an exercise from the library.</p>
+                    {% endfor %}
+                </div>
+                <details class="program-day-settings">
+                    <summary>Day settings</summary>
+                    <form method="post" action="/program/days/{{ day.id }}/rename">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <label>Day {{ day.day_order }}<input name="name" maxlength="120" required value="{{ day.day_name }}"></label>
+                        <button class="secondary" type="submit">Rename day</button>
+                    </form>
+                    <div class="day-actions">
+                        <form method="post" action="/program/days/{{ day.id }}/move"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="direction" value="-1"><button type="submit">Move up</button></form>
+                        <form method="post" action="/program/days/{{ day.id }}/move"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="direction" value="1"><button type="submit">Move down</button></form>
+                        <form method="post" action="/program/days/{{ day.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="danger" type="submit">Delete day</button></form>
+                    </div>
+                </details>
+            </details>
+            {% endfor %}
+            {% else %}<p class="muted">No active split yet.</p>{% endif %}
+
+            <details>
+            <summary>Create or replace split</summary>
+            <form method="post" action="/program/split">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="split_name">Split name</label><input id="split_name" name="name" required maxlength="120" value="Upper / Lower">
+                <label for="split_days">One workout day per line</label>
+                <textarea id="split_days" name="days" rows="5" required>Upper 1&#10;Lower 1&#10;Upper 2&#10;Lower 2</textarea>
+                <button type="submit" class="primary">Activate split</button>
+            </form>
+            </details>
+        </section>
+
+        <details class="card">
+            <summary><h2>Add exercise to a day</h2></summary>
+            {% if splits %}
+            <form method="post" action="/program/template-exercise">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="template_day">Workout day</label>
+                <select id="template_day" name="split_day_id" required>{% for split in splits %}<option
+                        value="{{ split.day_id }}">{{ split.day_name }}</option>{% endfor %}</select>
+                <label for="template_exercise">Exercise</label>
+                <select id="template_exercise" name="exercise_id" required>{% for exercise in exercises %}<option
+                        value="{{ exercise.id }}">{{ exercise.display_name }}</option>{% endfor %}</select>
+                <div class="field-grid">
+                    <div><label for="target_sets">Sets</label><input id="target_sets" name="target_sets" type="number"
+                            min="1" value="3" required></div>
+                    <div><label>Rep range</label>
+                        <div class="field-grid"><input name="target_reps_min" type="number" min="1" value="6"
+                                aria-label="Minimum reps" required><input name="target_reps_max" type="number" min="1"
+                                value="10" aria-label="Maximum reps" required></div>
+                    </div>
+                </div>
+                <button type="submit" class="primary">Assign to day</button>
+            </form>
+            {% else %}<p class="muted">Activate a weekly split first.</p>{% endif %}
+        </details>
+
+        <section class="card">
+            <h2>Local data</h2><a class="button-link" href="/imports">Notion history and import review</a>
+            <a class="button-link" href="/export/workout-history">Export workout history CSV</a>
+        </section>
+    </main>
+<script>
+function revealSection() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (!target) return;
+    for (let node = target; node; node = node.parentElement) {
+        if (node.tagName === 'DETAILS') node.open = true;
+    }
+    target.scrollIntoView({block: 'start'});
+}
+window.addEventListener('hashchange', revealSection);
+revealSection();
+function filterLibrary(value) { document.querySelectorAll('.exercise-entry').forEach(entry => { entry.hidden = !entry.textContent.toLowerCase().includes(value.toLowerCase()); }); }
+function showMuscleMatches() {
+    const focus = document.getElementById('focus').value.trim();
+    const selected = (focus || document.getElementById('muscle_groups').value).toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+    const target = document.getElementById('creation-matches');
+    target.replaceChildren();
+    if (!selected.length) return;
+    const seen = new Set();
+    for (const entry of document.querySelectorAll('.exercise-entry')) {
+        const muscles = entry.dataset.muscles.toLowerCase().split(',');
+        if (!selected.some(tag => muscles.includes(tag)) || seen.has(entry.dataset.name.toLowerCase()) || seen.size >= 6) continue;
+        if (!seen.size) { const title = document.createElement('p'); title.textContent = 'Existing exercises for these muscles:'; target.append(title); }
+        seen.add(entry.dataset.name.toLowerCase());
+        const link = document.createElement('a');
+        link.href = '#' + entry.id; link.textContent = entry.dataset.name;
+        link.addEventListener('click', () => { entry.hidden = false; entry.open = true; });
+        const line = document.createElement('p'); line.append(link); target.append(line);
+    }
+    if (!seen.size) target.textContent = 'No existing exercise has these tags yet. Your new exercise will be included in future matches.';
+}
+</script>
+<script>
+const phasePresets = {{ phase_presets|tojson }};
+const phaseKind = document.getElementById('phase-kind');
+function previewPhase() {
+    const preset = phasePresets[phaseKind.value];
+    document.getElementById('phase-preview').textContent = preset ?
+        [['compound', 'Compounds'], ['accessory', 'Accessories'], ['explosive', 'Olympic lifts']].map(([key, label]) => {
+            const [sets, low, high] = preset[key];
+            return label + ': ' + sets + ' sets x ' + low + '-' + high + ' reps';
+        }).join(' | ') : 'Custom phase: keep manual set and rep targets.';
+}
+phaseKind.addEventListener('change', previewPhase);
+previewPhase();
+</script>
+</body>
+
+</html>

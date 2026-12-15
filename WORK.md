@@ -1,0 +1,240 @@
+# Workout Server Implementation Worklog
+
+> Read this file before starting work. Update it before and after each coding session. This project may be edited concurrently by GitHub Copilot and Codex.
+
+## Status
+- **Current milestone:** Approved default four-day split installed and active
+- **Last updated:** 2026-11-25
+- **Active owner:** GitHub Copilot — implementation complete; user — Safari testing
+- **Blocking issues:** 328 imported source rows flagged for review; imported history is deliberately separate from live/coaching statistics pending grouping/copy/format review. New Safari screens need visual acceptance; browser automation host unavailable.
+
+## Collaboration Rules
+1. Claim one task in **In Progress** with owner and timestamp before editing it.
+2. Keep edits scoped to one feature and record all changed files.
+3. Re-read this file immediately before beginning any edit.
+4. Do not edit a file another model currently owns unless it is explicitly marked as shared.
+5. Leave the shared files `WORK.md`, `pyproject.toml`, and `app/main.py` untouched while claimed by another model.
+6. Record completed work, validation commands, diagnostics, and the next safe handoff.
+7. Use transactions for database writes and immutable completed-set history.
+8. Keep secrets, real Notion exports, media, and database files out of Git.
+
+## In Progress
+- Codex - 2026-12-15 - Initial source publication prepared for phoenixMCode/gymtracker; WORK.md released. Initialized main and configured origin after confirming empty remote. Reviewed source inventory and common secret patterns; databases, imports, media, logs, and environment secrets excluded by .gitignore. Validation: 70 tests passed using .venv/Scripts/python.exe -m pytest -q --basetemp=.pytest_cache/push-check (short temporary path avoids Windows path-length failures). No application changes, real-data migration, remote schema changes, or deployment. Cloud requirements remain pending: free plans only, Supabase tracking/auth, optional PC-based AI and videos with no cloud video storage.
+- Ultron - 2026-12-06T21:31:56+00:00 - Red, black and charcoal theme shipped; files released: app/static/app.css, app/templates/theme_meta.html, workout_picker.html, today.html, layout.html, program.html, coaching_chat.html, history.html, imports.html. Live palette verified across seven app pages at phone width; key text contrast checked, minimum 6.40:1. All 70 automated tests passed. No restart or workout data changes.
+- Ultron - 2026-12-06T21:15:12+00:00 - Compact Program rows shipped; files released: app/templates/program.html, app/templates/program_exercise_row.html, app/static/app.css, tests/test_split_editing.py. Each exercise shows its targets in one disclosure row; day actions are under Day settings. 70 tests passed. On disposable data, tested add, expand, save, and remove at 320px, with six 51-52px rows and no horizontal overflow. Confirmed live Program and CSS serve the change without restart. No workout records changed.
+- Ultron - 2026-12-06T21:10:06+00:00 - Edit Split fix complete and files released: app/main.py, Program/Overview/workout picker templates, tests/test_split_editing.py. 70 tests passed; touch-enabled Chromium verified both entry points, rename, custom exercise, and target save using disposable data. Updated private server restarted with existing allowlist; live Program and Overview verified HTTP 200. No workout records changed.
+- Ultron — 2026-12-06T20:52+00:00 — Direct create-and-add shipped in source; files released: app/main.py, app/templates/program.html, tests/test_custom_exercises.py, pyproject.toml. 69 tests passed; temporary loopback Program verified. No real data changed. Existing private server was not restarted; its Tailscale status could not be read from this session.
+- Codex — 2026-11-25 — Button links and phase targets complete; files released: app/phases.py, app/main.py, Today/Program templates, app/static/app.css, tests/test_phases.py. All content links styled as touch buttons while preserving navigation semantics. Phase selector previews app default sets/reps by compound/accessory/explosive role. Saving a dated phase automatically derives Today and Overview targets; phase reps override historical rep suggestions, fixed sets win, custom/no-phase retains manual targets. No template or performed-set rewriting. New session phase snapshots include prescription defaults; sessions with logged sets retain their phase. Working loads remain history-based. Validation: 51 tests passed including scheduled route targets, template immutability, fixed counts, custom behavior and explosive rep limits. Live Today/Program/Overview/CSS 200 and inline JS syntax verified after restart (launcher 26888). Safari visual confirmation remains user-side.
+- Codex — 2026-11-25 — Workout focus complete; Today/Overview templates, app/main.py, app/static/app.css released. Today opens with current day and lift logger; selected lift persists in sessionStorage per workout with last-logged fallback. Sticky return-to-lift shortcut; date/phase details collapsed below logger. Overview contains all four days with exercise order, classification, targets and open-day links. Existing substitutions remain collapsed. Validation: 49 tests passed; restarted live server (launcher 29352); Today/Overview HTTP 200, lift-first HTML and four full split days verified, inline JS passes node --check. No database edits. Actual iPhone visual check remains pending.
+- Codex — 2026-11-25 — Mobile cleanup complete; app/static/app.css and app/templates/today.html released. Responsive single-column mobile forms, nested-grid sizing, text wrapping, larger spacing, checkbox sizing, safe-area navigation clearance, readable exercise order. Substitution is a closed native disclosure, loads on opening, and disables submission during loading/errors/no matches. Short option names with match reasons on selection. Validation: 49 pytest tests passed; live Today/Program/Overview/Progress/Videos/CSS HTTP 200, correct freshness headers, closed disclosure verified from HTML, inline JavaScript passed node --check. No database changes. Actual Safari visual acceptance remains with user (browser host unavailable); reload existing page.
+- Codex — 2026-11-25 — Safari freshness verified; claim released. Restarted latest app and confirmed live Today/Program/CSS HTTP 200. Workout pages now send Cache-Control no-store; static assets no-cache. Four approved days, phase controls, row exercise and fixed counts visible in server HTML. Current resumed workout is Lower 2; preserved user session. iPhone tab itself cannot be remotely refreshed here; user should reload once. Launcher 35780; logs/safari.*.log.
+- Codex four-day baseline complete; affected files released for handoff.
+- Codex dated phases complete; files released for handoff. User can schedule phases in Program.
+- Codex exercise deduplication complete; files released for handoff.
+- Codex handoff complete: Notion import and muscle-group files released for the next owner to claim.
+- No active implementation claim. User can test the latest app on iPhone Safari.
+
+## Current Scope
+- Add body-weight tracking, recommendations, overview dashboard, and progress charts.
+- Real Notion ZIP imported with user-confirmed lb units. Source records/pages are preserved; ambiguous values are never invented. Continue import review before using historical entries in coaching/statistics.
+
+## Completed
+- Codex: migration 5 adds normalized muscle groups/focus relationships and Notion provenance/history tables without changing migrations 1–4. Imported all 1,445 rows, 188 source descriptions, and 312 pages; 178 distinct exercise pages and 1,186 linked historical entries. 30 group/focus tags populated.
+- Codex: Program supports searchable library, editable muscle tags/equipment, and suggestions while creating exercises. Today substitutes by shared specific muscles/groups, explains matches, and excludes same-name copies and conflicting specific-muscle targets.
+- Codex: `/imports` browses original history and review issues; `/imports/source` exposes original and normalized values. All imported text remains data (escaped); no source SQL or embedded instructions executed.
+- Added migration 2 for body-weight history.
+- Added Today recommended reps/load based on recent comparable sets and RPE.
+- Added `/overview` with recent win, best estimated 1RM, active programs, body-weight entry/history, and local SVG progress charts.
+- Converted bottom navigation to icon-only links with accessible labels/tooltips across all pages.
+- Restarted the dashboard process and verified `/health` plus `/overview` return HTTP 200.
+- 26 pytest tests pass; no Pylance diagnostics across `app` and `tests`.
+- Core workout logging, session resume/complete/edit/undo, exercise library, splits, template assignment, progress, video upload/playback, rules coaching, proposal accept/decline, and workout-history CSV export.
+- Deferred `/import/csv` and historical CSV/Notion import implementation intentionally remain out of scope.
+- Added `scripts/Backup-WorkoutServer.ps1`, `scripts/Restore-WorkoutServer.ps1`, and README startup/recovery instructions.
+- Final validation: 23 pytest tests passed; Pylance reported no errors across `app` and `tests`.
+- **Approved implementation complete:** Completed-session history/totals, RPE/RIR, goals, Ollama proposals with rules fallback, and exercise substitutions.
+- **Skipped per user:** Rest timer, sport calendar, and adherence metrics.
+- Created local Ollama model `gym-coach:1` from `config/Modelfile.gym-coach`.
+- Saved the supplied powerlifting/hypertrophy knowledge excerpt in `config/coaching-knowledge-v1.txt`.
+- Updated app and Tailscale launcher defaults to use `gym-coach:1`.
+- Verified the model is registered and returned a strict JSON proposal in a focused test.
+- 29 pytest tests pass; app and Ollama integration have no Pylance errors.
+- Added migration 4 for persistent coaching chat messages.
+- Added `/coaching/chat` with bounded access to recent sets, goals, active session, and prior chat turns.
+- Added Safari chat bubbles and a local Ollama fallback message.
+- 32 pytest tests pass and the `/coaching/chat` route returns HTTP 200.
+- Mobile split and overflow pass complete. Seeded split: Upper / Lower — Upper 1, Lower 1, Upper 2, Lower 2. Program supports renaming/reordering/deleting days and renaming the split; completed sessions remain intact.
+
+## Next Priorities
+1. Finish a consistent backup that includes SQLite, configuration, and media metadata/path data.
+2. Document Tailscale startup and reboot commissioning.
+3. Run final tests and Pylance diagnostics.
+4. Review the 328 flagged import rows and workout grouping before promoting historical entries to live stats/coaching. ZIP contains attachment references but no downloaded videos or referenced tempo CSV; these are recorded in batch metadata.
+
+## File Ownership
+| Area | Owner | Status | Files |
+|---|---|---|---|
+| Coordination | GitHub Copilot | In progress | `WORK.md` |
+| FastAPI app shell | Unassigned | Planned | `app/main.py`, `app/config.py`, `app/dependencies.py` |
+| Database infrastructure | Unassigned | Complete; available for integration | `app/database.py`, `tests/test_database.py` |
+| Domain schema | Unassigned | Awaiting plan | `app/models.py`, `app/migrations/**` |
+| Templates/static assets | Unassigned | Planned | `app/templates/**`, `app/static/**` |
+| Tests | Unassigned | Planned | `tests/**` |
+| Operations | Unassigned | Planned | `README.md`, `scripts/**`, `.gitignore`, `.env.example` |
+
+## Conventions
+- Python: modern Python 3.12-compatible syntax.
+- Data: SQLite foreign keys enabled, explicit transactions, UTC timestamps for storage and explicit timezone display.
+- HTTP: server-rendered HTML with limited JavaScript and anti-CSRF for writes.
+- Network: bind through configuration; safe scaffold default is loopback only.
+- Dependencies: FastAPI, Uvicorn, Jinja2, python-multipart, HTTPX, pytest, pytest-asyncio, Alembic or built-in versioned migrations.
+- Never expose Ollama, SQLite, media, configuration, or logs publicly.
+
+## Validation
+- Configure a Python 3.12 environment before use.
+- Run `python -m pytest` for tests.
+- Run `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` for local development.
+
+## Handoff Record
+### 2026-11-25 — Athlete-approved four-day baseline
+- Installed and activated Default four-day split (ID 2), preserving prior split and all workout history. Day sizes/order: Upper 1 strength (6), Lower 1 squat (5), Upper 2 hypertrophy (6), Lower 2 deadlift (5). All 22 labels and classifications match the supplied plan. Pec deck/chest fly uses the generic Pec Deck entry; no equipment-specific alternatives silently selected.
+- Explicit counts only: Upper 1 pec deck 1, Lower 1 leg extension 1, Upper 2 pec deck 2. Other sets and all rep targets are NULL, not default prescriptions. Migration 8 makes template targets nullable and adds classification/fixed count/label fields. Changing a fixed count requires an explicit approval checkbox; user-requested template edits remain possible. Phase switching does not reorder or replace exercises.
+- Registered `chest_supported_machine_row` with Machine equipment, Horizontal pull, primary Lats/Rhomboids/Middle trapezius and secondary Biceps/Rear deltoids; weight/reps/sets/RPE/RIR metadata. Added missing generic Lateral Raise, Triceps Extension, Incline Biceps Curl and Hang Clean entries, reused exact existing exercise identities elsewhere.
+- Today defaults to/resumes an active split day and offers the day's exercises in planned order (honoring recorded substitutions). Program shows classification and unset targets. Ollama requests include baseline rules and active program; peaking is available as a phase type. Olympic proposals reject failure-level RPE and fallback asks about bar speed/technique/fatigue. Sport/recovery input is requested through coaching rather than invented; unreviewed imports remain excluded from verified stats.
+- Changed schema, baseline module, training/main/phases/coaching/Ollama, Today/Program templates, baseline tests and existing muscle test. 49 tests passed. Live health/Program/Today HTTP 200; verified six Upper 1 choices, fixed counts and blank rep targets. Database integrity ok and no FK violations.
+- Backup: `data/backups/before-default-split-20261125T174333Z.sqlite3`. Restarted verified Uvicorn process; launcher 28552. `install_baseline` is idempotent and will not overwrite subsequent user modifications. Existing generic split remains inactive; no workout/session data removed. No actual dated phase schedule or working weights were assigned.
+
+### 2026-11-24 — Date-based phasic training
+- Added migration 7 and `app/phases.py`: dated phases (eccentric/isometric/concentric plus hypertrophy/strength/power/deload/custom), inclusive boundaries, overlap rejection, review dates and tempo/instructions. No actual training schedule seeded without user's chosen dates.
+- Today shows Toronto date, current phase/week/day, review due and upcoming phase. Program schedules phase blocks. Session workout date and JSON phase snapshot are stamped before logging, then locked after any set; resumed workouts retain their original date. History displays saved date and phase. Existing completed workouts are not rewritten or assigned invented phases.
+- Local Ollama proposals and chat receive current training calendar context. This adds phase scheduling/context; it does not automatically prescribe phase-specific loads or overwrite templates.
+- Validation: 45 tests pass (Toronto UTC/daylight-offset date boundaries, phase transition, overlap rejection, immutable logged snapshot, CSRF/routes). Live `/health`, `/`, `/program`, `/history` return 200; schema 7 and integrity check ok. Backup: `data/backups/before-phases-20261125T041154Z.sqlite3`. Hidden launcher 31448 started; no router changes.
+- Changed `app/schema.py`, `app/phases.py`, `app/training.py`, `app/main.py`, Program/Today/history templates, `tests/test_phases.py`, WORK.md.
+
+### 2026-11-24 — Exercise duplicates combined
+- User requested combining duplicate exercises. Migration 6 adds source-to-canonical mapping and an archive of merged exercise metadata. `app/merge_exercises.py` merges case/whitespace-equivalent names and clear BB Squat/Barbell Squat and barbell flat bench/Bench Press aliases, unions muscle tags, and repoints history, sets, goals, templates and applicable proposal references transactionally. Conflicting equipment/modes or session substitution choices are not silently merged.
+- Applied: 178 library entries reduced to 92 (86 duplicates merged). Distinct machine/location variants and unnamed placeholders remain separate. Every one of 1,186 history entries and 1,445 original source rows preserved byte-for-byte except canonical exercise pointers in normalized data. Integrity check ok; foreign-key check empty.
+- Backup: `data/backups/before-exercise-merge-20261125T040428Z.sqlite3`. Audit: `data/exercise_merge_report.json` and exercise_merge_archive SQL table. All original source-page identities retained in exercise_source_pages, so re-import does not recreate merged entries.
+- Validation: 40 tests passed, including merge preservation and re-import-after-merge. Live Program page shows 92 library entries. Changed schema, importer, new merge module/tests, import-page explanation and WORK.md. Database-only library changes are immediately visible without server restart.
+
+### 2026-11-24 — Codex Notion import and muscle recommendations
+- **User request:** Import `C:\Users\minec\Downloads\Notion_Workout_Migration.zip`, add exercise muscle groups and matching substitutions/new-exercise suggestions. User confirmed all historical weights are pounds. Cellular page previously confirmed working; continued implementation explicitly authorized.
+- **Changed:** `app/schema.py` (preserved 1–4; appended 5), `app/import_notion.py`, `app/muscles.py`, `app/main.py`, `app/templates/program.html`, `app/templates/today.html`, `app/templates/imports.html`, `tests/conftest.py`, `tests/test_notion_muscles.py`, WORK.md. Test fixtures now isolate app database/media from real user data.
+- **Database:** consistent SQLite backup at `data/backups/before-notion-20261125T035531Z.sqlite3`; exact ZIP archived by SHA256 in `data/import_archive/`; row-level exception report at `data/import_report.json`. All locations ignored by Git. No deletion or rewriting of existing workout records.
+- **Verification:** 37 tests passed including migration preservation, rollback, re-import deduplication, source fidelity, unknown values, CSRF and substitution specificity. Every original JSON row and page compared against live SQL; integrity_check ok and foreign_key_check empty. Second real import added zero exercises/history, skipped 1,445 existing rows. Routes `/`, `/health`, `/program`, `/imports`, `/overview` return 200; live squat suggestions checked. Inline JavaScript syntax checked with Node. Browser host unavailable; no visual Safari verification claimed.
+- **Data semantics:** Exercise pages retain distinct source identity (180 exercise rows refer to 178 pages). Same-name histories are not merged. Strict numeric parsing; tempo/load annotations and missing values remain original strings with null normalized fields and review reasons. Numeric history is stored in notion_history; no artificial workout grouping, set classification or training mode is inferred. Imported history does not yet feed live progress/coaching calculations. Existing body-weight/program rows are queryable originals under notion_records and shown in Other preserved records.
+- **Operation:** restarted only verified Uvicorn process; hidden launcher 28812 serves Tailscale IP. Import CLI: `py -3.13 -m app.import_notion ZIP --unit lb` previews in memory; add `--apply --database data/gymserver.sqlite3` to apply transactionally. Re-import preserves prior rows and user-edited muscle tags.
+
+### 2026-11-24 — Live Tailscale test dashboard
+- Both devices online; Tailscale ping to phone succeeded. Laptop 100.88.206.102, phone 100.74.51.19.
+- Changed `app/main.py`, added `tests/test_access.py` and `scripts/Start-TailscaleDashboard.ps1`. Host validation and source-IP allowlist protect all HTTP routes. Launcher disables proxy-header trust and access logging, binds only to laptop Tailscale IPv4, and allows phone plus laptop addresses.
+- Validation: 10 pytest tests passed, including rejected hosts/sources and spoofed forwarded-header rejection. Live health GET returned ok; listener scoped to 100.88.206.102:8000.
+- Running hidden PowerShell launcher process 19276; logs under ignored logs/. This is a temporary process, not reboot-persistent startup. No Windows firewall or tailnet policy changes made (current process is non-admin); application allowlist enforces phone-only remote HTTP access. Tailnet-wide isolation remains unverified.
+- Next: user opens http://100.88.206.102:8000/ on iPhone cellular with Tailscale on, then verifies fresh requests fail with Tailscale off. Do not claim cellular/reboot acceptance yet. Copilot may claim next task without overwriting running access controls.
+
+### 2026-11-24 — Tailscale replaces router setup
+- **User decision:** Tailscale and its hosted account approved; no router changes. Supersedes previous WireGuard/public-WAN gate.
+- **Completed:** Installed official Tailscale 1.104.7 via winget; installer hash verified. Windows Tailscale service is Running with Automatic startup. CLI reports Logged out.
+- **Changed:** Added overriding decision to `Workout_Server_Plan.md` and active Tailscale instructions to `docs/private-access.md`; original direct-WireGuard instructions explicitly superseded.
+- **Next:** User signs in on laptop and iPhone using the same account. Then inspect actual Tailscale IPs, restrict phone access to dashboard port, bind app to laptop Tailscale IP, and run real cellular and reboot acceptance tests. No router/firewall/app-binding changes made this turn. No application code changed, so no repeated app tests needed.
+
+### 2026-11-24 — Router information received
+- User confirmed Rogers Internet and CGM4981SHW / XB8 gateway with port-forwarding support. This establishes a candidate configuration, not successful inbound reachability.
+- Rogers official port-forwarding guide: https://www.rogers.com/support/internet/use-port-forwarding-with-rogers-xfinity . Use the Rogers Xfinity app for configuration. Planned Windows-hosted WireGuard uses only UDP 51820; dashboard and Ollama ports stay unforwarded. No bridge-mode change needed for this design.
+- Next: confirm WAN/public IPv4 or inbound IPv6, then pair WireGuard and perform real cellular acceptance. Router settings have not been changed.
+
+### 2026-11-24 — Codex private-access readiness
+- **Changed:** `Workout_Server_Plan.md` (verbatim supplied attachment), `docs/private-access.md`, `scripts/Test-PrivateAccessReadiness.ps1`, shared `WORK.md`.
+- **Validation:** Read-only inventory completed successfully using `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-PrivateAccessReadiness.ps1`; normal invocation blocked by local execution policy. No persistent policy change. `py -3.13 -m pytest -q`: 7 passed after Copilot app-shell handoff.
+- **Observed:** WireGuard absent; Wi-Fi gateway 10.0.0.1; global IPv6 and default IPv6 route present (not proof of inbound reachability); port 11434 listening on loopback; firewall profiles enabled; AC sleep disabled.
+- **Pending:** Router model/ISP/WAN address, inbound reachability, actual WireGuard pairing, scoped firewall review, cellular/tunnel-off/unauthorized/home/reboot tests. User answered only that nothing was installed yet. No remote-access milestone claimed complete.
+- **Copilot next action:** Read the saved full plan and guide. Preserve its private-access-first gate. Infrastructure files are released for claim; no domain schema or workout features implemented in this task.
+
+### 2026-11-24 — GitHub Copilot
+- **Changed:** Core app routes/templates, session/template workflows, coaching review, CSV export, backup/restore scripts, README, and `WORK.md`.
+- **Deferred:** Historical data import; no real export mapping exists yet.
+- **Validation:** `C:/Users/minec/AppData/Local/Programs/Python/Python313/python.exe -m pytest -q` — 23 passed. Workspace diagnostics: no errors.
+- **Next:** Restart the Tailscale dashboard process, verify all five pages through iPhone, and begin imports later with a real source export.
+
+### 2026-11-24 — Successful Safari-server launch and Tailscale readiness
+- **Validation:** Server reachable at `http://100.88.206.102:8000/` from iPhone Safari. All tested routes returned expected results. Tailscale connectivity confirmed.
+- **Next:** Proceed with acceptance testing steps.
+
+### 2026-11-24 — Claim coaching chat milestone
+- GitHub Copilot — 2026-11-24 — Claim coaching chat milestone: migration 4 for local chat history, history/context summarization, Ollama chat API, Safari chat UI, and tests. Editing `app/schema.py`, `app/ollama.py`, `app/main.py`, `app/templates/coaching.html`, `app/static/app.css`, `tests/test_coaching_chat.py`, and `WORK.md`.
+
+### 2026-11-28 - Startup setup claim
+- Codex owns scripts/ startup helpers and README.md for hidden Windows sign-in startup with restart supervision. Existing app and access controls preserved.
+
+### 2026-11-28 - Windows startup complete
+- Added scripts/Watch-Dashboard.ps1 and scripts/Install-DashboardStartup.ps1; documented setup/removal in README.md. Installed GymServer.vbs in current user's Windows Startup folder and launched hidden supervisor. Files released.
+- Supervisor uses a named mutex, retries after 15 seconds, and writes rotated startup logs. Existing Tailscale binding and phone allowlist preserved.
+- Verified live /health returned ok, terminated only the identified Uvicorn listener, and verified automatic recovery with a new PID and /health ok.
+- Startup is at user sign-in, not before login; normal user session has no elevated administrator token. No reboot performed. PC must remain awake.
+
+### 2026-11-28 - Visual formatting claim
+- Codex owns app/static/app.css and templates for browser-based phone/desktop inspection and formatting fixes. Baseline: 51 pytest tests pass. Headless Chromium available; no live form submissions planned.
+
+### 2026-11-28 - Visual formatting complete
+- Reviewed actual headless Chromium and WebKit screenshots. Updated app/static/app.css, templates/today.html, templates/program.html, templates/coaching_chat.html. Files released.
+- Paired numeric logger fields on mobile, aligned session header and removed stray question-mark separator. Program sections and individual day editors now expand on demand; phase deep links still open their section. Chat composer no longer covers replies. Desktop navigation constrained to content width; adjacent action links separated; buttons inherit font in WebKit.
+- Validation: 51 pytest tests passed; nine live routes at 320/390/1440 widths all HTTP 200 without horizontal overflow or JS errors. Chromium and WebKit interaction checks passed for phase deep link/preview, library filter, day expansion, exercise selection, unobscured Save set and chat. No live forms submitted. Screenshots and audit scripts saved under ignored logs/visual and logs/.
+- Program initial phone height reduced from 28,267 to 1,358 px. Changes verified live without server restart. Physical iPhone/keyboard behavior not directly tested.
+
+### 2026-11-28 - Shoulders and arms day claim
+- Codex: append day five to active split with existing library exercises and adjustable targets; back up first and preserve original days/history.
+
+### 2026-11-28 - Shoulders and arms day complete
+- Added Shoulders & Arms as day 5 (ID 9) in active split 2; renamed default four-day title to Five-day split. Exercises: DB Shoulder Press, Lateral Raise, Rear Delt Fly, Incline Biceps Curl, Triceps Extension. Sets/reps remain NULL and adjustable, no fixed counts.
+- SQLite backup saved before transaction. Verified every existing day, template exercise, session and performed set unchanged; integrity and foreign-key checks pass. Live Overview and Program return 200 and show new day/exercises. No application code changes. Claim released.
+
+### 2026-11-28 - Shoulders and arms revision claim
+- Codex: apply user's seven-exercise order to day five; preserve adjustable targets and history.
+
+### 2026-11-28 - Shoulders and arms revision complete
+- Day five now follows user order: DB Shoulder Press (existing shoulder-press selection), Lateral Raise, Rear Delt Fly, Hammer Curl, Preacher Curl, JM Press, Triceps Extension. Targets remain adjustable. Backup saved before atomic update; other days and all sessions/performed sets verified unchanged. Integrity/FK checks and live Overview verification passed. Claim released.
+
+### 2026-11-28 - Explicit workout selection claim
+- Codex owns app/main.py, Today/picker/Overview templates and regression tests. Root page must show split choices without creating or selecting sessions; workout edits must return to chosen day.
+
+### 2026-11-28 - Explicit workout selection complete
+- Root Today page now renders workout_picker.html with all active split days and no session creation/resumption. Empty previously auto-created workouts are not labeled active; sessions with logged sets offer Resume. Explicit day selection validates membership in active split before opening the logger.
+- Updated app/main.py redirects for saving/undoing sets, effort, workout dates and substitutions to stay on selected day. Today status now Ready/In progress; change-day link returns to picker. Overview link updated. Existing sessions/history preserved.
+- Validation: 54 pytest tests pass including new tests/test_workout_picker.py (no root-page mutation, selected Lower day survives logging/undo/resume, completion creates no next workout, invalid day rejected). Phase route test now explicitly selects a day. Restarted verified Uvicorn listener through supervisor; health ok. Live Chromium/WebKit screenshots show all five choices without overflow, and repeated page visits leave all session rows unchanged. Files released.
+
+### 2026-11-28 - Workout recovery controls claim
+- Codex owns main/training, History/Today/picker templates and tests for confirmed workout deletion and reopening exact completed sessions. Preserve dates, phase snapshots and logged sets on reopen.
+
+### 2026-11-28 - Workout recovery controls complete
+- Added Continue workout on completed History cards and Resume on unfinished cards. Reopening changes only status/completed timestamp and clears cached totals; dates, phase snapshots, sets and effort remain intact. Exact session_id navigation prevents opening a newer workout on the same day. Workout mutations return to that exact session.
+- Added shared delete confirmation UI to History and active workout, with required checkbox enforced server-side and CSRF protection. Permanent session deletion cascades sets/effort/substitutions/totals, excluding them from stats; video records/files remain with cleared links. History now shows unfinished workouts too and computes current totals with lb-to-kg conversion. Picker links to History.
+- Validation: 56 pytest tests pass, including exact-session reopening with newer same-day session, preserving records, continuing and recompleting, CSRF/missing confirmation, cascading deletion, video retention and repeated submissions. Chromium/WebKit real click flows passed using isolated logs/recovery-browser.sqlite3; screenshots inspected. User workout data untouched by tests. Restarted live server and verified health and History controls. Files released.
+
+### 2026-11-28 - Dropdown picker claim
+- Codex owns workout_picker.html: replace day cards with required blank-default dropdown and explicit Open workout submit.
+
+### 2026-11-28 - Dropdown picker complete
+- Replaced day cards with native labeled dropdown, blank required placeholder, and Open workout button. All five days available; days with logged sets retain Resume workout hint. History link preserved.
+- Validation: 56 tests pass. Live Chromium/WebKit checks verified blank default, required selection and correct Shoulders & Arms submission (navigation intercepted to avoid creating a session). Mobile screenshot inspected. Template update is live; no restart needed. File released.
+
+### 2026-11-28 - Workout-centered dashboard claim
+- Codex owns analytics/progress/coaching/video routes, shared navigation/templates/static assets, appended schema migration and tests. Scope: drill-down charts, 14-day muscle coverage, automatic weekly overview review, central dumbbell workout tab, set-linked videos, readable proposals. Preserve history and fixed training prescriptions; use logged data with explicit coverage limitations.
+
+### 2026-11-28 - Workout-centered dashboard complete
+- Added app/analytics.py and migration 9 (weekly_reviews plus video attachment snapshots). Progress now opens exercise charts with estimated 1RM/heaviest load/reps/working sets/volume, 4-week/12-week/all-time ranges, lb/kg conversion, workout-date grouping, tap/keyboard point readout and data table. Chart first, controls expandable. Legacy progress comparisons now normalize units.
+- Shared five-tab nav: Overview, Progress, larger central dumbbell Workout, Videos, Coach. Program remains accessible from Overview and picker. Overview shows 14-day stats, daily-set chart, muscle coverage comparing recent/prior seven days, latest-lift estimate, and weekly focus. Coverage deduplicates tags per group and discloses indirect involvement, untagged exercises and unreviewed import exclusion; no fabricated volume targets or program edits.
+- Weekly review is generated from logged data on first Overview visit each local week, cached with source fingerprint and refreshed for corrected source records. Next due date visible. This is an in-app data-based review, not an external notification or unattended LLM call. No chat needed.
+- New uploads require a valid set and save session/set IDs plus attachment snapshot. Active workout and History set lists link to attachments; Videos shows set/date/load/reps and filters selected set. Legacy/detached clips can be assigned; removed sets retain attachment details. Verified real MP4 upload, playback and HTTP byte ranges.
+- Coach review cards show exercise, suggested load change, optional reps/RPE, reason and clear Save/Dismiss actions. Saved means reference only. Resolved decisions cannot be overwritten by repeated submissions. Missing RPE no longer defaults to permissive load progression.
+- Validation: 61 pytest tests; JS syntax check; 48 page/viewport checks at 320/390/1440 in Chromium/Edge and WebKit; interactions for all chart metrics, point selection, suggestions, set logging/attachment and H264 playback in both engines. Test data stayed in copied logs/dashboard-preview.sqlite3. Screenshots inspected. Restarted live server; nine live routes return 200. Integrity/FK checks pass; snapshots confirm real sessions, sets, splits, videos and imported records unchanged.
+- Backup: data/backups/before-dashboard-live-20261128T172420Z.sqlite3. Live migration version 9. Changed analytics/progress/coaching/main/schema, shared and feature templates, CSS/charts.js, new tests/test_dashboard.py. Files released.
+
+### 2026-11-28 - Extra workout exercises and muscle audit claim
+- Codex owns session-only exercise membership, Today UI/routes, muscle catalog/review data, analytics role separation and tests. Review all library entries; preserve unnamed placeholders rather than guess; preserve split/history. Back up before applying metadata.
+
+### 2026-11-28 - Extra exercises and muscle audit complete
+- Migration 10 adds session_exercises, exercise archival and tag-review metadata. Today has a searchable Add an extra exercise panel; additions join only the selected session, remain when resumed/reopened, and do not change template exercises or future workouts. CSRF, active-session/exercise validation, duplicate handling and archived/placeholder rejection included. Added exercise becomes selected automatically.
+- Audited all 97 library entries. Applied specific muscle groups and anatomical primary/supporting roles to 80 named exercises via app/muscle_catalog.py. User requested removal of Torture Row and Single Arm Torture Row: archived both, preserving history. 15 unnamed imported placeholders flagged needs_name; no guessed anatomy. Active library contains no broad Legs/Back/Shoulders or movement-pattern muscle tags. Gym variants retain IDs and histories.
+- Overview uses primary-target group counts with separate assisting/stabilizing counts; aliases normalize specific groups and supporting-only groups are not flagged as missing primary work. Weekly review fingerprint refreshes on role changes. Program displays and edits specific roles with derived group tags. Substitution ranking compares primary targets, not incidental stabilizer overlap. Catalog references NASM/ACE exercise guidance and NCBI anatomy; role labels are approximate movement interpretations, not measured stimulus.
+- Validation: 66 pytest tests pass. Chromium/WebKit verified search/add/log extra, fresh same-day workout excludes it, editable tags, removed library entries and responsive specific volume at 320/390/1440. All test workouts stayed in logs/muscles-preview.sqlite3. Live health/routes return 200, schema 10, 80 detailed profiles/15 needs-name entries, no test session memberships. Primary-role and Overview screenshots inspected; FK/integrity checks clear.
+- Backup before application: data/backups/before-muscle-tags-apply-20261128T180704Z.sqlite3. Audit report: data/muscle_tag_review.json. Verified sessions, performed sets, split templates/days/targets, videos, original Notion records/history and exercise identities unchanged. Changed schema/training/main/muscles/analytics, new muscle_catalog, Today/Program/Overview templates, dashboard test and new tests/test_workout_extras_muscles.py. Files released.

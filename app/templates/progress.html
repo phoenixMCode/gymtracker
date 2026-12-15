@@ -1,0 +1,33 @@
+{% extends 'layout.html' %}
+{% block content %}
+<header class="page-header"><div><p class="eyebrow">Your training, over time</p><h1>Progress</h1></div></header>
+{% if selected %}
+<p><a href="/progress">All exercises</a></p>
+<section class="card">
+    <h2>{{ selected.display_name }}</h2>
+
+    <div class="section-heading chart-heading"><h2>{{ chart.label }}</h2><span>{{ chart.units }}</span></div>
+    {% if chart.points %}
+    <div class="line-chart" data-label="{{ chart.label }}" data-units="{{ chart.units }}" data-points="{{ chart.points|tojson|forceescape }}"></div>
+    <p class="muted">Tap a point for its date and value.</p>
+    {% if chart.points|length == 1 %}<p class="muted">One data point so far. Log another workout date to see a trend.</p>{% endif %}
+    <details><summary>View chart data</summary><div class="chart-data"><table><thead><tr><th>Date</th><th>{{ chart.label }} ({{ chart.units }})</th></tr></thead><tbody>{% for point in chart.points %}<tr><td>{{ point.date }}</td><td>{{ point.value }}</td></tr>{% endfor %}</tbody></table></div></details>
+    {% else %}<p class="empty-state">No matching sets for this measure and date range yet.</p>{% endif %}
+    <details class="chart-options"><summary>Change measure, time range or exercise</summary>
+    <form method="get" action="/progress" class="chart-controls">
+        <label for="progress-exercise">Exercise</label>
+        <select id="progress-exercise" name="exercise_id">{% for e in exercises %}<option value="{{ e.id }}" {{ 'selected' if e.id == selected.id else '' }}>{{ e.display_name }}</option>{% endfor %}</select>
+        <label for="progress-metric">Measure</label><select id="progress-metric" name="metric">{% for key,label in metrics.items() %}<option value="{{ key }}" {{ 'selected' if metric == key else '' }}>{{ label }}</option>{% endfor %}</select>
+        <div class="field-grid"><label>Time range<select name="days">{% for n,label in [(28,'Last 4 weeks'),(84,'Last 12 weeks'),(0,'All time')] %}<option value="{{ n }}" {{ 'selected' if days == n else '' }}>{{ label }}</option>{% endfor %}</select></label><label>Units<select name="units"><option value="lb" {{ 'selected' if units == 'lb' else '' }}>lb</option><option value="kg" {{ 'selected' if units == 'kg' else '' }}>kg</option></select></label></div>
+        <button type="submit">Update chart</button>
+    </form>
+    </details>
+    <p class="muted chart-note">{% if metric == 'e1rm' %}Best daily Epley estimate from 2&ndash;10 rep working sets: load &times; (1 + reps &divide; 30). An estimate, not a tested maximum.{% elif metric == 'volume' %}Sum of logged load &times; reps per workout date. Sets without a load are excluded.{% elif metric == 'sets' %}Number of working sets per workout date.{% elif metric == 'reps' %}Most reps in a working set per workout date. Loads may differ.{% else %}Heaviest working-set load per workout date.{% endif %} Warm-ups, drop sets and failure sets are excluded here. lb/kg loads are converted to your chosen units. Exercise variation and range of motion still affect comparability.</p>
+</section>
+{% else %}
+<section class="card"><h2>Explore an exercise</h2><form method="get" action="/progress"><label for="progress-exercise">Exercise</label><select id="progress-exercise" name="exercise_id" required><option value="" disabled selected>Choose an exercise</option>{% for e in exercises %}<option value="{{ e.id }}">{{ e.display_name }}</option>{% endfor %}</select><button class="primary">View progress</button></form></section>
+<h2>Exercises with logged progress</h2>
+<div class="progress-list">{% for item in history %}<a class="card progress-link button-link" href="/progress?exercise_id={{ item.exercise.id }}"><span>{{ item.exercise.display_name }}</span><small>{{ item.samples }} working sets &middot; View chart &rarr;</small></a>{% else %}<section class="card"><p>Log working sets to start building your charts.</p></section>{% endfor %}</div>
+{% endif %}
+<p class="muted">Charts use workouts logged in this app. Unreviewed imported records are not mixed into these trends.</p>
+{% endblock %}

@@ -1,0 +1,35 @@
+<details class="program-exercise" id="program-exercise-{{ template.id }}">
+    <summary>
+        <span class="program-exercise-title">
+            <strong>{{ template.label or template.display_name }}</strong>
+            <small>
+                {% if template.fixed_sets %}{{ template.fixed_sets }} fixed {{ 'set' if template.fixed_sets == 1 else 'sets' }}
+                {% elif template.target_sets is not none %}{{ template.target_sets }} {{ 'set' if template.target_sets == 1 else 'sets' }}
+                {% else %}Adjustable sets{% endif %}
+                {% if template.target_reps_min is not none and template.target_reps_max is not none %}
+                &middot; {{ template.target_reps_min }}{% if template.target_reps_max != template.target_reps_min %}&ndash;{{ template.target_reps_max }}{% endif %} reps
+                {% endif %}
+            </small>
+        </span>
+        <span class="program-exercise-toggle" aria-hidden="true">Edit <span></span></span>
+    </summary>
+    <div class="program-exercise-controls">
+        {% if template.classification %}<p class="muted program-exercise-classification">{{ template.classification }}</p>{% endif %}
+        <form id="targets-{{ template.id }}" method="post" action="/program/template-exercises/{{ template.id }}/edit">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="program-exercise-fields">
+                <label>Sets<input name="target_sets" type="number" inputmode="numeric" min="1" value="{{ template.target_sets if template.target_sets is not none else '' }}"></label>
+                <label>Min reps<input name="target_reps_min" type="number" inputmode="numeric" min="1" value="{{ template.target_reps_min if template.target_reps_min is not none else '' }}"></label>
+                <label>Max reps<input name="target_reps_max" type="number" inputmode="numeric" min="1" value="{{ template.target_reps_max if template.target_reps_max is not none else '' }}"></label>
+            </div>
+            {% if template.fixed_sets %}<label class="program-fixed-approval"><input type="checkbox" name="approve_fixed_change" value="true"> Approve changing the fixed set count</label>{% endif %}
+        </form>
+        <form id="remove-{{ template.id }}" method="post" action="/program/template-exercises/{{ template.id }}/delete">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        </form>
+        <div class="program-exercise-actions">
+            <button class="primary" type="submit" form="targets-{{ template.id }}">Save targets</button>
+            <button class="danger" type="submit" form="remove-{{ template.id }}">Remove</button>
+        </div>
+    </div>
+</details>

@@ -1,0 +1,26 @@
+Powerlifting and hypertrophy: evidence-informed knowledge base
+Version 1.0 | November 24, 2026 | Intended for local LLM retrieval
+
+1. Scope and evidence interpretation
+Primary objective: increase squat, bench press and deadlift performance while developing muscular size, balanced musculature and sustainable recovery. Secondary objective: accommodate athletic training, including sprinting and bobsleigh, when relevant. This is a synthesis of a preceding research discussion, not a systematic review or a collection of full-text papers. Source identifiers refer to a bibliography not included with this knowledge-base excerpt. References have not been independently reverified during PDF conversion. Distinguish research findings from coaching defaults. Numerical prescriptions are starting ranges, not universal physiological thresholds. Individualize for training experience, injury status, equipment, competition dates and observed response. Do not invent evidence or diagnose medical conditions.
+
+2. Repetitions and load
+Evidence: hypertrophy can occur over a wide range of loads when effort is sufficient; heavier loading generally produces greater maximal-strength improvements. Rep ranges overlap; no discrete boundary separates strength and hypertrophy.
+
+Approximate programming bands:
+- 1-2 reps; 90-100% 1RM; maximal strength and testing.
+- 3-5 reps; 80-92% 1RM; strength.
+- 6-8 reps; 70-85% 1RM; strength and hypertrophy.
+- 8-12 reps; 60-80% 1RM; hypertrophy.
+- 12-20 reps; 40-70% 1RM; accessory hypertrophy.
+- 20-30 reps; 30-60% 1RM; low-load hypertrophy and endurance.
+
+These ranges are approximate and overlapping. RIR and actual athlete performance constrain load selection. Default exercise ranges:
+- Competition squat: 1-6 reps.
+- Bench press: 1-8 reps.
+- Deadlift: 1-5 reps.
+- Compound variations: 4-10 reps.
+- Compound accessories: 6-15 reps.
+- Isolation accessories: 10-25 reps.
+
+Higher-repetition competition lifts may be appropriate in accumulation blocks. Avoid routine maximal attempts.
