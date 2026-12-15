@@ -95,3 +95,64 @@ def test_auth_outage_fails_closed(cloud_client, monkeypatch):
     monkeypatch.setattr(auth, 'auth_request', unavailable)
     cloud_client.cookies.set(auth.ACCESS, 'token')
     assert cloud_client.get('/history').status_code == 503
+
+
+@pytest.mark.parametrize('expired', [False, True])
+def test_returning_owner_skips_login_and_refreshes_when_needed(cloud_client, monkeypatch, expired):
+    async def fake(settings, method, path, **kwargs):
+        if path == 'user':
+            return None if expired else {'id': 'owner'}
+        assert path == 'token?grant_type=refresh_token'
+        return {'access_token':'renewed', 'refresh_token':'renewed-refresh', 'user':{'id':'owner'}}
+    monkeypatch.setattr(auth, 'auth_request', fake)
+    cloud_client.cookies.set(auth.ACCESS, 'remembered')
+    cloud_client.cookies.set(auth.REFRESH, 'remembered-refresh')
+    response = cloud_client.get('/login')
+    assert response.status_code == 303 and response.headers['location'] == '/'
+    assert response.headers['cache-control'] == 'no-store'
+    if expired:
+        cookies = response.headers.get_list('set-cookie')
+        assert len(cookies) == 2
+        assert all('Max-Age=2592000' in cookie and 'Secure' in cookie and 'HttpOnly' in cookie for cookie in cookies)
+
+
+@pytest.mark.parametrize('user', [None, {'id':'someone-else'}])
+def test_invalid_remembered_session_stays_on_login(cloud_client, monkeypatch, user):
+    async def fake(*args, **kwargs):
+        return user
+    monkeypatch.setattr(auth, 'auth_request', fake)
+    cloud_client.cookies.set(auth.ACCESS, 'invalid')
+    response = cloud_client.get('/login')
+    assert response.status_code == 200
+    assert any(auth.ACCESS in cookie and 'Max-Age=0' in cookie for cookie in response.headers.get_list('set-cookie'))
+
+
+def test_navigation_without_cookies_does_not_erase_remembered_session(cloud_client):
+    for path in ['/', '/login']:
+        response = cloud_client.get(path)
+        assert not any(auth.ACCESS in cookie or auth.REFRESH in cookie
+                       for cookie in response.headers.get_list('set-cookie'))
+
+
+def test_return_login_outage_preserves_session_for_retry(cloud_client, monkeypatch):
+    async def unavailable(*args, **kwargs):
+        raise HTTPException(503, 'Sign-in temporarily unavailable')
+    monkeypatch.setattr(auth, 'auth_request', unavailable)
+    cloud_client.cookies.set(auth.ACCESS, 'remembered')
+    response = cloud_client.get('/login')
+    assert response.status_code == 503
+    assert 'Sign-in temporarily unavailable' in response.text
+    assert not any('Max-Age=0' in cookie for cookie in response.headers.get_list('set-cookie'))
+
+
+def test_account_can_sign_out_after_browser_session_cookie_is_lost(cloud_client, monkeypatch):
+    async def fake(settings, method, path, **kwargs):
+        return {'id':'owner'} if path == 'user' else {}
+    monkeypatch.setattr(auth, 'auth_request', fake)
+    cloud_client.cookies.set(auth.ACCESS, 'remembered')
+    response = cloud_client.get('/account')
+    assert response.status_code == 200
+    csrf = cloud_client.cookies['csrf_token']
+    assert csrf in response.text
+    response = cloud_client.post('/logout', data={'csrf_token':csrf})
+    assert response.status_code == 303 and response.headers['location'] == '/login'

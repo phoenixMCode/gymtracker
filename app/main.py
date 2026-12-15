@@ -78,7 +78,10 @@ async def restrict_clients(request: Request, call_next):
                 return PlainTextResponse(error.detail, status_code=error.status_code)
             if not allowed:
                 response = RedirectResponse('/login', status_code=303)
-                auth.clear_session(response)
+                # Strict cookies can be omitted on an external navigation. Do not
+                # erase a remembered session the browser has not sent us.
+                if request.cookies.get(auth.ACCESS) or request.cookies.get(auth.REFRESH):
+                    auth.clear_session(response)
                 response.headers['Cache-Control'] = 'no-store'
                 return response
         if request.url.path == '/videos' and request.method == 'GET':
@@ -121,11 +124,25 @@ def validate_csrf(request: Request, submitted: str) -> None:
 
 
 @app.get('/login', response_class=HTMLResponse)
-def login_page(request: Request):
+async def login_page(request: Request):
     if not settings.cloud_mode:
         return RedirectResponse('/', status_code=303)
+    error = None
+    try:
+        allowed, session = await auth.authenticate(settings, request)
+    except HTTPException as failure:
+        allowed, session = False, None
+        error = failure.detail
+    if allowed:
+        response = RedirectResponse('/', status_code=303)
+        if session:
+            auth.set_session(response, session)
+        return response
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, 'login.html', {'csrf_token': token})
+    response = templates.TemplateResponse(request, 'login.html', {'csrf_token': token, 'error': error},
+                                          status_code=503 if error else 200)
+    if not error and (request.cookies.get(auth.ACCESS) or request.cookies.get(auth.REFRESH)):
+        auth.clear_session(response)
     response.set_cookie('csrf_token', token, httponly=True, secure=True, samesite='strict')
     return response
 
@@ -148,7 +165,11 @@ async def login(request: Request, email: str = Form(), password: str = Form(), c
 
 @app.get('/account', response_class=HTMLResponse)
 def account(request: Request):
-    return templates.TemplateResponse(request, 'account.html', {'csrf_token': csrf_token(request)})
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, 'account.html', {'csrf_token': token})
+    if not request.cookies.get('csrf_token'):
+        response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
+    return response
 
 
 @app.post('/logout')

@@ -99,7 +99,24 @@ Verify `/health`, unauthenticated redirects to login, owner login, a test workou
 history/progress, logout, and PC-off behavior. Never log real workouts in a cloud
 SQLite instance: Render's local filesystem is temporary.
 
-## 4. Optional PC coaching
+## 4. Quick return login on iPhone
+
+The login form supports Apple's Password AutoFill. Save the **Render website's**
+email/password login in Apple Passwords (not the Supabase dashboard login), then
+select the saved login in Safari and approve with Face ID or the device passcode.
+Enable AutoFill Passwords and Passkeys in iPhone Settings and select a password
+provider if suggestions are missing. Safari controls the biometric prompt; this
+app does not collect biometric information or enroll a separate passkey.
+
+Secure session cookies persist for 30 days and are renewed when a Supabase token
+refresh succeeds. Valid sessions skip the login page. Sign-out, cleared website
+data, browser restrictions, or server-side session expiry can require another
+login. Use Account → Sign out on shared devices. Actual Face ID behavior needs
+verification on the user's iPhone after HTTPS deployment.
+
+Reference: [Apple Password AutoFill](https://support.apple.com/en-ca/guide/iphone/iphf9219d8c9/ios).
+
+## 5. Optional PC coaching
 
 The worker makes outbound HTTPS requests to Render. It never exposes Ollama,
 needs no database password, and cannot access general workout routes with its
@@ -120,7 +137,7 @@ loopback Ollama address. Jobs expire rather than waiting forever. New coaching
 requests are disabled when the worker is stale/offline; workouts, deterministic
 weekly reviews and rules-based lift suggestions continue. No paid AI API is used.
 
-## 5. Videos stay on the PC
+## 6. Videos stay on the PC
 
 Cloud video uploads, playback and mutation are blocked before upload processing.
 Optionally set Render's `PC_DASHBOARD_URL` to the existing private Tailscale
