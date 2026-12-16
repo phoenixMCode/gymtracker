@@ -5,6 +5,7 @@ from app.phases import local_today
 
 ROTATION = ('low1', 'up1', None, 'sharms', None, 'low2', 'up2', None, 'sharms')
 HORIZON = 5
+CALENDAR_DAYS = 9
 FIRST_SEQUENCE_INDEX = 3
 
 
@@ -186,11 +187,10 @@ def calendar_days(entries, today=None):
     today = today or local_today()
     if not entries:
         return []
-    final = max(date.fromisoformat(row['planned_date']) for row in entries)
     by_date = {row['planned_date']: row for row in entries}
     days = []
-    current = today
-    while current <= final:
+    for offset in range(CALENDAR_DAYS):
+        current = today + timedelta(days=offset)
         key = current.isoformat()
         entry = by_date.get(key)
         if entry:
@@ -201,5 +201,4 @@ def calendar_days(entries, today=None):
             'entry': entry,
             'is_today': current == today,
         })
-        current += timedelta(days=1)
     return days

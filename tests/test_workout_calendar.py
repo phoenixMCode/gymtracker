@@ -39,6 +39,10 @@ def test_calendar_starts_with_sharms_and_plans_five_sessions():
             ('Lower 1 — Squat emphasis', '2026-12-23'),
         ]
         days = calendar_days(entries, today)
+        assert len(days) == 9
+        assert [day['date'] for day in days] == [
+            f'2026-12-{day:02d}' for day in range(16, 25)
+        ]
         assert [(day['date'], day['entry'] is None) for day in days[:3]] == [
             ('2026-12-16', True), ('2026-12-17', False), ('2026-12-18', True),
         ]
@@ -146,8 +150,10 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         response = client.get('/calendar')
         assert response.status_code == 200
         assert 'Shoulders &amp; Arms' in response.text
-        assert '<time datetime="2026-12-16" title="2026-12-16">Today</time>' in response.text
+        assert '<time datetime="2026-12-16" title="2026-12-16">16</time>' in response.text
         assert '<time datetime="2026-12-17" title="2026-12-17">12-17</time>' in response.text
+        assert '<span class="calendar-today-label">Today</span>' in response.text
+        assert response.text.count('data-calendar-day') == 9
         assert '<span data-calendar-editor-toggle-label>Edit split</span>' in response.text
         assert 'aria-expanded="false"' in response.text
         assert 'Five upcoming workouts' not in response.text
