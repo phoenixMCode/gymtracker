@@ -421,7 +421,7 @@ input[type=file] { font-size:.85rem; padding:.65rem; }
 .calendar-move-form { display:grid; gap:.5rem; }.calendar-move-form .field-grid { align-items:end; }
 .calendar-move-status:empty { display:none; }
 .calendar-move-status { padding:.35rem .5rem; border-radius:.5rem; background:var(--accent-wash); color:var(--accent-text); font-size:.85rem; }
-.calendar-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; }
+.calendar-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin-bottom:1.25rem; }
 .calendar-day { position:relative; min-width:0; min-height:7.5rem; border:1px solid var(--control); border-radius:.8rem; padding:.7rem; background:var(--panel); box-shadow:0 .25rem .75rem var(--shadow); }
 .calendar-day.is-today { border-color:var(--accent); background:var(--accent-panel); }
 .calendar-day.is-drop-target { outline:3px solid var(--focus); background:var(--accent-panel); }

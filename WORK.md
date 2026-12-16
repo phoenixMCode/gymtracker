@@ -3,7 +3,7 @@
 > Read this file before starting work. Update it before and after each coding session. This project may be edited concurrently by GitHub Copilot and Codex.
 
 ## Status
-- **Current milestone:** Searchable exercise pickers complete; empty-record cleanup deferred to Codex
+- **Current milestone:** Calendar grid spacing polish complete; empty-row cleanup deferred to Codex
 - **Last updated:** 2026-12-16
 - **Active owner:** None
 - **Blocking issues:** Database cleanup is deferred to Codex at the user's request. The workspace has no local database file or hosted database connection; no rows were deleted. 328 imported source rows remain flagged for review; Safari/iPhone acceptance remains pending.
@@ -19,6 +19,7 @@
 8. Keep secrets, real Notion exports, media, and database files out of Git.
 
 ## In Progress
+- GitHub Copilot - 2026-12-16 - Added 1.25rem of separation after the calendar grid so the following plan card no longer touches it. Validation: `pytest tests\test_workout_calendar.py -q` (7 passed) and `git diff --check`. Files released: `WORK.md`, `app/static/app.css`.
 - DEFERRED TO CODEX - 2026-12-16 - User requested that cleanup of both databases be handled by Codex. Scope confirmed: blank/whitespace/placeholder exercise names with no references. No database rows were changed because neither target was accessible from this workspace.
 - GitHub Copilot - 2026-12-16 - Added type-to-filter controls to the Workout picker, Today, Program, and Coaching exercise selectors; existing Calendar/Progress searches remain. Search filtering preserves exercise option metadata. Validation: full pytest 116 passed, 3 skipped; JavaScript syntax and `git diff --check` passed. No database rows changed. Files released: `app/static/charts.js`, `app/templates/workout_picker.html`, `today.html`, `program.html`, `coaching.html`, `tests/test_workout_picker.py`, and `tests/test_dashboard.py`.
 - GitHub Copilot - 2026-12-16 - Calendar now renders nine consecutive dates in a 3×3 grid with improved spacing and anchored workout-action popups that do not resize the grid. Validation: `pytest tests\test_workout_calendar.py -q` (7 passed); browser verified nine cells, three columns, no horizontal overflow at 320px, 390px, and 768px, and unchanged grid height with the popup open. Isolated preview stopped and cleaned; no deployment or user-data changes. Files released: `WORK.md`, `app/workout_calendar.py`, `app/static/app.css`, `app/templates/calendar.html`, and `tests/test_workout_calendar.py`.
