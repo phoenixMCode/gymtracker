@@ -52,7 +52,13 @@ function initCharts() {
       coords.forEach((coord,i)=>{if(Math.abs(coord[0]-x)<Math.abs(coords[nearest][0]-x)) nearest=i;});
       show(nearest);
     });
-    chart.replaceChildren(svg,readout);show(points.length-1);
+    const readoutTarget = chart.dataset.collapseReadout === 'true'
+      ? chart.closest('.overview-slide')?.querySelector('.overview-slide-explanation')
+      : null;
+    chart.replaceChildren(svg);
+    if (readoutTarget) readoutTarget.append(readout);
+    else chart.append(readout);
+    show(points.length-1);
   });
 }
 document.addEventListener('DOMContentLoaded', initCharts);
@@ -116,10 +122,15 @@ function initOverviewDeck() {
   const show = index => {
     activeIndex = (index + slides.length) % slides.length;
     slides.forEach((slide, slideIndex) => {
+      if (slideIndex !== activeIndex) {
+        slide.querySelectorAll('details[open]').forEach(details => {
+          details.open = false;
+        });
+      }
       slide.hidden = slideIndex !== activeIndex;
       slide.setAttribute('aria-hidden', String(slideIndex !== activeIndex));
     });
-    status.textContent = `Slide ${activeIndex + 1} of ${slides.length}: ${slides[activeIndex].dataset.overviewSlide}`;
+    status.textContent = slides[activeIndex].dataset.overviewSlide;
   };
 
   show(0);

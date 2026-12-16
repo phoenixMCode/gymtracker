@@ -75,15 +75,25 @@ def test_new_screens_and_set_attachment_validation():
         token=client.cookies['csrf_token']
         with connect(main.settings.database_path) as db, transaction(db):
             eid,set_id,sid=add_logged(db,'Bench','2026-11-25')
+            set_muscles(db, eid, ['Chest'], [])
         for url in ['/overview','/progress',f'/progress?exercise_id={eid}','/videos','/coaching','/history']:
             response=client.get(url)
             assert response.status_code==200
             assert 'workout-tab' in response.text
         overview=client.get('/overview').text
         assert 'id="overview-stats"' in overview
-        assert 'data-overview-slide="Muscle volume"' in overview
         assert 'data-overview-slide="Training consistency"' in overview
+        assert 'data-overview-slide="Muscle volume"' in overview
         assert 'data-overview-slide="Recent win"' in overview
+        assert overview.index('data-overview-slide="Training consistency"') < overview.index('data-overview-slide="Muscle volume"')
+        assert 'Slide 1 of' not in overview
+        assert 'class="overview-deck-status visually-hidden"' in overview
+        assert '<details class="muscle-volume-categories">' in overview
+        assert '<summary>Muscle groups</summary>' in overview
+        assert '<details class="overview-slide-explanation">' in overview
+        assert 'data-collapse-readout="true"' in overview
+        assert 'class="overview-slide-explanation" open' not in overview
+        assert 'class="muscle-volume-categories" open' not in overview
         assert 'data-overview-previous' in overview and 'data-overview-next' in overview
         assert 'aria-label="Previous statistic"' in overview and 'aria-label="Next statistic"' in overview
         assert 'data-overview-toggle' not in overview and 'data-overview-slide-button' not in overview

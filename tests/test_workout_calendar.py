@@ -8,7 +8,7 @@ from app.baseline import install_baseline
 from app.database import connect, migrate, transaction
 from app.schema import MIGRATIONS
 from app.training import add_exercise, create_session, log_set
-from app.workout_calendar import calendar_days, move_schedule, prepare_schedule
+from app.workout_calendar import calendar_days, move_schedule, prepare_schedule, short_day_name
 
 
 def _calendar_split(database):
@@ -42,6 +42,22 @@ def test_calendar_starts_with_sharms_and_plans_five_sessions():
         assert [(day['date'], day['entry'] is None) for day in days[:3]] == [
             ('2026-12-16', True), ('2026-12-17', False), ('2026-12-18', True),
         ]
+        assert [
+            day['entry']['short_name'] for day in days if day['entry']
+        ] == ['SA', 'L2', 'U2', 'SA', 'L1']
+
+
+def test_calendar_short_labels_keep_unrecognized_names():
+    assert [
+        short_day_name(name) for name in (
+            'Lower 1 — Squat emphasis',
+            'Upper 1 — Strength emphasis',
+            'Shoulders & Arms',
+            'Lower 2 — Deadlift emphasis',
+            'Upper 2 — Hypertrophy emphasis',
+        )
+    ] == ['L1', 'U1', 'SA', 'L2', 'U2']
+    assert short_day_name('Mobility') == 'Mobility'
 
 
 def test_missed_workout_shifts_all_future_entries_one_day():
@@ -130,7 +146,13 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         response = client.get('/calendar')
         assert response.status_code == 200
         assert 'Shoulders &amp; Arms' in response.text
+        assert '<span data-calendar-editor-toggle-label>Edit split</span>' in response.text
+        assert 'aria-expanded="false"' in response.text
+        assert 'Five upcoming workouts' not in response.text
+        assert 'Five-day split' not in response.text
+        assert '<strong title="Shoulders &amp; Arms">SA</strong>' in response.text
         assert 'data-calendar-drag="all"' in response.text
+        assert response.text.index('<section class="calendar-grid"') < response.text.index('<details class="card calendar-controls">')
         assert '<summary class="calendar-workout-card" draggable="true"' in response.text
         assert 'calendar-workout-details' in response.text
         assert 'aria-label="Options for' in response.text
@@ -163,7 +185,7 @@ def test_calendar_editor_can_add_existing_and_create_new_exercises(monkeypatch):
 
         page = client.get('/calendar')
         assert page.status_code == 200
-        assert '<summary>Edit split</summary>' in page.text
+        assert 'data-calendar-editor-toggle-label>Edit split</span>' in page.text
         assert 'Add an exercise to a day' in page.text
         assert 'Create a new exercise' in page.text
         assert 'data-exercise-search' in page.text

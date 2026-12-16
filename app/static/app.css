@@ -365,11 +365,14 @@ input[type=file] { font-size:.85rem; padding:.65rem; }
 .account-details dl { display:grid; gap:.75rem; margin:0; }
 .account-details dl div { display:grid; grid-template-columns:minmax(8rem,1fr) 2fr; gap:.75rem; border-top:1px solid var(--control); padding-top:.6rem; }
 .account-details dt { color:var(--muted); }.account-details dd { margin:0; font-weight:650; }
-.muscle-wheel-layout { display:grid; grid-template-columns:minmax(12rem,1fr) minmax(12rem,1fr); align-items:center; gap:1rem; }
-.muscle-wheel { width:min(100%,17rem); margin:auto; aspect-ratio:1; }
+.visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.muscle-volume-visual { display:grid; justify-items:center; gap:.75rem; width:100%; }
+.muscle-wheel { width:min(100%,20rem); margin:auto; aspect-ratio:1; }
 .muscle-wheel svg { display:block; width:100%; height:100%; }
 .wheel-total-label { fill:var(--muted); font-size:12px; }.wheel-total-count { fill:var(--ink); font-size:16px; font-weight:750; }
-.muscle-wheel-legend { display:grid; align-content:start; gap:.25rem; margin:0; padding:0; }
+.muscle-volume-categories { width:min(100%,44rem); border-top:1px solid var(--control); }
+.muscle-volume-categories > summary { min-height:2.6rem; padding:.6rem 0; cursor:pointer; font-weight:700; }
+.muscle-wheel-legend { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.25rem .75rem; margin:0; padding:0; }
 .muscle-wheel-category { border-top:1px solid var(--control); }
 .muscle-wheel-category > summary { display:flex; justify-content:space-between; align-items:center; gap:.5rem; min-height:2.6rem; cursor:pointer; list-style:none; }
 .muscle-wheel-category > summary::-webkit-details-marker { display:none; }
@@ -382,15 +385,34 @@ input[type=file] { font-size:.85rem; padding:.65rem; }
 .muscle-wheel-legend li span:last-child { color:var(--muted); font-size:.85rem; }
 .overview-deck-header h2 { margin-bottom:.5rem; }
 .overview-deck-stage { display:grid; grid-template-columns:2.5rem minmax(0,1fr) 2.5rem; align-items:center; gap:.5rem; }
-.overview-deck-content { min-width:0; min-height:28rem; }
+.overview-deck-content { display:flex; align-items:stretch; min-width:0; min-height:30rem; }
+.overview-deck-content #overview-deck-slides { width:100%; }
 .overview-deck-arrow { display:grid; place-items:center; width:2.5rem; min-height:2.5rem; margin:0; padding:.4rem; border-radius:50%; }
 .overview-deck-arrow svg { width:1.35rem; height:1.35rem; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-.overview-deck-status { margin:.25rem 0 .5rem; color:var(--muted); font-size:.8rem; }
+.overview-deck-status { margin:0; }
 .overview-slide[hidden] { display:none; }
-.overview-slide:not([hidden]) { animation:overview-slide-in .25s ease-out; }
-.overview-slide h3 { margin:.35rem 0; }
-.recent-win-exercise { margin:.75rem 0 .25rem; font-size:1.15rem; font-weight:700; }
-.recent-win-result { margin:.25rem 0; font-size:1.35rem; }
+.overview-slide:not([hidden]) { display:flex; flex-direction:column; width:100%; min-height:30rem; animation:overview-slide-in .25s ease-out; }
+.overview-slide-main { display:flex; flex:1; flex-direction:column; justify-content:center; min-height:0; }
+.overview-slide h3 { margin:.35rem 0 .75rem; text-align:center; }
+.overview-slide-explanation { margin:auto 0 0; padding-top:.45rem; border-top:1px solid var(--control); }
+.overview-slide-explanation > summary { color:var(--muted); cursor:pointer; font-size:.8rem; list-style:none; text-align:center; }
+.overview-slide-explanation > summary::-webkit-details-marker { display:none; }
+.overview-slide-explanation > summary::after { content:'+'; margin-left:.4rem; }
+.overview-slide-explanation[open] > summary::after { content:'-'; }
+.overview-slide-explanation > p { margin:.3rem 0 0; text-align:center; }
+.overview-slide-explanation > a { display:block; margin-top:.3rem; text-align:center; }
+.consistency-summary { display:grid; justify-items:center; gap:.2rem; margin:.25rem 0; text-align:center; }
+.consistency-summary strong { font-size:clamp(2.5rem,8vw,4rem); line-height:1; }
+.consistency-summary span { color:var(--subtle); font-size:1.05rem; }
+.consistency-summary small { color:var(--muted); }
+.overview-slide-main > .line-chart { width:min(100%,24rem); margin:.5rem auto 0; }
+.overview-slide-main > a { display:block; margin-top:.5rem; text-align:center; }
+.recent-win-spotlight { width:min(100%,26rem); margin:.5rem auto; padding:1rem; border:1px solid var(--control); border-radius:1rem; background:var(--accent-wash); text-align:center; }
+.recent-win-exercise { margin:0 0 .75rem; font-size:clamp(1.15rem,4vw,1.5rem); font-weight:750; }
+.recent-win-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; }
+.recent-win-metrics > div { display:grid; justify-items:center; gap:.1rem; padding:.75rem .4rem; border-radius:.75rem; background:var(--canvas); }
+.recent-win-metrics strong { font-size:clamp(2rem,7vw,3rem); line-height:1; }
+.recent-win-metrics span { color:var(--muted); font-size:.9rem; }
 .overview-deck .chart-readout { min-height:1.8rem; }
 @keyframes overview-slide-in { from { opacity:.65; transform:translateX(.5rem); } to { opacity:1; transform:translateX(0); } }
 @media (prefers-reduced-motion:reduce) { .overview-slide:not([hidden]) { animation:none; } }
@@ -416,13 +438,9 @@ input[type=file] { font-size:.85rem; padding:.65rem; }
 .calendar-workout-actions label { font-size:.8rem; }
 .calendar-workout-actions button { min-height:2.35rem; padding:.45rem; font-size:.8rem; }
 .calendar-rest { margin:.4rem 0 0; color:var(--muted); font-size:.85rem; }
-.overview-deck-content { display:flex; align-items:flex-start; }
-.overview-slide { width:100%; }
+.calendar-editor-toggle { width:auto; min-width:8rem; margin:0; }
 .calendar-exercise-editor { display:grid; gap:.75rem; }
-.calendar-exercise-editor > summary { display:flex; align-items:center; gap:.75rem; min-height:3.25rem; padding:.65rem .9rem; border-radius:.75rem; background:var(--action); color:var(--on-action); font-weight:800; cursor:pointer; list-style:none; }
-.calendar-exercise-editor > summary::-webkit-details-marker { display:none; }
-.calendar-exercise-editor > summary::after { content:'+'; margin-left:auto; }
-.calendar-exercise-editor[open] > summary::after { content:'-'; }
+.calendar-exercise-editor[hidden] { display:none; }
 .calendar-editor-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); gap:.75rem; }
 .calendar-editor-form { display:grid; align-content:start; gap:.55rem; margin:0; padding:.85rem; border:1px solid var(--control); border-radius:.75rem; }
 .calendar-editor-form h3 { margin:.1rem 0; font-size:1rem; }
@@ -430,7 +448,7 @@ input[type=file] { font-size:.85rem; padding:.65rem; }
 .calendar-create-exercise > summary { min-height:2.6rem; cursor:pointer; }
 .exercise-search-status { min-height:1.3rem; margin:.2rem 0 .4rem; color:var(--muted); font-size:.85rem; }
 .exercise-search-status:empty { display:none; }
-@media (max-width:520px) { .muscle-wheel-layout { grid-template-columns:1fr; }.muscle-wheel { width:min(100%,14rem); }.account-details dl div { grid-template-columns:1fr; gap:.15rem; }.calendar-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.overview-deck-content { min-height:44rem; }.overview-deck-stage { grid-template-columns:2rem minmax(0,1fr) 2rem; gap:.2rem; }.overview-deck-arrow { width:2rem; min-height:2rem; padding:.3rem; } }
+@media (max-width:520px) { .muscle-wheel { width:min(100%,14rem); }.muscle-wheel-legend { grid-template-columns:1fr; }.account-details dl div { grid-template-columns:1fr; gap:.15rem; }.calendar-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.overview-deck-content,.overview-slide:not([hidden]) { min-height:24rem; }.overview-deck-stage { grid-template-columns:2rem minmax(0,1fr) 2rem; gap:.2rem; }.overview-deck-arrow { width:2rem; min-height:2rem; padding:.3rem; } }
 
 /* Program: keep exercise targets scannable and forms out of the way until needed. */
 .program-exercise-list { margin-block: .65rem; }

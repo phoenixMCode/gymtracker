@@ -12,10 +12,35 @@
 <body>
     {% include 'nav.html' %}
     <main class="shell">
-        <header class="page-header"><div><p class="eyebrow">Today</p><h1>Choose your workout</h1></div></header>
+        <header class="page-header">
+            <div><h1>What's today?</h1></div>
+            <a class="button-link" href="/calendar">Calendar</a>
+        </header>
         {% if set_logged %}<p class="notice" role="status">Set saved to History.</p>{% endif %}
+        <section class="card today-plan-card" aria-labelledby="today-plan-heading">
+            <p class="eyebrow">Today's plan</p>
+            {% if today_plan %}
+            <h2 id="today-plan-heading">{{ today_plan.day_name }}</h2>
+            {% set scheduled_workout = ongoing.get(today_plan.split_day_id) %}
+            {% if scheduled_workout and scheduled_workout.set_count %}
+            <a class="button-link primary" href="/?session_id={{ scheduled_workout.id }}#log-set">Resume today's workout</a>
+            {% else %}
+            <a class="button-link primary" href="/?split_day_id={{ today_plan.split_day_id }}#log-set">Start today's workout</a>
+            {% endif %}
+            {% elif next_workout %}
+            <h2 id="today-plan-heading">Rest day</h2>
+            <p>Next up: <strong>{{ next_workout.day_name }}</strong> · {{ next_workout.planned_date }}</p>
+            {% elif calendar_warning %}
+            <h2 id="today-plan-heading">No workout scheduled</h2>
+            <p class="muted">{{ calendar_warning }}</p>
+            <a class="button-link" href="/program#edit-split">Edit split</a>
+            {% endif %}
+            <p><a href="/calendar">View your workout calendar</a></p>
+        </section>
+
+        <h2>Other options</h2>
         <section class="card">
-            <h2>Start an empty workout</h2>
+            <h3>Start an empty workout</h3>
             <p class="muted">Open the workout logger without choosing a split day.</p>
             {% if ongoing_empty %}<p><a class="button-link" href="/?session_id={{ ongoing_empty.id }}#log-set">Resume {{ ongoing_empty.name }}</a></p>{% endif %}
             <form method="post" action="/workouts/empty">
@@ -45,9 +70,9 @@
                 <button class="primary" type="submit">Save individual set</button>
             </form>{% else %}<p>No exercises are available in the library yet.</p>{% endif %}
         </details>
-        <p class="muted">Which split day are you training?</p>
-        {% if splits %}
-        <section class="card">
+        <details class="card">
+            <summary>Choose another workout day</summary>
+            {% if splits %}
             <form method="get" action="/#log-set">
                 <label for="split_day_id">Split day</label>
                 <select id="split_day_id" name="split_day_id" required>
@@ -59,9 +84,9 @@
                 </select>
                 <button class="primary" type="submit">Open workout</button>
             </form>
-        </section>
-        {% else %}<section class="card"><p>No split days configured yet.</p><a href="/program">Set up your program</a></section>{% endif %}
-        <p><a href="/calendar">Workout calendar</a><a href="/history">Workout history &amp; unfinished workouts</a><a href="/program#edit-split">Edit split</a></p>
+            {% else %}<p>No split days configured yet. <a href="/program">Set up your program</a>.</p>{% endif %}
+        </details>
+        <p><a href="/history">Workout history &amp; unfinished workouts</a><a href="/program#edit-split">Edit split</a></p>
     </main>
 </body>
 </html>

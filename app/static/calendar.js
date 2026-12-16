@@ -1,3 +1,24 @@
+const boundCalendarEditors = new WeakSet();
+
+function initCalendarEditor() {
+  document.querySelectorAll('[data-calendar-editor-toggle]').forEach(toggle => {
+    if (boundCalendarEditors.has(toggle)) return;
+    const panel = document.getElementById(toggle.getAttribute('aria-controls'));
+    if (!panel) return;
+    boundCalendarEditors.add(toggle);
+    const label = toggle.querySelector('[data-calendar-editor-toggle-label]');
+    toggle.addEventListener('click', () => {
+      const expanded = toggle.getAttribute('aria-expanded') === 'true';
+      panel.hidden = expanded;
+      toggle.setAttribute('aria-expanded', String(!expanded));
+      if (label) label.textContent = expanded ? 'Edit split' : 'Close split editor';
+    });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initCalendarEditor);
+document.addEventListener('app:navigated', initCalendarEditor);
+
 const boundCalendarForms = new WeakSet();
 
 function initCalendarDrag() {

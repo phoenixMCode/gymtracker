@@ -1,14 +1,17 @@
+from datetime import date
 from fastapi.testclient import TestClient
 
 import app.main as main
-from app.database import connect
+import app.workout_calendar as workout_calendar
+from app.database import connect, transaction
 from app.training import add_exercise
+from app.workout_calendar import move_schedule, prepare_schedule
 
 
 def test_picker_does_not_start_or_resume_workouts():
     with TestClient(main.app) as client:
         for _ in range(2):
-            assert 'Choose your workout' in client.get('/').text
+            assert "What's today?" in client.get('/').text
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 0
             day = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()[0]
@@ -16,7 +19,7 @@ def test_picker_does_not_start_or_resume_workouts():
         with connect(main.settings.database_path) as db:
             before = [tuple(r) for r in db.execute('SELECT * FROM sessions')]
         response = client.get('/')
-        assert 'Choose your workout' in response.text
+        assert "What's today?" in response.text
         assert 'id="log-set"' not in response.text
         assert 'Resume workout' not in response.text  # Empty auto-created sessions are not advertised as active.
         with connect(main.settings.database_path) as db:
@@ -46,9 +49,55 @@ def test_selected_day_persists_through_logging_and_undo():
         response = client.post('/sets/undo', data=dict(csrf_token=client.cookies['csrf_token'], session_id=session['id']), follow_redirects=False)
         assert response.headers['location'] == f"/?session_id={session['id']}#log-set"
         client.post(f"/sessions/{session['id']}/complete", data=dict(csrf_token=client.cookies['csrf_token']))
-        assert 'Choose your workout' in client.get('/').text
+        assert "What's today?" in client.get('/').text
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 1
+
+
+def test_workout_landing_recommendation_tracks_calendar_moves(monkeypatch):
+    today = date(2026, 12, 16)
+    monkeypatch.setattr(main, 'local_today', lambda: today)
+    monkeypatch.setattr(workout_calendar, 'local_today', lambda: today)
+    with TestClient(main.app) as client:
+        client.get('/')
+        with connect(main.settings.database_path) as db:
+            with transaction(db):
+                split_id = db.execute(
+                    'SELECT id FROM split_templates WHERE is_active=1 LIMIT 1'
+                ).fetchone()['id']
+                day = db.execute(
+                    'SELECT id FROM split_days WHERE split_id=? AND day_name LIKE ?',
+                    (split_id, 'Shoulders%'),
+                ).fetchone()
+                if not day:
+                    order = db.execute(
+                        'SELECT COALESCE(MAX(day_order),0)+1 FROM split_days WHERE split_id=?',
+                        (split_id,),
+                    ).fetchone()[0]
+                    db.execute(
+                        'INSERT INTO split_days(split_id,day_name,day_order) VALUES(?,?,?)',
+                        (split_id, 'Shoulders & Arms', order),
+                    )
+                prepare_schedule(db, split_id, today)
+                move_schedule(
+                    db, split_id, mode='all', target_date=today.isoformat(), today=today,
+                )
+
+        page = client.get('/')
+        assert '<h2 id="today-plan-heading">Shoulders &amp; Arms</h2>' in page.text
+        assert "Start today's workout" in page.text
+        assert 'href="/calendar"' in page.text
+
+        with connect(main.settings.database_path) as db, transaction(db):
+            split_id = db.execute(
+                'SELECT id FROM split_templates WHERE is_active=1 LIMIT 1'
+            ).fetchone()['id']
+            move_schedule(
+                db, split_id, mode='all', target_date='2026-12-17', today=today,
+            )
+        page = client.get('/')
+        assert '<h2 id="today-plan-heading">Rest day</h2>' in page.text
+        assert 'Next up: <strong>Shoulders &amp; Arms</strong> · 2026-12-17' in page.text
 
 
 def test_invalid_day_does_not_create_workout():

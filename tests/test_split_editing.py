@@ -35,7 +35,6 @@ def test_edit_split_links_and_save_return_to_open_day():
     from fastapi.testclient import TestClient
 
     import app.main as main
-
     client = TestClient(main.app)
     for source in ("/", "/overview"):
         response = client.get(source)
@@ -49,6 +48,9 @@ def test_edit_split_links_and_save_return_to_open_day():
         "csrf_token": token, "name": "Test split", "days": "Upper 1",
     }, follow_redirects=False)
     assert created.headers["location"] == "/program#edit-split"
+    program = client.get("/program")
+    assert 'name="direction" value="-1"' in program.text
+    assert 'name="direction" value="1"' in program.text
     with connect(main.settings.database_path) as db:
         day = db.execute("SELECT id FROM split_days").fetchone()["id"]
 

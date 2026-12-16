@@ -12,6 +12,18 @@ def _normalized(value):
     return ''.join(character for character in value.casefold() if character.isalnum())
 
 
+def short_day_name(day_name):
+    normalized = _normalized(day_name)
+    labels = (
+        ('lower1', 'L1'), ('low1', 'L1'),
+        ('upper1', 'U1'), ('up1', 'U1'),
+        ('lower2', 'L2'), ('low2', 'L2'),
+        ('upper2', 'U2'), ('up2', 'U2'),
+        ('shouldersarms', 'SA'), ('sharms', 'SA'),
+    )
+    return next((label for prefix, label in labels if normalized.startswith(prefix)), day_name)
+
+
 def _split_days(database, split_id):
     rows = database.execute(
         'SELECT id,day_name FROM split_days WHERE split_id=? ORDER BY day_order',
@@ -180,9 +192,13 @@ def calendar_days(entries, today=None):
     current = today
     while current <= final:
         key = current.isoformat()
+        entry = by_date.get(key)
+        if entry:
+            entry = dict(entry)
+            entry['short_name'] = short_day_name(entry['day_name'])
         days.append({
             'date': key,
-            'entry': by_date.get(key),
+            'entry': entry,
             'is_today': current == today,
         })
         current += timedelta(days=1)

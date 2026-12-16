@@ -270,11 +270,33 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 "SELECT id,name,workout_date FROM sessions "
                 "WHERE split_day_id IS NULL AND status='in_progress' ORDER BY started_at DESC LIMIT 1"
             ).fetchone()
+            today_plan = None
+            next_workout = None
+            calendar_warning = None
+            active_split = database.execute(
+                'SELECT id FROM split_templates WHERE is_active=1 LIMIT 1'
+            ).fetchone()
+            if active_split:
+                today_date = local_today()
+                try:
+                    with transaction(database):
+                        entries = prepare_schedule(database, active_split['id'], today_date)
+                    today_plan = next(
+                        (entry for entry in entries if entry['planned_date'] == today_date.isoformat()),
+                        None,
+                    )
+                    next_workout = entries[0] if entries else None
+                except ValueError as error:
+                    calendar_warning = str(error)
+            else:
+                calendar_warning = "Create an active split in Program to see today's workout."
             token = csrf_token(request)
             response = templates.TemplateResponse(request, 'workout_picker.html', {
-                'page_title': 'Choose workout', 'splits': splits, 'ongoing': ongoing,
+                'page_title': "What's today?", 'splits': splits, 'ongoing': ongoing,
                 'csrf_token': token, 'set_logged': set_logged, 'exercises': list_exercises(database),
                 'quick_set_key': secrets.token_urlsafe(24), 'ongoing_empty': ongoing_empty,
+                'today_plan': today_plan, 'next_workout': next_workout,
+                'calendar_warning': calendar_warning,
             })
             if not request.cookies.get('csrf_token'):
                 response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
