@@ -222,7 +222,7 @@
             const units = document.getElementById('units');
             units.value = option.dataset.units || 'kg';
         }
-        window.addEventListener('DOMContentLoaded', () => {
+        function initWorkoutLift() {
             const select = document.getElementById('exercise_id');
             if (select) {
                 let saved;
@@ -238,7 +238,12 @@
             if (panel && original) panel.addEventListener('toggle', () => {
                 if (panel.open) loadSubstitutions(original.value);
             });
-        });
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initWorkoutLift);
+        } else {
+            initWorkoutLift();
+        }
     </script>
 </body>
 

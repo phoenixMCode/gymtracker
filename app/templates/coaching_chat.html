@@ -29,7 +29,7 @@
     </form>
   </main>
   <script>
-    window.addEventListener('DOMContentLoaded', () => {
+    function initCoachChat() {
       const log = document.querySelector('.chat-log');
       log?.lastElementChild?.scrollIntoView({block:'start'});
       const form = document.querySelector('.chat-form');
@@ -37,7 +37,12 @@
         const button = form.querySelector('button[type="submit"]');
         if (button) { button.disabled = true; button.textContent = 'Coach is thinking…'; }
       });
-    });
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initCoachChat);
+    } else {
+      initCoachChat();
+    }
   </script>
 </body>
 </html>

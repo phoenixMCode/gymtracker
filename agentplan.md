@@ -64,3 +64,13 @@ remain pending. No performance improvement percentage measured yet.
 
 2026-12-16 follow-up: removed the 7rem bottom-navigation reserve from the
 Account shell and added a compact-toolbar/Server-Timing regression assertion.
+
+2026-12-16 latency follow-up: identified and fixed repeated Overview/Progress
+query fan-out. Exercise history now batches all performed sets into one read;
+Overview reuses one logged-set snapshot for training snapshot, featured chart
+and weekly review instead of rebuilding it repeatedly. Added private browser
+DOM caching and touch/pointer prefetch for primary tabs. Supabase owner
+validation still runs once per protected server request. JavaScript syntax and
+Python compilation pass. Full pytest is blocked locally by Windows Application
+Control blocking the psycopg binary DLL; authenticated live measurements are
+still required before claiming speed improvement.

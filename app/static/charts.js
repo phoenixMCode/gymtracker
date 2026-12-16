@@ -1,4 +1,5 @@
-document.addEventListener('DOMContentLoaded', () => {
+function initCharts() {
+  document.querySelectorAll('.line-chart').forEach(chart => {
   const ns = 'http://www.w3.org/2000/svg';
   const svgElement = (tag, attrs, text) => {
     const node = document.createElementNS(ns, tag);
@@ -6,7 +7,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  document.querySelectorAll('.line-chart').forEach(chart => {
     let points;
     try { points = JSON.parse(chart.dataset.points).filter(p => Number.isFinite(Number(p.value)) && Number.isFinite(Date.parse(p.date))); }
     catch (_) { points = []; }
@@ -54,4 +54,137 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     chart.replaceChildren(svg,readout);show(points.length-1);
   });
-});
+}
+document.addEventListener('DOMContentLoaded', initCharts);
+document.addEventListener('app:navigated', initCharts);
+
+(() => {
+  const shellCache = new Map();
+  const pageKey = url => `${new URL(url, location.origin).pathname}${new URL(url, location.origin).search}`;
+
+  function cacheCurrent() {
+    const shell = document.querySelector('main.shell');
+    if (!shell) return;
+    shellCache.set(pageKey(location.href), {
+      main: shell.outerHTML,
+      nav: document.querySelector('nav.tabs')?.outerHTML,
+      account: document.querySelector('.account-toolbar')?.outerHTML,
+      title: document.title,
+      scripts: Array.from(document.querySelectorAll('script')).filter(script => !script.src).map(script => script.textContent),
+    });
+  }
+
+  async function preparePage(url) {
+    const key = pageKey(url);
+    if (shellCache.has(key)) return shellCache.get(key);
+    if (!preparePage.pending) preparePage.pending = new Map();
+    if (preparePage.pending.has(key)) return preparePage.pending.get(key);
+    const promise = fetch(url, {credentials:'same-origin', cache:'no-store', headers:{'X-App-Navigation':'1'}})
+      .then(response => {
+        if (!response.ok) throw new Error(`Page request failed: ${response.status}`);
+        if (new URL(response.url, location.origin).pathname === '/login') {
+          location.assign('/login');
+          throw new Error('Login required');
+        }
+        return response.text();
+      })
+      .then(html => {
+        const parsed = new DOMParser().parseFromString(html, 'text/html');
+        const state = {
+          main: parsed.querySelector('main.shell')?.outerHTML,
+          nav: parsed.querySelector('nav.tabs')?.outerHTML,
+          account: parsed.querySelector('.account-toolbar')?.outerHTML,
+          title: parsed.querySelector('title')?.textContent || document.title,
+          scripts: Array.from(parsed.querySelectorAll('script')).filter(script => !script.src).map(script => script.textContent),
+        };
+        if (!state.main) throw new Error('Page has no application shell');
+        shellCache.set(key, state);
+        return state;
+      })
+      .finally(() => preparePage.pending.delete(key));
+    preparePage.pending.set(key, promise);
+    return promise;
+  }
+
+  function executeScripts(scripts) {
+    if (!scripts) return;
+    scripts.forEach(source => {
+      if (!source.trim()) return;
+      const script = document.createElement('script');
+      script.textContent = `(function(){${source}\n})();`;
+      document.body.append(script);
+      script.remove();
+    });
+  }
+
+  function restoreState(state) {
+    const currentMain = document.querySelector('main.shell');
+    const template = document.createElement('template');
+    template.innerHTML = state.main;
+    currentMain.replaceWith(template.content.firstElementChild);
+    if (state.account) {
+      const currentAccount = document.querySelector('.account-toolbar');
+      const accountTemplate = document.createElement('template');
+      accountTemplate.innerHTML = state.account;
+      if (currentAccount) currentAccount.replaceWith(accountTemplate.content.firstElementChild);
+      else document.body.insertBefore(accountTemplate.content.firstElementChild, document.querySelector('nav.tabs'));
+    }
+    if (state.nav) {
+      const currentNav = document.querySelector('nav.tabs');
+      const navTemplate = document.createElement('template');
+      navTemplate.innerHTML = state.nav;
+      if (currentNav) currentNav.replaceWith(navTemplate.content.firstElementChild);
+      else document.body.insertBefore(navTemplate.content.firstElementChild, document.querySelector('main.shell'));
+    }
+    document.title = state.title;
+    executeScripts(state.scripts);
+    document.dispatchEvent(new CustomEvent('app:navigated'));
+    bindTabLinks();
+  }
+
+  async function navigate(url, push = true, cacheCurrentPage = true) {
+    try {
+      if (cacheCurrentPage) cacheCurrent();
+      document.body.setAttribute('aria-busy', 'true');
+      const state = await preparePage(url);
+      restoreState(state);
+      if (push) history.pushState({appNavigation:true}, '', url);
+      window.scrollTo({top:0, behavior:'auto'});
+    } catch (error) {
+      if (error.message !== 'Login required') location.assign(url);
+    } finally {
+      document.body.removeAttribute('aria-busy');
+    }
+  }
+
+  function bindTabLinks() {
+    document.querySelectorAll('nav.tabs a').forEach(link => {
+      if (link.dataset.appNavigation === 'bound') return;
+      link.dataset.appNavigation = 'bound';
+      const prefetch = () => {
+        if (pageKey(link.href) !== pageKey(location.href)) preparePage(link.href).catch(() => {});
+      };
+      link.addEventListener('pointerenter', prefetch, {passive:true});
+      link.addEventListener('pointerdown', prefetch, {passive:true});
+      link.addEventListener('focus', prefetch);
+      link.addEventListener('click', event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (pageKey(link.href) === pageKey(location.href)) return;
+        navigate(link.href);
+      });
+    });
+  }
+
+  cacheCurrent();
+  bindTabLinks();
+  window.addEventListener('popstate', () => {
+    const state = shellCache.get(pageKey(location.href));
+    if (state) {
+      restoreState(state);
+      window.scrollTo({top:0, behavior:'auto'});
+    } else {
+      navigate(location.href, false, false);
+    }
+  });
+})();

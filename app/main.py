@@ -27,7 +27,7 @@ from app.baseline import install_baseline, program_context, day_items
 from datetime import date
 from app.training import add_session_exercise, reopen_session, delete_session, add_exercise, assign_template_exercise, body_weight_history, completed_sessions, complete_session, create_goal, create_split, delete_split_day, delete_template_exercise, edit_last_set, edit_template_exercise, get_or_create_session, list_active_splits, list_exercises, log_set, move_split_day, recommended_set, record_body_weight, record_set_effort, rename_split, rename_split_day, substitute_exercise, update_session_totals, undo_last_set, utc_now
 from app.progress import exercise_history, overview_summary
-from app.analytics import exercise_chart, training_snapshot, weekly_review, METRICS
+from app.analytics import exercise_chart, exercise_group_roles, logged_sets, training_snapshot, weekly_review, METRICS
 from app.muscle_catalog import save_roles, MUSCLE_GROUPS, MUSCLE_TO_GROUP
 from app.coaching import present_proposal
 from app.videos import ALLOWED_VIDEO_TYPES, media_type, safe_upload_path, stream_upload
@@ -623,7 +623,8 @@ def progress(request: Request, exercise_id: int | None = None, metric: str = 'e1
         if exercise_id is not None and selected is None:
             raise HTTPException(status_code=404, detail='Exercise not found')
         try:
-            chart = exercise_chart(database, exercise_id, metric, units, days) if selected else None
+            logged = logged_sets(database) if selected else None
+            chart = exercise_chart(database, exercise_id, metric, units, days, rows=logged) if selected else None
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error))
         history = exercise_history(database)
@@ -887,11 +888,13 @@ def export_workout_history(request: Request):
 def overview(request: Request) -> HTMLResponse:
     with connect(settings.database_target) as database:
         summary = overview_summary(database)
-        snapshot = training_snapshot(database)
+        logged = logged_sets(database)
+        roles = exercise_group_roles(database)
+        snapshot = training_snapshot(database, rows=logged, roles=roles)
         with transaction(database):
-            review = weekly_review(database)
+            review = weekly_review(database, snapshot=snapshot, rows=logged, roles=roles)
         latest = database.execute("SELECT p.exercise_id,e.display_name FROM performed_sets p JOIN exercises e ON e.id=p.exercise_id WHERE p.deleted_at IS NULL AND p.set_kind='work' ORDER BY p.completed_at DESC,p.id DESC LIMIT 1").fetchone()
-        featured = {'id':latest['exercise_id'], 'name':latest['display_name'], 'chart':exercise_chart(database,latest['exercise_id'])} if latest else None
+        featured = {'id':latest['exercise_id'], 'name':latest['display_name'], 'chart':exercise_chart(database,latest['exercise_id'], rows=logged)} if latest else None
         weight_history = body_weight_history(database)
         current_phase = phase_context(database)["current"]
         split_plan = [{"day": dict(day), "exercises": phase_targets(day_items(database, day["day_id"]), current_phase)} for day in list_active_splits(database)]

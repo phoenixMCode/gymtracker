@@ -25,3 +25,13 @@ def test_progress_omits_exercise_without_work_sets():
         migrate(db, MIGRATIONS)
         add_exercise(db, "Unused exercise")
         assert exercise_history(db) == []
+
+
+def test_exercise_history_batches_set_reads():
+    with connect(":memory:") as db:
+        migrate(db, MIGRATIONS)
+        statements = []
+        db.raw.set_trace_callback(statements.append) if hasattr(db, "raw") else db.set_trace_callback(statements.append)
+        exercise_history(db)
+        statements = [statement for statement in statements if statement.strip().upper().startswith("SELECT")]
+        assert len(statements) == 2

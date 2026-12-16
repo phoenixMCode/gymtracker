@@ -6,14 +6,17 @@ def exercise_history(database: sqlite3.Connection) -> list[dict]:
     exercises = database.execute(
         "SELECT id, display_name, units FROM exercises ORDER BY display_name"
     ).fetchall()
+    set_rows = database.execute(
+        "SELECT ps.id, ps.exercise_id, ps.reps, ps.load, ps.units, ps.completed_at, ps.session_id "
+        "FROM performed_sets ps WHERE ps.deleted_at IS NULL "
+        "AND ps.set_kind='work' ORDER BY ps.completed_at"
+    ).fetchall()
+    rows_by_exercise = {}
+    for row in set_rows:
+        rows_by_exercise.setdefault(row["exercise_id"], []).append(row)
     results = []
     for exercise in exercises:
-        rows = database.execute(
-            "SELECT ps.id, ps.reps, ps.load, ps.units, ps.completed_at, ps.session_id "
-            "FROM performed_sets ps WHERE ps.exercise_id=? AND ps.deleted_at IS NULL "
-            "AND ps.set_kind='work' ORDER BY ps.completed_at",
-            (exercise["id"],),
-        ).fetchall()
+        rows = rows_by_exercise.get(exercise["id"], [])
         if not rows:
             continue
         rows = [{**dict(row), 'load': load_in(row['load'], row['units'], exercise['units']),
@@ -62,18 +65,22 @@ def overview_summary(database: sqlite3.Connection) -> dict:
         "SELECT weight,units,measured_at FROM body_weight_entries ORDER BY measured_at DESC LIMIT 30"
     ).fetchall()
     series = []
-    for item in history:
-        exercise_id = item["exercise"]["id"]
-        rows = database.execute(
-            "SELECT ps.completed_at,ps.load,ps.reps,ps.units FROM performed_sets ps "
-            "WHERE ps.exercise_id=? AND ps.deleted_at IS NULL AND ps.set_kind='work' "
-            "AND ps.load IS NOT NULL ORDER BY ps.completed_at",
-            (exercise_id,),
-        ).fetchall()
+    chart_rows = database.execute(
+        "SELECT ps.exercise_id,ps.completed_at,ps.load,ps.reps,ps.units,e.display_name "
+        "FROM performed_sets ps JOIN exercises e ON e.id=ps.exercise_id "
+        "WHERE ps.deleted_at IS NULL AND ps.set_kind='work' "
+        "AND ps.load IS NOT NULL ORDER BY ps.completed_at"
+    ).fetchall()
+    rows_by_exercise = {}
+    names = {}
+    for row in chart_rows:
+        rows_by_exercise.setdefault(row["exercise_id"], []).append(row)
+        names[row["exercise_id"]] = row["display_name"]
+    for exercise_id, rows in rows_by_exercise.items():
         chart = []
         for row in rows:
             if 1 < row["reps"] <= 10:
                 chart.append({"date": row["completed_at"][:10], "estimate": round(row["load"] * (1 + row["reps"] / 30), 1)})
         if chart:
-            series.append({"name": item["exercise"]["display_name"], "points": chart})
+            series.append({"name": names[exercise_id], "points": chart})
     return {"recent_win": recent_win, "estimated_1rm": estimated_1rm, "splits": splits, "body_weight": body_weight, "exercise_series": series}

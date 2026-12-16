@@ -37,11 +37,12 @@ def logged_sets(db):
     return [{**dict(row), 'date': workout_day(row)} for row in rows]
 
 
-def exercise_chart(db, exercise_id, metric='e1rm', units='lb', days=84, today=None):
+def exercise_chart(db, exercise_id, metric='e1rm', units='lb', days=84, today=None, rows=None):
     today = today or local_today()
     if metric not in METRICS or units not in ('lb', 'kg') or days not in (28, 84, 0):
         raise ValueError('Invalid chart options')
-    rows = [r for r in logged_sets(db) if r['exercise_id'] == exercise_id and r['set_kind'] == 'work'
+    source_rows = logged_sets(db) if rows is None else rows
+    rows = [r for r in source_rows if r['exercise_id'] == exercise_id and r['set_kind'] == 'work'
             and r['date'] <= today.isoformat()
             and (not days or r['date'] >= (today-timedelta(days=days-1)).isoformat())]
     groups = defaultdict(list)
@@ -102,12 +103,13 @@ def exercise_groups(db):
     return {eid:roles['primary'] for eid,roles in exercise_group_roles(db).items()}
 
 
-def training_snapshot(db, end=None):
+def training_snapshot(db, end=None, rows=None, roles=None):
     end = end or local_today()
     start = end-timedelta(days=13)
     midpoint = end-timedelta(days=6)
-    rows = [r for r in logged_sets(db) if start.isoformat() <= r['date'] <= end.isoformat()]
-    roles = exercise_group_roles(db)
+    source_rows = logged_sets(db) if rows is None else rows
+    rows = [r for r in source_rows if start.isoformat() <= r['date'] <= end.isoformat()]
+    roles = exercise_group_roles(db) if roles is None else roles
     mapping = {eid:role['primary'] for eid,role in roles.items()}
     supporting_map = {eid:role['supporting'] for eid,role in roles.items()}
     planned = {r[0] for r in db.execute('SELECT t.exercise_id FROM template_exercises t JOIN split_days d ON d.id=t.split_day_id JOIN split_templates s ON s.id=d.split_id WHERE s.is_active=1')}
@@ -143,13 +145,16 @@ def training_snapshot(db, end=None):
             'fingerprint':hashlib.sha256(json.dumps({'rows':rows,'role_version':2,'mapping':{str(k):sorted(v) for k,v in mapping.items()},'supporting':{str(k):sorted(v) for k,v in supporting_map.items()},'planned':sorted(planned)},sort_keys=True).encode()).hexdigest()}
 
 
-def weekly_review(db, today=None):
+def weekly_review(db, today=None, snapshot=None, rows=None, roles=None):
     """One rolling review per local calendar week; corrected source records refresh it."""
     today = today or local_today()
     week = (today-timedelta(days=today.weekday())).isoformat()
     existing = db.execute('SELECT * FROM weekly_reviews WHERE week_start=?',(week,)).fetchone()
     as_of = date.fromisoformat(existing['as_of']) if existing else today
-    snapshot = training_snapshot(db, as_of)
+    if snapshot is not None and snapshot['end'] == as_of.isoformat():
+        snapshot = snapshot
+    else:
+        snapshot = training_snapshot(db, as_of, rows=rows, roles=roles)
     if existing and existing['source_hash'] == snapshot['fingerprint']:
         return json.loads(existing['content_json'])
     focuses = []
