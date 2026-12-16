@@ -58,6 +58,45 @@ function initCharts() {
 document.addEventListener('DOMContentLoaded', initCharts);
 document.addEventListener('app:navigated', initCharts);
 
+function initMuscleWheel() {
+  const palette=['#f2596d','#f3a43b','#f4d35e','#61c9a8','#45a7d8','#9b8bea','#df78aa','#8ab344','#e07a49','#5cbdc0'];
+  document.querySelectorAll('.muscle-wheel').forEach(wheel=>{
+    if(wheel.dataset.rendered==='true') return;
+    const groups=JSON.parse(wheel.dataset.values);
+    const total=groups.reduce((sum,group)=>sum+group.sets,0);
+    if(!total) return;
+    const ns='http://www.w3.org/2000/svg', radius=68, circumference=2*Math.PI*radius;
+    const svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 200 200');
+    svg.setAttribute('role','presentation');
+    svg.setAttribute('aria-hidden','true');
+    let offset=0;
+    groups.forEach((group,index)=>{
+      const length=group.sets/total*circumference;
+      const circle=document.createElementNS(ns,'circle');
+      circle.setAttribute('cx','100');circle.setAttribute('cy','100');circle.setAttribute('r',String(radius));
+      circle.setAttribute('fill','none');circle.setAttribute('stroke',palette[index%palette.length]);
+      circle.setAttribute('stroke-width','28');circle.setAttribute('stroke-dasharray',`${length} ${circumference-length}`);
+      circle.setAttribute('stroke-dashoffset',String(-offset));circle.setAttribute('transform','rotate(-90 100 100)');
+      svg.append(circle);
+      const legend=document.querySelector(`.muscle-wheel-legend [data-wheel-index="${index}"] span`);
+      if(legend) legend.style.backgroundColor=palette[index%palette.length];
+      offset+=length;
+    });
+    const label=document.createElementNS(ns,'text');
+    label.setAttribute('x','100');label.setAttribute('y','94');label.setAttribute('text-anchor','middle');label.setAttribute('class','wheel-total-label');
+    label.textContent='Last 30 days';
+    const count=document.createElementNS(ns,'text');
+    count.setAttribute('x','100');count.setAttribute('y','119');count.setAttribute('text-anchor','middle');count.setAttribute('class','wheel-total-count');
+    count.textContent=`${total} sets`;
+    svg.append(label,count);
+    wheel.replaceChildren(svg);
+    wheel.dataset.rendered='true';
+  });
+}
+document.addEventListener('DOMContentLoaded', initMuscleWheel);
+document.addEventListener('app:navigated', initMuscleWheel);
+
 (() => {
   const shellCache = new Map();
   const pageKey = url => `${new URL(url, location.origin).pathname}${new URL(url, location.origin).search}`;

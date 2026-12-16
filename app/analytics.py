@@ -103,6 +103,30 @@ def exercise_groups(db):
     return {eid:roles['primary'] for eid,roles in exercise_group_roles(db).items()}
 
 
+def muscle_volume(db, rows=None, roles=None, today=None, days=30):
+    today = today or local_today()
+    start = today - timedelta(days=days - 1)
+    source_rows = logged_sets(db) if rows is None else rows
+    roles = exercise_group_roles(db) if roles is None else roles
+    totals = defaultdict(int)
+    for row in source_rows:
+        if row['set_kind'] != 'work' or not start.isoformat() <= row['date'] <= today.isoformat():
+            continue
+        for group in roles.get(row['exercise_id'], {}).get('primary', ()):
+            totals[group] += 1
+    total = sum(totals.values())
+    return {
+        'days': days,
+        'start': start.isoformat(),
+        'end': today.isoformat(),
+        'total': total,
+        'groups': [
+            {'name': name, 'sets': count, 'share': count / total if total else 0}
+            for name, count in sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+        ],
+    }
+
+
 def training_snapshot(db, end=None, rows=None, roles=None):
     end = end or local_today()
     start = end-timedelta(days=13)

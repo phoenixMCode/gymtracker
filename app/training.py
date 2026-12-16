@@ -45,14 +45,22 @@ def get_or_create_session(database: sqlite3.Connection, split_day_id: int | None
         stamp_session(database,row['id'])
         return database.execute('SELECT * FROM sessions WHERE id=?',(row['id'],)).fetchone()
 
-    name_row = None
-    name = "Workout"
-    if split_day_id is not None:
-        name_row = database.execute(
-            "SELECT day_name FROM split_days WHERE id=?", (split_day_id,)
-        ).fetchone()
-        if name_row:
-            name = name_row["day_name"]
+    return create_session(database, split_day_id)
+
+
+def create_session(
+    database: sqlite3.Connection,
+    split_day_id: int | None = None,
+    name: str | None = None,
+) -> sqlite3.Row:
+    if name is None:
+        name = "Workout"
+        if split_day_id is not None:
+            name_row = database.execute(
+                "SELECT day_name FROM split_days WHERE id=?", (split_day_id,)
+            ).fetchone()
+            if name_row:
+                name = name_row["day_name"]
     now = utc_now()
     cursor = database.execute(
         "INSERT INTO sessions(stable_id,name,split_day_id,status,planned_at,started_at) "

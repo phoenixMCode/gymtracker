@@ -51,12 +51,17 @@ async def authenticate(settings, request):
     if access:
         user = await auth_request(settings, 'GET', 'user', token=access)
         if user is not None:
-            return is_owner(settings, user), None
+            owner = is_owner(settings, user)
+            if owner and getattr(request, 'state', None) is not None:
+                request.state.account_email = user.get('email')
+            return owner, None
     refresh = request.cookies.get(REFRESH)
     if refresh:
         session = await auth_request(settings, 'POST', 'token?grant_type=refresh_token',
                                      payload={'refresh_token': refresh})
         if session and is_owner(settings, session.get('user')):
+            if getattr(request, 'state', None) is not None:
+                request.state.account_email = session['user'].get('email')
             return True, session
     return False, None
 

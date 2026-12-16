@@ -18,6 +18,13 @@ def test_today_page() -> None:
     assert "Today" in response.text
 
 
+def test_primary_navigation_replaces_video_and_coach_tabs_with_account():
+    template = (Path(__file__).resolve().parent.parent / 'app' / 'templates' / 'nav.html').read_text()
+    assert 'href="/account"' in template
+    assert 'href="/videos"' not in template
+    assert 'href="/coaching"' not in template
+
+
 def test_tab_navigation_prefs_and_private_html_cache_are_in_the_browser():
     js = (Path(__file__).resolve().parent.parent / "app" / "static" / "charts.js").read_text()
     assert "app:navigated" in js

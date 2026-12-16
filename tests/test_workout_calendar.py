@@ -1,0 +1,137 @@
+from datetime import date, timedelta
+
+from fastapi.testclient import TestClient
+
+import app.main as main
+import app.workout_calendar as workout_calendar
+from app.baseline import install_baseline
+from app.database import connect, migrate, transaction
+from app.schema import MIGRATIONS
+from app.training import add_exercise, create_session, log_set
+from app.workout_calendar import calendar_days, move_schedule, prepare_schedule
+
+
+def _calendar_split(database):
+    with transaction(database):
+        install_baseline(database)
+        split_id = database.execute(
+            'SELECT id FROM split_templates WHERE is_active=1'
+        ).fetchone()['id']
+        database.execute(
+            'INSERT INTO split_days(split_id,day_name,day_order) VALUES(?,?,?)',
+            (split_id, 'Shoulders & Arms', 5),
+        )
+    return split_id
+
+
+def test_calendar_starts_with_sharms_and_plans_five_sessions():
+    today = date(2026, 12, 16)
+    with connect(':memory:') as database:
+        migrate(database, MIGRATIONS)
+        split_id = _calendar_split(database)
+        with transaction(database):
+            entries = prepare_schedule(database, split_id, today)
+        assert [(row['day_name'], row['planned_date']) for row in entries] == [
+            ('Shoulders & Arms', '2026-12-17'),
+            ('Lower 2 — Deadlift emphasis', '2026-12-19'),
+            ('Upper 2 — Hypertrophy emphasis', '2026-12-20'),
+            ('Shoulders & Arms', '2026-12-22'),
+            ('Lower 1 — Squat emphasis', '2026-12-23'),
+        ]
+        days = calendar_days(entries, today)
+        assert [(day['date'], day['entry'] is None) for day in days[:3]] == [
+            ('2026-12-16', True), ('2026-12-17', False), ('2026-12-18', True),
+        ]
+
+
+def test_missed_workout_shifts_all_future_entries_one_day():
+    today = date(2026, 12, 16)
+    with connect(':memory:') as database:
+        migrate(database, MIGRATIONS)
+        split_id = _calendar_split(database)
+        with transaction(database):
+            prepare_schedule(database, split_id, today)
+        with transaction(database):
+            entries = prepare_schedule(database, split_id, today + timedelta(days=2))
+        assert [row['planned_date'] for row in entries] == [
+            '2026-12-18', '2026-12-20', '2026-12-21', '2026-12-23', '2026-12-24',
+        ]
+        assert entries[0]['day_name'] == 'Shoulders & Arms'
+
+
+def test_logged_planned_workout_advances_without_shifting_remaining_plan():
+    today = date(2026, 12, 16)
+    with connect(':memory:') as database:
+        migrate(database, MIGRATIONS)
+        split_id = _calendar_split(database)
+        with transaction(database):
+            initial = prepare_schedule(database, split_id, today)
+        sharms_id = initial[0]['split_day_id']
+        with transaction(database):
+            exercise = add_exercise(database, 'Calendar test exercise')
+            session = create_session(database, sharms_id)
+            log_set(database, session['id'], exercise['id'], 5, 25, 'kg', 'calendar-completed')
+            database.execute(
+                'UPDATE sessions SET workout_date=? WHERE id=?',
+                ('2026-12-17', session['id']),
+            )
+        with transaction(database):
+            entries = prepare_schedule(database, split_id, date(2026, 12, 18))
+        assert [row['day_name'] for row in entries] == [
+            'Lower 2 — Deadlift emphasis',
+            'Upper 2 — Hypertrophy emphasis',
+            'Shoulders & Arms',
+            'Lower 1 — Squat emphasis',
+            'Upper 1 — Strength emphasis',
+        ]
+        assert entries[0]['planned_date'] == '2026-12-19'
+
+
+def test_drag_moves_cascade_and_preserve_order():
+    today = date(2026, 12, 16)
+    with connect(':memory:') as database:
+        migrate(database, MIGRATIONS)
+        split_id = _calendar_split(database)
+        with transaction(database):
+            entries = prepare_schedule(database, split_id, today)
+        with transaction(database):
+            move_schedule(database, split_id, mode='all', target_date='2026-12-20', today=today)
+            moved = prepare_schedule(database, split_id, today)
+        assert [row['planned_date'] for row in moved] == [
+            '2026-12-20', '2026-12-22', '2026-12-23', '2026-12-25', '2026-12-26',
+        ]
+        target = date.fromisoformat(moved[2]['planned_date']) + timedelta(days=2)
+        with transaction(database):
+            move_schedule(
+                database, split_id, mode='one', position=moved[2]['position'],
+                target_date=target.isoformat(), today=today,
+            )
+            after_one = prepare_schedule(database, split_id, today)
+        assert [row['planned_date'] for row in after_one] == [
+            '2026-12-20', '2026-12-22', '2026-12-25', '2026-12-27', '2026-12-28',
+        ]
+        assert [row['sequence_index'] for row in after_one] == [row['sequence_index'] for row in entries]
+
+
+def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
+    today = date(2026, 12, 16)
+    monkeypatch.setattr(main, 'local_today', lambda: today)
+    monkeypatch.setattr(workout_calendar, 'local_today', lambda: today)
+    with TestClient(main.app) as client:
+        client.get('/')
+        with connect(main.settings.database_path) as database, transaction(database):
+            split_id = database.execute(
+                'SELECT id FROM split_templates WHERE is_active=1'
+            ).fetchone()['id']
+            database.execute(
+                'INSERT INTO split_days(split_id,day_name,day_order) VALUES(?,?,?)',
+                (split_id, 'Shoulders & Arms', 5),
+            )
+        response = client.get('/calendar')
+        assert response.status_code == 200
+        assert 'Shoulders &amp; Arms' in response.text
+        assert 'data-calendar-drag="all"' in response.text
+        assert 'name="csrf_token"' in response.text
+        assert client.post('/calendar/move', data={
+            'csrf_token': 'wrong', 'mode': 'all', 'target_date': '2026-12-18',
+        }).status_code == 403

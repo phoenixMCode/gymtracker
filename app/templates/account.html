@@ -1,4 +1,15 @@
 {% extends 'layout.html' %}
-{% block content %}<h1>Account</h1><form method="post" action="/logout">
-<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Sign out</button>
-</form>{% endblock %}
+{% block content %}
+<header class="page-header"><div><p class="eyebrow">Your account</p><h1>Account</h1></div></header>
+<section class="card account-details">
+    <h2>Account information</h2>
+    <dl>
+        <div><dt>Account type</dt><dd>{{ 'Private cloud account' if cloud_mode else 'Local account' }}</dd></div>
+        {% if account_email %}<div><dt>Signed in as</dt><dd>{{ account_email }}</dd></div>{% endif %}
+        <div><dt>Workout time zone</dt><dd>{{ timezone }}</dd></div>
+    </dl>
+</section>
+{% if cloud_mode %}<section class="card"><h2>Sign out</h2><p class="muted">End this account session on this device.</p><form method="post" action="/logout">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Sign out</button>
+</form></section>{% endif %}
+{% endblock %}

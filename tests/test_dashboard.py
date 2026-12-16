@@ -79,6 +79,8 @@ def test_new_screens_and_set_attachment_validation():
             response=client.get(url)
             assert response.status_code==200
             assert 'workout-tab' in response.text
+        assert 'id="muscle-volume-wheel"' in client.get('/overview').text
+        assert 'Open workout calendar' in client.get('/overview').text
         assert client.get(f'/progress?exercise_id={eid}&metric=bad').status_code==422
         files={'file':('clip.mp4',b'fake-video','video/mp4')}
         assert client.post('/videos',data={'csrf_token':token},files=files).status_code==422

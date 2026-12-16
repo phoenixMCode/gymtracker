@@ -22,12 +22,13 @@ from pydantic import BaseModel, Field, StrictBool
 from app.database import connect, migrate, transaction
 from app.schema import MIGRATIONS
 from app.muscles import muscle_map, set_muscles, recommend_substitutions
-from app.phases import add_phase, phase_context, stamp_session, KINDS, phase_targets, PHASE_TARGETS
+from app.phases import add_phase, local_today, phase_context, stamp_session, KINDS, phase_targets, PHASE_TARGETS
 from app.baseline import install_baseline, program_context, day_items
 from datetime import date
-from app.training import add_session_exercise, reopen_session, delete_session, add_exercise, assign_template_exercise, body_weight_history, completed_sessions, complete_session, create_goal, create_split, delete_split_day, delete_template_exercise, edit_last_set, edit_template_exercise, get_or_create_session, list_active_splits, list_exercises, log_set, move_split_day, recommended_set, record_body_weight, record_set_effort, rename_split, rename_split_day, substitute_exercise, update_session_totals, undo_last_set, utc_now
+from app.training import add_session_exercise, reopen_session, delete_session, add_exercise, assign_template_exercise, body_weight_history, completed_sessions, complete_session, create_goal, create_session, create_split, delete_split_day, delete_template_exercise, edit_last_set, edit_template_exercise, get_or_create_session, list_active_splits, list_exercises, log_set, move_split_day, recommended_set, record_body_weight, record_set_effort, rename_split, rename_split_day, substitute_exercise, update_session_totals, undo_last_set, utc_now
 from app.progress import exercise_history, overview_summary
-from app.analytics import exercise_chart, exercise_group_roles, logged_sets, training_snapshot, weekly_review, METRICS
+from app.analytics import exercise_chart, exercise_group_roles, logged_sets, muscle_volume, training_snapshot, weekly_review, METRICS
+from app.workout_calendar import calendar_days, move_schedule, prepare_schedule
 from app.muscle_catalog import save_roles, MUSCLE_GROUPS, MUSCLE_TO_GROUP
 from app.coaching import present_proposal
 from app.videos import ALLOWED_VIDEO_TYPES, media_type, safe_upload_path, stream_upload
@@ -182,7 +183,12 @@ async def login(request: Request, email: str = Form(), password: str = Form(), c
 @app.get('/account', response_class=HTMLResponse)
 def account(request: Request):
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, 'account.html', {'csrf_token': token})
+    response = templates.TemplateResponse(request, 'account.html', {
+        'csrf_token': token,
+        'account_email': getattr(request.state, 'account_email', None),
+        'cloud_mode': settings.cloud_mode,
+        'timezone': settings.display_timezone,
+    })
     if not request.cookies.get('csrf_token'):
         response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
     return response
@@ -242,7 +248,7 @@ def worker_result(job_id: str, payload: WorkerResult):
 
 
 @app.get("/", response_class=HTMLResponse)
-def today(request: Request, split_day_id: int | None = None, session_id: int | None = None, exercise_id: int | None = None) -> HTMLResponse:
+def today(request: Request, split_day_id: int | None = None, session_id: int | None = None, exercise_id: int | None = None, set_logged: bool = False) -> HTMLResponse:
     with connect(settings.database_target) as database:
         if split_day_id is None and session_id is None:
             splits = list_active_splits(database)
@@ -251,10 +257,15 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 "LEFT JOIN performed_sets p ON p.session_id=s.id AND p.deleted_at IS NULL "
                 "WHERE s.status='in_progress' GROUP BY s.id ORDER BY s.started_at"
             )}
+            ongoing_empty = database.execute(
+                "SELECT id,name,workout_date FROM sessions "
+                "WHERE split_day_id IS NULL AND status='in_progress' ORDER BY started_at DESC LIMIT 1"
+            ).fetchone()
             token = csrf_token(request)
             response = templates.TemplateResponse(request, 'workout_picker.html', {
                 'page_title': 'Choose workout', 'splits': splits, 'ongoing': ongoing,
-                'csrf_token': token,
+                'csrf_token': token, 'set_logged': set_logged, 'exercises': list_exercises(database),
+                'quick_set_key': secrets.token_urlsafe(24), 'ongoing_empty': ongoing_empty,
             })
             if not request.cookies.get('csrf_token'):
                 response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
@@ -319,6 +330,59 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
     if not request.cookies.get("csrf_token"):
         response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
     return response
+
+
+@app.post('/workouts/empty', response_class=RedirectResponse)
+def start_empty_workout(request: Request, csrf_token_value: str = Form(alias='csrf_token')) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_target) as database, transaction(database):
+        session = create_session(database, name='Empty workout')
+    return RedirectResponse(f'/?session_id={session["id"]}#log-set', status_code=303)
+
+
+@app.post('/sets/quick', response_class=RedirectResponse)
+def create_quick_set(
+    request: Request,
+    csrf_token_value: str = Form(alias='csrf_token'),
+    exercise_id: int = Form(),
+    reps: float = Form(),
+    load: float | None = Form(default=None),
+    units: str = Form(default='kg'),
+    set_kind: str = Form(default='work'),
+    rpe: float | None = Form(default=None),
+    rir: float | None = Form(default=None),
+    idempotency_key: str = Form(),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    if reps < 0 or (load is not None and load < 0):
+        raise HTTPException(status_code=422, detail='Reps and load must be non-negative')
+    if units not in {'kg', 'lb'} or set_kind not in {'work', 'warmup', 'drop', 'failure'}:
+        raise HTTPException(status_code=422, detail='Choose valid units and set type')
+    if (rpe is not None and not 1 <= rpe <= 10) or (rir is not None and not 0 <= rir <= 10):
+        raise HTTPException(status_code=422, detail='RPE must be 1–10 and RIR must be 0–10')
+    if not idempotency_key or len(idempotency_key) > 100:
+        raise HTTPException(status_code=422, detail='Invalid set submission')
+
+    with connect(settings.database_target) as database, transaction(database):
+        existing = database.execute(
+            'SELECT id FROM performed_sets WHERE idempotency_key=?',
+            (idempotency_key,),
+        ).fetchone()
+        if not existing:
+            exercise = database.execute(
+                "SELECT id,display_name FROM exercises WHERE id=? AND archived_at IS NULL",
+                (exercise_id,),
+            ).fetchone()
+            if not exercise or 'Enter Exercise Name' in exercise['display_name']:
+                raise HTTPException(status_code=422, detail='Choose an available named exercise')
+            session = create_session(database, name=f"Quick set: {exercise['display_name']}")
+            performed_set, _ = log_set(
+                database, session['id'], exercise_id, reps, load, units, idempotency_key, set_kind,
+            )
+            record_set_effort(database, performed_set['id'], rpe, rir)
+            complete_session(database, session['id'])
+            update_session_totals(database, session['id'])
+    return RedirectResponse('/?set_logged=1', status_code=303)
 
 
 @app.post('/sessions/{session_id}/exercises', response_class=RedirectResponse)
@@ -891,6 +955,7 @@ def overview(request: Request) -> HTMLResponse:
         logged = logged_sets(database)
         roles = exercise_group_roles(database)
         snapshot = training_snapshot(database, rows=logged, roles=roles)
+        volume_wheel = muscle_volume(database, rows=logged, roles=roles)
         with transaction(database):
             review = weekly_review(database, snapshot=snapshot, rows=logged, roles=roles)
         latest = database.execute("SELECT p.exercise_id,e.display_name FROM performed_sets p JOIN exercises e ON e.id=p.exercise_id WHERE p.deleted_at IS NULL AND p.set_kind='work' ORDER BY p.completed_at DESC,p.id DESC LIMIT 1").fetchone()
@@ -898,13 +963,84 @@ def overview(request: Request) -> HTMLResponse:
         weight_history = body_weight_history(database)
         current_phase = phase_context(database)["current"]
         split_plan = [{"day": dict(day), "exercises": phase_targets(day_items(database, day["day_id"]), current_phase)} for day in list_active_splits(database)]
+        active_split = database.execute('SELECT id FROM split_templates WHERE is_active=1 LIMIT 1').fetchone()
+        next_workout = None
+        calendar_warning = None
+        if active_split:
+            try:
+                with transaction(database):
+                    next_workout = prepare_schedule(database, active_split['id'])[0]
+            except ValueError as error:
+                calendar_warning = str(error)
     token = csrf_token(request)
     response = templates.TemplateResponse(request, "overview.html", {
-        "page_title": "Overview", "snapshot":snapshot, "review":review, "featured":featured, "split_plan": split_plan, "summary": summary, "weight_history": weight_history, "csrf_token": token,
+        "page_title": "Overview", "snapshot":snapshot, "review":review, "featured":featured,
+        "split_plan": split_plan, "summary": summary, "weight_history": weight_history,
+        "volume_wheel": volume_wheel, "next_workout": next_workout,
+        "calendar_warning": calendar_warning, "csrf_token": token,
     })
     if not request.cookies.get("csrf_token"):
         response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
     return response
+
+
+@app.get('/calendar', response_class=HTMLResponse)
+def workout_calendar(request: Request) -> HTMLResponse:
+    entries = []
+    warning = None
+    with connect(settings.database_target) as database:
+        split = database.execute(
+            'SELECT id,name FROM split_templates WHERE is_active=1 LIMIT 1'
+        ).fetchone()
+        if split:
+            try:
+                with transaction(database):
+                    entries = prepare_schedule(database, split['id'])
+            except ValueError as error:
+                warning = str(error)
+        else:
+            warning = 'Create an active split in Program before planning workouts.'
+    token = csrf_token(request)
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, 'calendar.html', {
+        'page_title': 'Workout calendar',
+        'split': split,
+        'days': calendar_days(entries),
+        'entries': entries,
+        'warning': warning,
+        'today': local_today().isoformat(),
+        'csrf_token': token,
+    })
+    if not request.cookies.get('csrf_token'):
+        response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
+    return response
+
+
+@app.post('/calendar/move', response_class=RedirectResponse)
+def move_calendar_plan(
+    request: Request,
+    csrf_token_value: str = Form(alias='csrf_token'),
+    mode: str = Form(),
+    target_date: str = Form(),
+    position: int | None = Form(default=None),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    try:
+        local_today_date = local_today()
+        with connect(settings.database_target) as database:
+            split = database.execute(
+                'SELECT id FROM split_templates WHERE is_active=1 LIMIT 1'
+            ).fetchone()
+            if not split:
+                raise HTTPException(status_code=422, detail='Create an active split first')
+            with transaction(database):
+                move_schedule(
+                    database, split['id'], mode=mode, position=position,
+                    target_date=target_date, today=local_today_date,
+                )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return RedirectResponse('/calendar', status_code=303)
 
 
 @app.post("/body-weight", response_class=RedirectResponse)

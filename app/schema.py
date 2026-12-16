@@ -145,3 +145,9 @@ MIGRATIONS[11] = (
     "CREATE TABLE coaching_jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('chat','proposal')), context_json TEXT NOT NULL, question TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('queued','running','succeeded','failed')), created_at REAL NOT NULL, deadline REAL NOT NULL, lease TEXT, error TEXT)",
     "CREATE INDEX coaching_jobs_pending ON coaching_jobs(state,created_at)",
 )
+
+MIGRATIONS[12] = (
+    "CREATE TABLE training_calendar_state (split_id INTEGER PRIMARY KEY REFERENCES split_templates(id) ON DELETE CASCADE, next_position INTEGER NOT NULL, next_sequence_index INTEGER NOT NULL, next_date TEXT NOT NULL)",
+    "CREATE TABLE training_calendar_entries (split_id INTEGER NOT NULL REFERENCES split_templates(id) ON DELETE CASCADE, position INTEGER NOT NULL, sequence_index INTEGER NOT NULL, planned_date TEXT NOT NULL, split_day_id INTEGER NOT NULL REFERENCES split_days(id) ON DELETE CASCADE, PRIMARY KEY(split_id,position))",
+    "CREATE INDEX training_calendar_date ON training_calendar_entries(split_id,planned_date)",
+)

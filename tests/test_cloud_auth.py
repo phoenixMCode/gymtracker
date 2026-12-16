@@ -147,11 +147,12 @@ def test_return_login_outage_preserves_session_for_retry(cloud_client, monkeypat
 
 def test_account_can_sign_out_after_browser_session_cookie_is_lost(cloud_client, monkeypatch):
     async def fake(settings, method, path, **kwargs):
-        return {'id':'owner'} if path == 'user' else {}
+        return {'id':'owner','email':'athlete@example.com'} if path == 'user' else {}
     monkeypatch.setattr(auth, 'auth_request', fake)
     cloud_client.cookies.set(auth.ACCESS, 'remembered')
     response = cloud_client.get('/account')
     assert response.status_code == 200
+    assert 'athlete@example.com' in response.text
     timing = response.headers['server-timing']
     assert 'auth;dur=' in timing
     assert 'app;dur=' in timing
@@ -162,10 +163,8 @@ def test_account_can_sign_out_after_browser_session_cookie_is_lost(cloud_client,
     assert response.status_code == 303 and response.headers['location'] == '/login'
 
 
-def test_account_toolbar_and_shell_keep_a_compact_account_layout():
-    css = (main.APP_DIRECTORY / 'static' / 'app.css').read_text()
-    assert '.account-toolbar {' in css
-    assert 'justify-content: flex-end;' in css
-    assert 'min-height: 44px;' in css
-    assert '.account-toolbar ~ .shell {' in css
-    assert 'padding-bottom: max(1.25rem, env(safe-area-inset-bottom));' in css
+def test_bottom_navigation_has_account_and_omits_video_coach_tabs():
+    nav = (main.APP_DIRECTORY / 'templates' / 'nav.html').read_text()
+    assert 'href="/account"' in nav
+    assert 'href="/videos"' not in nav
+    assert 'href="/coaching"' not in nav
