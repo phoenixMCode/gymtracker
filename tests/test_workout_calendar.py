@@ -143,3 +143,78 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert client.post('/calendar/move', data={
             'csrf_token': 'wrong', 'mode': 'all', 'target_date': '2026-12-18',
         }).status_code == 403
+
+
+def test_calendar_editor_can_add_existing_and_create_new_exercises(monkeypatch):
+    today = date(2026, 12, 16)
+    monkeypatch.setattr(main, 'local_today', lambda: today)
+    monkeypatch.setattr(workout_calendar, 'local_today', lambda: today)
+    with TestClient(main.app) as client:
+        client.get('/')
+        token = client.cookies['csrf_token']
+        with connect(main.settings.database_path) as database:
+            split_id = _calendar_split(database)
+            with transaction(database):
+                day_id = database.execute(
+                    'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order LIMIT 1',
+                    (split_id,),
+                ).fetchone()['id']
+                existing_id = add_exercise(database, 'Calendar library exercise')['id']
+
+        page = client.get('/calendar')
+        assert page.status_code == 200
+        assert '<summary>Edit split</summary>' in page.text
+        assert 'Add an exercise to a day' in page.text
+        assert 'Create a new exercise' in page.text
+        assert 'data-exercise-search' in page.text
+        assert 'name="primary_group"' in page.text
+        assert 'name="target_reps_min"' in page.text
+        assert 'Calendar library exercise' in page.text
+
+        created = client.post(f'/program/days/{day_id}/custom-exercise', data={
+            'csrf_token': token,
+            'return_to': 'calendar',
+            'name': 'Calendar-created cable raise',
+            'primary_group': next(iter(main.MUSCLE_GROUPS)),
+            'equipment': 'Cable',
+            'units': 'kg',
+            'target_sets': '4',
+            'target_reps_min': '8',
+            'target_reps_max': '12',
+        }, follow_redirects=False)
+        assert created.status_code == 303
+        assert created.headers['location'] == (
+            f'/calendar?exercise_day={day_id}&exercise_notice=added#calendar-exercise-editor'
+        )
+        editor = client.get(created.headers['location'])
+        assert 'Exercise saved to your library and added to this day.' in editor.text
+        with connect(main.settings.database_path) as database:
+            created_id = database.execute(
+                'SELECT id FROM exercises WHERE display_name=?',
+                ('Calendar-created cable raise',),
+            ).fetchone()['id']
+            prescription = database.execute(
+                'SELECT target_sets,target_reps_min,target_reps_max FROM template_exercises '
+                'WHERE split_day_id=? AND exercise_id=?',
+                (day_id, created_id),
+            ).fetchone()
+            assert tuple(prescription) == (4, 8, 12)
+
+        added = client.post('/program/template-exercise', data={
+            'csrf_token': token,
+            'return_to': 'calendar',
+            'split_day_id': day_id,
+            'exercise_id': existing_id,
+            'target_sets': 3,
+            'target_reps_min': 6,
+            'target_reps_max': 10,
+        }, follow_redirects=False)
+        assert added.status_code == 303
+        assert added.headers['location'] == (
+            f'/calendar?exercise_day={day_id}&exercise_notice=assigned#calendar-exercise-editor'
+        )
+        with connect(main.settings.database_path) as database:
+            assert database.execute(
+                'SELECT 1 FROM template_exercises WHERE split_day_id=? AND exercise_id=?',
+                (day_id, existing_id),
+            ).fetchone()

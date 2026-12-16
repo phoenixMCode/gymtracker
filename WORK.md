@@ -3,7 +3,7 @@
 > Read this file before starting work. Update it before and after each coding session. This project may be edited concurrently by GitHub Copilot and Codex.
 
 ## Status
-- **Current milestone:** Manual Overview stats and calendar card actions complete
+- **Current milestone:** Overview stats, Calendar exercise workflows, and Progress search complete
 - **Last updated:** 2026-12-16
 - **Active owner:** None
 - **Blocking issues:** 328 imported source rows flagged for review; imported history is deliberately separate from live/coaching statistics pending grouping/copy/format review. Safari/iPhone acceptance remains pending.
@@ -19,6 +19,7 @@
 8. Keep secrets, real Notion exports, media, and database files out of Git.
 
 ## In Progress
+- GitHub Copilot - 2026-12-16 - Overview stat cards remain equal in height across slides; muscle-volume wheel subgroups use related category shades; Calendar supports adding library exercises and creating fully specified exercises for a split day; Progress search filters blank/placeholder exercises. Validation: 107 pytest passed, 3 skipped; JavaScript syntax, Python compilation, and `git diff --check` passed. Isolated browser checks verified responsive card sizing, wheel colors, Progress filtering, Calendar search/editor, and creating an exercise directly from Calendar. No commit, push, deployment, or live-data changes. Files released: `WORK.md`, `app/analytics.py`, `app/main.py`, `app/static/app.css`, `app/static/charts.js`, `app/templates/calendar.html`, `app/templates/progress.html`, `tests/test_dashboard.py`, `tests/test_muscle_volume.py`, and `tests/test_workout_calendar.py`.
 - GitHub Copilot - 2026-12-16 - Standalone set logging and empty workouts complete; files released. Workout picker offers a CSRF-protected one-set quick log, saved as a completed one-set history entry with idempotent retry handling, plus a separate action to start a fresh unassigned workout. Empty workouts resume from the picker and allow the normal exercise logger without a split. Existing split flow and no-session-on-picker-GET behavior preserved. Validation: full pytest suite 97 passed, 3 skipped; Python compilation and diff whitespace check passed. No deployment or live data changes.
 - GitHub Copilot - 2026-12-16 - Warm cloud tab navigation optimization implemented and pushed as abbc20c. Batched Progress/Overview set reads, in-browser tab shell caching and pointer prefetch. JavaScript and Python compilation passed; full pytest remains blocked locally by Windows Application Control blocking psycopg's binary DLL. Authenticated live before/after timing remains pending.
 - Codex - 2026-12-16 - Account spacing and cloud navigation performance implementation complete; files released. Compact Account toolbar, lifecycle-managed HTTPX transport, bounded PostgreSQL pool, one Overview phase lookup and Server-Timing are in place. Removed the inherited 7rem bottom-nav reserve from the Account shell. Authentication remains per-request and private responses remain no-store.
@@ -81,7 +82,7 @@
 ## File Ownership
 | Area | Owner | Status | Files |
 |---|---|---|---|
-| Coordination | GitHub Copilot | In progress | `WORK.md` |
+| Coordination | Unassigned | Ready | `WORK.md` |
 | FastAPI app shell | Unassigned | Planned | `app/main.py`, `app/config.py`, `app/dependencies.py` |
 | Database infrastructure | Unassigned | Complete; available for integration | `app/database.py`, `tests/test_database.py` |
 | Domain schema | Unassigned | Awaiting plan | `app/models.py`, `app/migrations/**` |

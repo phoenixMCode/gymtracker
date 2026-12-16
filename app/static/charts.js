@@ -59,7 +59,8 @@ document.addEventListener('DOMContentLoaded', initCharts);
 document.addEventListener('app:navigated', initCharts);
 
 function initMuscleWheel() {
-  const palette=['#f2596d','#f3a43b','#f4d35e','#61c9a8','#45a7d8','#9b8bea','#df78aa','#8ab344','#e07a49','#5cbdc0'];
+  const categoryHues={Chest:350,Abs:28,Back:145,Arms:215,Shoulders:275,Legs:185,Other:45};
+  const shadeLightness=[45,55,65,75];
   document.querySelectorAll('.muscle-wheel').forEach(wheel=>{
     if(wheel.dataset.rendered==='true') return;
     const groups=JSON.parse(wheel.dataset.values);
@@ -73,14 +74,17 @@ function initMuscleWheel() {
     let offset=0;
     groups.forEach((group,index)=>{
       const length=group.sets/total*circumference;
+      const hue=categoryHues[group.category]??categoryHues.Other;
+      const lightness=shadeLightness[group.shade_index%shadeLightness.length];
+      const color=`hsl(${hue}, 72%, ${lightness}%)`;
       const circle=document.createElementNS(ns,'circle');
       circle.setAttribute('cx','100');circle.setAttribute('cy','100');circle.setAttribute('r',String(radius));
-      circle.setAttribute('fill','none');circle.setAttribute('stroke',palette[index%palette.length]);
+      circle.setAttribute('fill','none');circle.setAttribute('stroke',color);
       circle.setAttribute('stroke-width','28');circle.setAttribute('stroke-dasharray',`${length} ${circumference-length}`);
       circle.setAttribute('stroke-dashoffset',String(-offset));circle.setAttribute('transform','rotate(-90 100 100)');
       svg.append(circle);
       const legend=document.querySelector(`.muscle-wheel-legend [data-wheel-index="${index}"] span`);
-      if(legend) legend.style.backgroundColor=palette[index%palette.length];
+      if(legend) legend.style.backgroundColor=color;
       offset+=length;
     });
     const label=document.createElementNS(ns,'text');
@@ -125,6 +129,44 @@ function initOverviewDeck() {
 
 document.addEventListener('DOMContentLoaded', initOverviewDeck);
 document.addEventListener('app:navigated', initOverviewDeck);
+
+const boundExerciseSearches = new WeakSet();
+
+function initExerciseSearch() {
+  document.querySelectorAll('[data-exercise-search]').forEach(input => {
+    if (boundExerciseSearches.has(input)) return;
+    const select = document.getElementById(input.getAttribute('aria-controls'));
+    if (!select) return;
+    boundExerciseSearches.add(input);
+    const status = document.getElementById(input.dataset.statusTarget);
+    const options = Array.from(select.options).filter(option => option.value && option.textContent.trim());
+    const promptText = select.dataset.prompt || 'Choose an exercise';
+    const filter = () => {
+      const query = input.value.trim().toLocaleLowerCase();
+      const previousValue = select.value;
+      const matches = options.filter(option => option.textContent.toLocaleLowerCase().includes(query));
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.disabled = true;
+      placeholder.textContent = matches.length ? promptText : query ? 'No matching exercises' : 'No named exercises available';
+      select.replaceChildren(placeholder, ...matches.map(option => {
+        const clone = document.createElement('option');
+        clone.value = option.value;
+        clone.textContent = option.textContent;
+        return clone;
+      }));
+      if (matches.some(option => option.value === previousValue)) select.value = previousValue;
+      else select.value = '';
+      if (status) status.textContent = query
+        ? matches.length ? `${matches.length} matching exercises.` : 'No matches. Try another name.'
+        : '';
+    };
+    input.addEventListener('input', filter);
+    filter();
+  });
+}
+document.addEventListener('DOMContentLoaded', initExerciseSearch);
+document.addEventListener('app:navigated', initExerciseSearch);
 
 (() => {
   const shellCache = new Map();

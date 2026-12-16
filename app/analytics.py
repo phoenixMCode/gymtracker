@@ -22,6 +22,9 @@ VOLUME_CATEGORY_GROUPS = {
 VOLUME_CATEGORY_BY_GROUP = {
     group: category for category, groups in VOLUME_CATEGORY_GROUPS.items() for group in groups
 }
+VOLUME_CATEGORY_SHADE_BY_GROUP = {
+    group: index for groups in VOLUME_CATEGORY_GROUPS.values() for index, group in enumerate(groups)
+}
 
 
 def workout_day(row):
@@ -126,16 +129,22 @@ def muscle_volume(db, rows=None, roles=None, today=None, days=30):
         for group in roles.get(row['exercise_id'], {}).get('primary', ()):
             totals[group] += 1
     total = sum(totals.values())
-    groups = [
-        {'name': name, 'sets': count, 'share': count / total if total else 0}
-        for name, count in sorted(totals.items(), key=lambda item: (-item[1], item[0]))
-    ]
+    groups = []
+    for name, count in sorted(totals.items(), key=lambda item: (-item[1], item[0])):
+        category_name = VOLUME_CATEGORY_BY_GROUP.get(name, 'Other')
+        groups.append({
+            'name': name,
+            'sets': count,
+            'share': count / total if total else 0,
+            'category': category_name,
+            'shade_index': VOLUME_CATEGORY_SHADE_BY_GROUP.get(name, 0),
+        })
     categories = {
         name: {'name': name, 'sets': 0, 'share': 0, 'groups': []}
         for name in VOLUME_CATEGORY_GROUPS
     }
     for index, group in enumerate(groups):
-        category_name = VOLUME_CATEGORY_BY_GROUP.get(group['name'], 'Other')
+        category_name = group['category']
         category = categories.setdefault(
             category_name,
             {'name': category_name, 'sets': 0, 'share': 0, 'groups': []},

@@ -19,9 +19,12 @@ def test_muscle_volume_counts_recent_work_sets_by_primary_targets():
         None, rows=rows, roles=roles, today=date(2026, 1, 30), days=30,
     )
     assert volume['total'] == 5
-    assert volume['groups'] == [
-        {'name': 'Chest', 'sets': 3, 'share': 0.6},
-        {'name': 'Triceps', 'sets': 2, 'share': 0.4},
+    assert [
+        (group['name'], group['sets'], group['share'], group['category'], group['shade_index'])
+        for group in volume['groups']
+    ] == [
+        ('Chest', 3, 0.6, 'Chest', 0),
+        ('Triceps', 2, 0.4, 'Arms', 3),
     ]
     assert [(category['name'], category['sets']) for category in volume['categories']] == [
         ('Chest', 3), ('Abs', 0), ('Back', 0), ('Arms', 2), ('Shoulders', 0), ('Legs', 0),

@@ -140,6 +140,15 @@ def validate_csrf(request: Request, submitted: str) -> None:
     auth.validate_csrf(request, submitted)
 
 
+def is_named_exercise(exercise) -> bool:
+    name = (exercise['display_name'] or '').strip()
+    return bool(name and 'enter exercise name' not in name.casefold())
+
+
+def named_exercises(database):
+    return [exercise for exercise in list_exercises(database) if is_named_exercise(exercise)]
+
+
 @app.get('/login', response_class=HTMLResponse)
 async def login_page(request: Request):
     if not settings.cloud_mode:
@@ -487,15 +496,23 @@ def set_workout_date(request: Request, session_id: int, csrf_token_value: str = 
 
 CUSTOM_EXERCISE_NOTICES = {
     "added": "Exercise saved to your library and added to this day.",
+    "assigned": "Exercise added to this workout day.",
     "duplicate": "That exercise is already in your library. Use Add exercise to a day to assign it.",
     "invalid": "Enter a name, valid muscle and rep range. A specific muscle must match its group.",
     "day": "That workout day is no longer in your active split.",
 }
 
 
+def exercise_editor_redirect(return_to: str, day_id: int, notice: str) -> str:
+    if return_to == "calendar":
+        return f"/calendar?exercise_day={day_id}&exercise_notice={notice}#calendar-exercise-editor"
+    return f"/program?exercise_day={day_id}&exercise_notice={notice}#split-day-{day_id}"
+
+
 @app.post("/program/days/{day_id}/custom-exercise", response_class=RedirectResponse)
 def create_exercise_for_day(
     request: Request, day_id: int, csrf_token_value: str = Form(alias="csrf_token"),
+    return_to: str = Form(default="program"),
     name: str = Form(), primary_group: str = Form(), focus: str = Form(default=""),
     equipment: str = Form(default=""), units: str = Form(default="lb"),
     target_sets: int = Form(default=3), target_reps_min: int = Form(default=6),
@@ -503,7 +520,7 @@ def create_exercise_for_day(
 ) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     def result(code):
-        return RedirectResponse(f"/program?exercise_day={day_id}&exercise_notice={code}#split-day-{day_id}", status_code=303)
+        return RedirectResponse(exercise_editor_redirect(return_to, day_id, code), status_code=303)
     name = " ".join(name.split())
     equipment = equipment.strip()
     if (not name or len(name) > 120 or len(equipment) > 120 or units not in ("lb", "kg")
@@ -682,16 +699,16 @@ def delete_program_template(template_id: int, request: Request, csrf_token_value
 @app.get("/progress", response_class=HTMLResponse)
 def progress(request: Request, exercise_id: int | None = None, metric: str = 'e1rm', units: str = 'lb', days: int = 84) -> HTMLResponse:
     with connect(settings.database_target) as database:
-        exercises = list_exercises(database)
+        exercises = named_exercises(database)
         selected = database.execute('SELECT * FROM exercises WHERE id=?',(exercise_id,)).fetchone() if exercise_id is not None else None
-        if exercise_id is not None and selected is None:
+        if exercise_id is not None and (selected is None or not is_named_exercise(selected)):
             raise HTTPException(status_code=404, detail='Exercise not found')
         try:
             logged = logged_sets(database) if selected else None
             chart = exercise_chart(database, exercise_id, metric, units, days, rows=logged) if selected else None
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error))
-        history = exercise_history(database)
+        history = [item for item in exercise_history(database) if is_named_exercise(item['exercise'])]
     return templates.TemplateResponse(request, 'progress.html', {
         'page_title':'Progress', 'exercises':exercises, 'selected':selected, 'chart':chart,
         'metric':metric, 'units':units, 'days':days, 'metrics':METRICS, 'history':history,
@@ -870,11 +887,15 @@ def set_effort(performed_set_id: int, request: Request, csrf_token_value: str = 
 
 
 @app.post("/program/template-exercise", response_class=RedirectResponse)
-def add_template_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_token"), split_day_id: int = Form(), exercise_id: int = Form(), target_sets: int = Form(), target_reps_min: int = Form(), target_reps_max: int = Form()) -> RedirectResponse:
+def add_template_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_token"), split_day_id: int = Form(), exercise_id: int = Form(), target_sets: int = Form(), target_reps_min: int = Form(), target_reps_max: int = Form(), return_to: str = Form(default="program")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     with connect(settings.database_target) as database:
         with transaction(database):
             assign_template_exercise(database, split_day_id, exercise_id, target_sets, target_reps_min, target_reps_max)
+    if return_to == "calendar":
+        return RedirectResponse(
+            exercise_editor_redirect(return_to, split_day_id, "assigned"), status_code=303,
+        )
     return RedirectResponse("/program", status_code=303)
 
 
@@ -985,7 +1006,9 @@ def overview(request: Request) -> HTMLResponse:
 
 
 @app.get('/calendar', response_class=HTMLResponse)
-def workout_calendar(request: Request) -> HTMLResponse:
+def workout_calendar(
+    request: Request, exercise_day: int | None = None, exercise_notice: str = "",
+) -> HTMLResponse:
     entries = []
     warning = None
     with connect(settings.database_target) as database:
@@ -1000,11 +1023,20 @@ def workout_calendar(request: Request) -> HTMLResponse:
                 warning = str(error)
         else:
             warning = 'Create an active split in Program before planning workouts.'
-    token = csrf_token(request)
+        split_days = database.execute(
+            'SELECT id,day_name,day_order FROM split_days WHERE split_id=? ORDER BY day_order',
+            (split['id'],),
+        ).fetchall() if split else []
+        exercises = named_exercises(database)
     token = csrf_token(request)
     response = templates.TemplateResponse(request, 'calendar.html', {
         'page_title': 'Workout calendar',
         'split': split,
+        'split_days': split_days,
+        'exercises': exercises,
+        'muscle_catalog': MUSCLE_GROUPS,
+        'exercise_day': exercise_day,
+        'exercise_notice': CUSTOM_EXERCISE_NOTICES.get(exercise_notice),
         'days': calendar_days(entries),
         'entries': entries,
         'warning': warning,

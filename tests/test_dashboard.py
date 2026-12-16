@@ -109,6 +109,30 @@ def test_new_screens_and_set_attachment_validation():
         assert client.get(f"/videos/{video['id']}/file").content==b'fake-video'
 
 
+def test_progress_search_omits_blank_and_placeholder_exercises():
+    with TestClient(main.app) as client:
+        client.get('/')
+        with connect(main.settings.database_path) as db, transaction(db):
+            named_id, _, _ = add_logged(db, 'Searchable bench row', '2026-11-25')
+            blank_id, _, _ = add_logged(db, '', '2026-11-26')
+            placeholder_id, _, _ = add_logged(db, '[Enter Exercise Name]', '2026-11-27')
+
+        overview = client.get('/progress')
+        assert overview.status_code == 200
+        assert 'Find an exercise' in overview.text
+        assert 'data-exercise-search' in overview.text
+        assert 'Searchable bench row' in overview.text
+        assert '[Enter Exercise Name]' not in overview.text
+        assert f'value="{blank_id}"' not in overview.text
+        assert f'value="{placeholder_id}"' not in overview.text
+        assert client.get(f'/progress?exercise_id={blank_id}').status_code == 404
+        assert client.get(f'/progress?exercise_id={placeholder_id}').status_code == 404
+        selected = client.get(f'/progress?exercise_id={named_id}')
+        assert selected.status_code == 200
+        assert 'Find an exercise' in selected.text
+        assert 'data-exercise-search' in selected.text
+
+
 def test_proposals_show_readable_targets_and_save_does_not_apply_changes():
     with TestClient(main.app) as client:
         client.get('/')
