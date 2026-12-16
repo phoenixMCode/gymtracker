@@ -85,7 +85,7 @@
 <section class="calendar-grid" aria-label="Upcoming workout schedule">
     {% for day in days %}
     <article class="calendar-day{% if day.is_today %} is-today{% endif %}" data-calendar-day data-date="{{ day.date }}">
-        <header><time datetime="{{ day.date }}">{{ day.date }}</time>{% if day.is_today %}<span>Today</span>{% endif %}</header>
+        <header><time datetime="{{ day.date }}" title="{{ day.date }}">{% if day.is_today %}Today{% else %}{{ day.date[5:] }}{% endif %}</time></header>
         {% if day.entry %}
         <div class="calendar-event">
             <details class="calendar-workout-details">

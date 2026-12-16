@@ -146,6 +146,8 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         response = client.get('/calendar')
         assert response.status_code == 200
         assert 'Shoulders &amp; Arms' in response.text
+        assert '<time datetime="2026-12-16" title="2026-12-16">Today</time>' in response.text
+        assert '<time datetime="2026-12-17" title="2026-12-17">12-17</time>' in response.text
         assert '<span data-calendar-editor-toggle-label>Edit split</span>' in response.text
         assert 'aria-expanded="false"' in response.text
         assert 'Five upcoming workouts' not in response.text
