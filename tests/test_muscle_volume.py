@@ -23,3 +23,28 @@ def test_muscle_volume_counts_recent_work_sets_by_primary_targets():
         {'name': 'Chest', 'sets': 3, 'share': 0.6},
         {'name': 'Triceps', 'sets': 2, 'share': 0.4},
     ]
+    assert [(category['name'], category['sets']) for category in volume['categories']] == [
+        ('Chest', 3), ('Abs', 0), ('Back', 0), ('Arms', 2), ('Shoulders', 0), ('Legs', 0),
+    ]
+
+
+def test_muscle_volume_categories_cover_every_primary_group():
+    groups = {
+        'Chest', 'Serratus anterior', 'Abdominals', 'Obliques', 'Lats', 'Trapezius',
+        'Rhomboids', 'Spinal erectors', 'Biceps', 'Brachialis', 'Forearms', 'Triceps',
+        'Front delts', 'Side delts', 'Rear delts', 'Rotator cuff', 'Quadriceps',
+        'Hamstrings', 'Glutes', 'Adductors', 'Calves',
+    }
+    volume = muscle_volume(
+        None,
+        rows=[{'exercise_id': 1, 'set_kind': 'work', 'date': '2026-01-30'}],
+        roles={1: {'primary': groups}},
+        today=date(2026, 1, 30),
+    )
+    categorized = {
+        group['name']
+        for category in volume['categories']
+        for group in category['groups']
+    }
+    assert categorized == groups
+    assert sum(category['sets'] for category in volume['categories']) == volume['total']

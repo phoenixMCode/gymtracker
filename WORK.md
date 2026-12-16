@@ -3,9 +3,9 @@
 > Read this file before starting work. Update it before and after each coding session. This project may be edited concurrently by GitHub Copilot and Codex.
 
 ## Status
-- **Current milestone:** Navigation simplification, muscle-volume wheel and rolling workout calendar implemented
+- **Current milestone:** Manual Overview stats and calendar card actions complete
 - **Last updated:** 2026-12-16
-- **Active owner:** No active implementation claim; user-side Safari/iPhone acceptance remains
+- **Active owner:** None
 - **Blocking issues:** 328 imported source rows flagged for review; imported history is deliberately separate from live/coaching statistics pending grouping/copy/format review. Safari/iPhone acceptance remains pending.
 
 ## Collaboration Rules
@@ -274,3 +274,14 @@
 - Removed Videos and Coaching from bottom navigation, added Account information, and added a 30-day primary-target working-set volume wheel to Overview. Added a five-workout rolling calendar following the requested split order, with missed-workout shifting and whole-plan/individual date moves. Existing routes/data, workout history and owner-only/no-store behavior remain intact.
 - Validation: 104 pytest tests passed, 3 skipped; Python compileall, JavaScript syntax checks and `git diff --check` passed. A disposable local browser preview verified 320px/390px layouts without horizontal overflow, the volume wheel, date-control plan moves and whole-plan/individual touch-style drag moves. Safari/iPhone acceptance remains pending. No live data, deployment, commit or push.
 - Files released: `app/auth.py`, `app/analytics.py`, `app/main.py`, `app/schema.py`, `app/training.py`, `app/workout_calendar.py`, `app/static/app.css`, `app/static/charts.js`, `app/static/calendar.js`, Account/Overview/navigation/calendar/workout-picker templates, and focused app/dashboard/calendar/muscle-volume tests.
+
+### 2026-12-16 - Overview deck and calendar interaction refinement
+- Grouped muscle-volume details into collapsed Chest, Abs, Back, Arms, Shoulders and Legs sections. Overview now presents Resume, an accessible 10-second stats deck (muscle volume, training consistency and recent win), then the last-14-days summary. Added Calendar as a tab immediately after Workout.
+- Calendar cards are compact and draggable as a whole; Open workout and date moves are in a collapsed actions menu. Replaced plain-text drag payloads and blocked off-date drops from navigating away. Preserved date controls and touch dragging.
+- Validation: 105 pytest tests passed, 3 skipped; Python compileall, JavaScript syntax checks and `git diff --check` passed. Disposable Chromium checks verified 320px/390px without horizontal overflow, deck timing/pause/reduced-motion behavior, category disclosure, drag/drop after tab-cache navigation, cascading schedule moves and safe handling of off-date drops. Safari/iPhone acceptance remains pending. No live data, deployment, commit or push.
+- Files released: `app/analytics.py`, `app/static/app.css`, `app/static/calendar.js`, `app/static/charts.js`, `app/templates/calendar.html`, `app/templates/nav.html`, `app/templates/overview.html`, and focused dashboard/calendar/muscle-volume tests.
+
+### 2026-12-16 - Manual statistics and calendar card menus
+- Removed automatic stats rotation and the visible timing note; added manual previous/next arrows. Removed calendar drag instructions and made each workout card open its Open workout/date options when clicked while retaining whole-card drag and touch moves.
+- Validation: 105 pytest tests passed, 3 skipped; JavaScript syntax, Python compilation and `git diff --check` passed. Isolated Chromium preview verified 320px/390px layouts without horizontal overflow, manual slide navigation staying put after 10 seconds, click-to-open options, and native plus touch-style moves without opening the menu or leaving Calendar. Safari/iPhone acceptance remains pending. No live data, deployment, commit or push.
+- Files released: `WORK.md`, `app/static/app.css`, `app/static/calendar.js`, `app/static/charts.js`, `app/templates/calendar.html`, `app/templates/overview.html`, `tests/test_dashboard.py`, and `tests/test_workout_calendar.py`.

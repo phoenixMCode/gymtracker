@@ -1,62 +1,152 @@
+const boundCalendarForms = new WeakSet();
+
 function initCalendarDrag() {
-  const dropForm=document.getElementById('calendar-drop-form');
-  if(!dropForm) return;
+  const dropForm = document.getElementById('calendar-drop-form');
+  if (!dropForm || boundCalendarForms.has(dropForm)) return;
+  boundCalendarForms.add(dropForm);
 
-  function submitMove(mode,position,targetDate) {
-    if(!targetDate) return;
-    dropForm.elements.mode.value=mode;
-    dropForm.elements.position.value=position || '';
-    dropForm.elements.target_date.value=targetDate;
-    dropForm.requestSubmit();
-  }
-
-  document.querySelectorAll('[data-calendar-drag]').forEach(handle=>{
-    if(handle.dataset.dragBound==='true') return;
-    handle.dataset.dragBound='true';
-    const mode=handle.dataset.calendarDrag;
-    const position=handle.dataset.position || '';
-    handle.addEventListener('dragstart',event=>{
-      event.dataTransfer.setData('text/plain',JSON.stringify({mode,position}));
-      event.dataTransfer.effectAllowed='move';
+  const dragType = 'application/x-gymtracker-calendar-move';
+  const status = document.getElementById('calendar-move-status');
+  const suppressClickUntil = new WeakMap();
+  const setStatus = message => {
+    if (status) status.textContent = message;
+  };
+  const isCalendarDrag = transfer => Array.from(transfer?.types || []).includes(dragType);
+  const clearDropTargets = () => {
+    document.querySelectorAll('.calendar-day.is-drop-target').forEach(day => {
+      day.classList.remove('is-drop-target');
     });
-    handle.addEventListener('pointerdown',event=>{
-      if(event.pointerType==='mouse' || event.button!==0) return;
-      const startX=event.clientX,startY=event.clientY;
-      let dragging=false;
-      const move=moveEvent=>{
-        if(Math.hypot(moveEvent.clientX-startX,moveEvent.clientY-startY)<8) return;
-        dragging=true;
+  };
+  const submitMove = (mode, position, targetDate) => {
+    if (!targetDate) {
+      setStatus('Workout unchanged. Select a calendar date.');
+      return;
+    }
+    dropForm.elements.mode.value = mode;
+    dropForm.elements.position.value = position || '';
+    dropForm.elements.target_date.value = targetDate;
+    setStatus('');
+    try {
+      dropForm.requestSubmit();
+    } catch (error) {
+      console.error('Unable to submit the calendar move.', error);
+      setStatus('The workout could not be moved. Use its date menu to choose a date.');
+    }
+  };
+  const readPayload = transfer => {
+    if (!isCalendarDrag(transfer)) return null;
+    try {
+      const payload = JSON.parse(transfer.getData(dragType));
+      if (!payload || !['all', 'one'].includes(payload.mode)) {
+        setStatus('The workout move could not be read. Use its date menu to choose a date.');
+        return null;
+      }
+      const position = payload.position == null ? '' : String(payload.position);
+      if (payload.mode === 'one' && !/^\d+$/.test(position)) {
+        setStatus('The workout move could not be read. Use its date menu to choose a date.');
+        return null;
+      }
+      return {mode: payload.mode, position};
+    } catch (error) {
+      console.error('Unable to read the workout move data.', error);
+      setStatus('The workout move could not be read. Use its date menu to choose a date.');
+      return null;
+    }
+  };
+
+  document.querySelectorAll('[data-calendar-drag]').forEach(card => {
+    card.addEventListener('click', event => {
+      if (Date.now() >= (suppressClickUntil.get(card) || 0)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      suppressClickUntil.delete(card);
+    });
+    card.addEventListener('dragstart', event => {
+      if (!event.dataTransfer) {
+        setStatus('Move unavailable. Use the date menu to choose a date.');
+        return;
+      }
+      const payload = {
+        mode: card.dataset.calendarDrag,
+        position: card.dataset.position || '',
+      };
+      event.dataTransfer.setData(dragType, JSON.stringify(payload));
+      event.dataTransfer.setData('text/plain', 'Move workout');
+      event.dataTransfer.effectAllowed = 'move';
+      setStatus('');
+    });
+    card.addEventListener('dragend', () => {
+      clearDropTargets();
+      suppressClickUntil.set(card, Date.now() + 500);
+    });
+    card.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' || event.button !== 0) return;
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const pointerId = event.pointerId;
+      let dragging = false;
+      const move = moveEvent => {
+        if (moveEvent.pointerId !== pointerId) return;
+        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 8) return;
+        dragging = true;
+        suppressClickUntil.set(card, Date.now() + 500);
         moveEvent.preventDefault();
-        document.querySelectorAll('.calendar-day.is-drop-target').forEach(day=>day.classList.remove('is-drop-target'));
-        const target=document.elementFromPoint(moveEvent.clientX,moveEvent.clientY)?.closest('[data-calendar-day]');
+        clearDropTargets();
+        const target = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
+          ?.closest('[data-calendar-day]');
         target?.classList.add('is-drop-target');
       };
-      const finish=endEvent=>{
-        document.removeEventListener('pointermove',move);
-        document.removeEventListener('pointerup',finish);
-        if(!dragging) return;
-        const target=document.elementFromPoint(endEvent.clientX,endEvent.clientY)?.closest('[data-calendar-day]');
-        document.querySelectorAll('.calendar-day.is-drop-target').forEach(day=>day.classList.remove('is-drop-target'));
-        if(target) submitMove(mode,position,target.dataset.date);
+      const finish = endEvent => {
+        if (endEvent.pointerId !== pointerId) return;
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', finish);
+        document.removeEventListener('pointercancel', cancel);
+        if (!dragging || endEvent.type === 'pointercancel') {
+          clearDropTargets();
+          return;
+        }
+        suppressClickUntil.set(card, Date.now() + 500);
+        const target = document.elementFromPoint(endEvent.clientX, endEvent.clientY)
+          ?.closest('[data-calendar-day]');
+        clearDropTargets();
+        if (target) submitMove(card.dataset.calendarDrag, card.dataset.position || '', target.dataset.date);
+        else setStatus('Workout unchanged. Select a calendar date.');
       };
-      document.addEventListener('pointermove',move,{passive:false});
-      document.addEventListener('pointerup',finish,{once:true});
+      const cancel = endEvent => finish(endEvent);
+      document.addEventListener('pointermove', move, {passive: false});
+      document.addEventListener('pointerup', finish);
+      document.addEventListener('pointercancel', cancel);
     });
   });
 
-  document.querySelectorAll('[data-calendar-day]').forEach(day=>{
-    day.addEventListener('dragover',event=>{event.preventDefault();day.classList.add('is-drop-target');});
-    day.addEventListener('dragleave',()=>day.classList.remove('is-drop-target'));
-    day.addEventListener('drop',event=>{
-      event.preventDefault();
-      day.classList.remove('is-drop-target');
-      try {
-        const value=JSON.parse(event.dataTransfer.getData('text/plain'));
-        submitMove(value.mode,value.position,day.dataset.date);
-      } catch (_) {}
-    });
+  document.addEventListener('dragstart', event => {
+    if (!event.target.closest('[data-calendar-drag]')) event.preventDefault();
+  }, true);
+  document.addEventListener('dragover', event => {
+    if (!isCalendarDrag(event.dataTransfer)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    clearDropTargets();
+    const target = event.target.closest('[data-calendar-day]');
+    target?.classList.add('is-drop-target');
+  });
+  document.addEventListener('dragleave', event => {
+    const day = event.target.closest('[data-calendar-day]');
+    if (day && !day.contains(event.relatedTarget)) day.classList.remove('is-drop-target');
+  });
+  document.addEventListener('drop', event => {
+    if (!isCalendarDrag(event.dataTransfer)) return;
+    event.preventDefault();
+    clearDropTargets();
+    const target = event.target.closest('[data-calendar-day]');
+    if (!target) {
+      setStatus('Workout unchanged. Select a calendar date.');
+      return;
+    }
+    const payload = readPayload(event.dataTransfer);
+    if (payload) submitMove(payload.mode, payload.position, target.dataset.date);
   });
 }
 
-document.addEventListener('DOMContentLoaded',initCalendarDrag);
-document.addEventListener('app:navigated',initCalendarDrag);
+document.addEventListener('DOMContentLoaded', initCalendarDrag);
+document.addEventListener('app:navigated', initCalendarDrag);

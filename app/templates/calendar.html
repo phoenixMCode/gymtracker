@@ -4,28 +4,28 @@
 {% if warning %}
 <section class="card"><p class="empty-state">{{ warning }}</p><a href="/program#edit-split">Review your active split</a></section>
 {% elif entries %}
-<section class="card calendar-controls">
-    <h2>Move the plan together</h2>
-    <p class="muted">Drag this handle onto a date to shift every upcoming workout and its rest gaps. On touch screens, use the date control.</p>
-    <button class="calendar-drag-handle" type="button" draggable="true" data-calendar-drag="all">Move all workouts together</button>
+<details class="card calendar-controls">
+    <summary class="calendar-plan-summary" draggable="true" data-calendar-drag="all">Move the whole plan</summary>
     <form method="post" action="/calendar/move" class="calendar-move-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="mode" value="all">
         <label for="move-plan-date">Set first workout date</label>
         <div class="field-grid"><input id="move-plan-date" type="date" name="target_date" min="{{ today }}" value="{{ entries[0].planned_date }}" required><button type="submit">Shift whole plan</button></div>
     </form>
-</section>
-<p class="muted">Drag an individual workout to move it and cascade later dates, keeping their order. Rest days are shown between planned sessions. Only five workouts are scheduled ahead.</p>
+</details>
+<p id="calendar-move-status" class="calendar-move-status" role="status" aria-live="polite"></p>
 <section class="calendar-grid" aria-label="Upcoming workout schedule">
     {% for day in days %}
     <article class="calendar-day{% if day.is_today %} is-today{% endif %}" data-calendar-day data-date="{{ day.date }}">
         <header><time datetime="{{ day.date }}">{{ day.date }}</time>{% if day.is_today %}<span>Today</span>{% endif %}</header>
         {% if day.entry %}
         <div class="calendar-event">
-            <button class="calendar-drag-handle" type="button" draggable="true" data-calendar-drag="one" data-position="{{ day.entry.position }}" aria-label="Move {{ day.entry.day_name }}">Move</button>
-            <strong>{{ day.entry.day_name }}</strong>
-            <a class="button-link" href="/?split_day_id={{ day.entry.split_day_id }}#log-set">Open workout</a>
-            <details><summary>Move date</summary>
+            <details class="calendar-workout-details">
+                <summary class="calendar-workout-card" draggable="true" data-calendar-drag="one" data-position="{{ day.entry.position }}" aria-label="Options for {{ day.entry.day_name }}">
+                    <strong>{{ day.entry.day_name }}</strong>
+                </summary>
+                <div class="calendar-workout-actions">
+                <a class="button-link" href="/?split_day_id={{ day.entry.split_day_id }}#log-set">Open workout</a>
                 <form method="post" action="/calendar/move" class="calendar-move-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="mode" value="one">
@@ -33,6 +33,7 @@
                     <label>New date<input type="date" name="target_date" min="{{ today }}" value="{{ day.entry.planned_date }}" required></label>
                     <button type="submit">Move workout</button>
                 </form>
+                </div>
             </details>
         </div>
         {% else %}<p class="calendar-rest">Rest</p>{% endif %}

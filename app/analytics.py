@@ -11,6 +11,17 @@ from app.muscle_catalog import MUSCLE_GROUPS, MUSCLE_TO_GROUP
 METRICS = {'e1rm': 'Estimated 1RM', 'load': 'Heaviest load', 'reps': 'Best set reps',
            'sets': 'Working sets', 'volume': 'Volume (load Ã— reps)'}
 LB_PER_KG = 1 / 0.45359237
+VOLUME_CATEGORY_GROUPS = {
+    'Chest': ('Chest', 'Serratus anterior'),
+    'Abs': ('Abdominals', 'Obliques'),
+    'Back': ('Lats', 'Trapezius', 'Rhomboids', 'Spinal erectors'),
+    'Arms': ('Biceps', 'Brachialis', 'Forearms', 'Triceps'),
+    'Shoulders': ('Front delts', 'Side delts', 'Rear delts', 'Rotator cuff'),
+    'Legs': ('Quadriceps', 'Hamstrings', 'Glutes', 'Adductors', 'Calves'),
+}
+VOLUME_CATEGORY_BY_GROUP = {
+    group: category for category, groups in VOLUME_CATEGORY_GROUPS.items() for group in groups
+}
 
 
 def workout_day(row):
@@ -115,15 +126,31 @@ def muscle_volume(db, rows=None, roles=None, today=None, days=30):
         for group in roles.get(row['exercise_id'], {}).get('primary', ()):
             totals[group] += 1
     total = sum(totals.values())
+    groups = [
+        {'name': name, 'sets': count, 'share': count / total if total else 0}
+        for name, count in sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+    ]
+    categories = {
+        name: {'name': name, 'sets': 0, 'share': 0, 'groups': []}
+        for name in VOLUME_CATEGORY_GROUPS
+    }
+    for index, group in enumerate(groups):
+        category_name = VOLUME_CATEGORY_BY_GROUP.get(group['name'], 'Other')
+        category = categories.setdefault(
+            category_name,
+            {'name': category_name, 'sets': 0, 'share': 0, 'groups': []},
+        )
+        category['sets'] += group['sets']
+        category['groups'].append({**group, 'wheel_index': index})
+    for category in categories.values():
+        category['share'] = category['sets'] / total if total else 0
     return {
         'days': days,
         'start': start.isoformat(),
         'end': today.isoformat(),
         'total': total,
-        'groups': [
-            {'name': name, 'sets': count, 'share': count / total if total else 0}
-            for name, count in sorted(totals.items(), key=lambda item: (-item[1], item[0]))
-        ],
+        'groups': groups,
+        'categories': list(categories.values()),
     }
 
 

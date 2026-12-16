@@ -79,7 +79,18 @@ def test_new_screens_and_set_attachment_validation():
             response=client.get(url)
             assert response.status_code==200
             assert 'workout-tab' in response.text
-        assert 'id="muscle-volume-wheel"' in client.get('/overview').text
+        overview=client.get('/overview').text
+        assert 'id="overview-stats"' in overview
+        assert 'data-overview-slide="Muscle volume"' in overview
+        assert 'data-overview-slide="Training consistency"' in overview
+        assert 'data-overview-slide="Recent win"' in overview
+        assert 'data-overview-previous' in overview and 'data-overview-next' in overview
+        assert 'aria-label="Previous statistic"' in overview and 'aria-label="Next statistic"' in overview
+        assert 'data-overview-toggle' not in overview and 'data-overview-slide-button' not in overview
+        assert 'automatic slide rotation' not in overview.lower()
+        assert overview.index('overview-workout') < overview.index('overview-deck') < overview.index('Last 14 days')
+        overview_nav=overview.split('<nav class="tabs"',1)[1].split('</nav>',1)[0]
+        assert overview_nav.index('href="/overview"') < overview_nav.index('href="/progress"') < overview_nav.index('href="/"') < overview_nav.index('href="/calendar"') < overview_nav.index('href="/account"')
         assert 'Open workout calendar' in client.get('/overview').text
         assert client.get(f'/progress?exercise_id={eid}&metric=bad').status_code==422
         files={'file':('clip.mp4',b'fake-video','video/mp4')}

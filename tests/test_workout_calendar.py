@@ -131,7 +131,15 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert response.status_code == 200
         assert 'Shoulders &amp; Arms' in response.text
         assert 'data-calendar-drag="all"' in response.text
+        assert '<summary class="calendar-workout-card" draggable="true"' in response.text
+        assert 'calendar-workout-details' in response.text
+        assert 'aria-label="Options for' in response.text
+        assert 'Open workout' in response.text
+        assert 'Workout actions' not in response.text
+        assert 'Drag workouts' not in response.text
         assert 'name="csrf_token"' in response.text
+        calendar_nav = response.text.split('<nav class="tabs"', 1)[1].split('</nav>', 1)[0]
+        assert calendar_nav.index('href="/"') < calendar_nav.index('href="/calendar"') < calendar_nav.index('href="/account"')
         assert client.post('/calendar/move', data={
             'csrf_token': 'wrong', 'mode': 'all', 'target_date': '2026-12-18',
         }).status_code == 403

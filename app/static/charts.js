@@ -97,6 +97,35 @@ function initMuscleWheel() {
 document.addEventListener('DOMContentLoaded', initMuscleWheel);
 document.addEventListener('app:navigated', initMuscleWheel);
 
+const boundOverviewDecks = new WeakSet();
+
+function initOverviewDeck() {
+  const deck = document.querySelector('[data-overview-deck]');
+  if (!deck || boundOverviewDecks.has(deck)) return;
+  boundOverviewDecks.add(deck);
+
+  const slides = Array.from(deck.querySelectorAll('[data-overview-slide]'));
+  const status = deck.querySelector('[data-overview-status]');
+  if (!slides.length || !status) return;
+
+  let activeIndex = 0;
+  const show = index => {
+    activeIndex = (index + slides.length) % slides.length;
+    slides.forEach((slide, slideIndex) => {
+      slide.hidden = slideIndex !== activeIndex;
+      slide.setAttribute('aria-hidden', String(slideIndex !== activeIndex));
+    });
+    status.textContent = `Slide ${activeIndex + 1} of ${slides.length}: ${slides[activeIndex].dataset.overviewSlide}`;
+  };
+
+  show(0);
+  deck.querySelector('[data-overview-previous]')?.addEventListener('click', () => show(activeIndex - 1));
+  deck.querySelector('[data-overview-next]')?.addEventListener('click', () => show(activeIndex + 1));
+}
+
+document.addEventListener('DOMContentLoaded', initOverviewDeck);
+document.addEventListener('app:navigated', initOverviewDeck);
+
 (() => {
   const shellCache = new Map();
   const pageKey = url => `${new URL(url, location.origin).pathname}${new URL(url, location.origin).search}`;
