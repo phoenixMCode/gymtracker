@@ -2,15 +2,23 @@ import sqlite3
 from app.analytics import load_in
 
 
-def exercise_history(database: sqlite3.Connection) -> list[dict]:
+def exercise_history(database: sqlite3.Connection, rows=None) -> list[dict]:
     exercises = database.execute(
         "SELECT id, display_name, units FROM exercises ORDER BY display_name"
     ).fetchall()
-    set_rows = database.execute(
-        "SELECT ps.id, ps.exercise_id, ps.reps, ps.load, ps.units, ps.completed_at, ps.session_id "
-        "FROM performed_sets ps WHERE ps.deleted_at IS NULL "
-        "AND ps.set_kind='work' ORDER BY ps.completed_at"
-    ).fetchall()
+    if rows is None:
+        set_rows = database.execute(
+            "SELECT ps.id, ps.exercise_id, ps.reps, ps.load, ps.units, ps.completed_at, ps.session_id "
+            "FROM performed_sets ps WHERE ps.deleted_at IS NULL "
+            "AND ps.set_kind='work' ORDER BY ps.completed_at"
+        ).fetchall()
+    else:
+        columns = ("id", "exercise_id", "reps", "load", "units", "completed_at", "session_id")
+        set_rows = [
+            {key: row[key] for key in columns}
+            for row in rows
+            if row["deleted_at"] is None and row["set_kind"] == "work"
+        ]
     rows_by_exercise = {}
     for row in set_rows:
         rows_by_exercise.setdefault(row["exercise_id"], []).append(row)
@@ -43,14 +51,32 @@ def exercise_history(database: sqlite3.Connection) -> list[dict]:
     return results
 
 
-def overview_summary(database: sqlite3.Connection) -> dict:
-    history = exercise_history(database)
-    recent_win = database.execute(
-        "SELECT ps.id,ps.reps,ps.load,ps.units,ps.completed_at,e.display_name "
-        "FROM performed_sets ps JOIN exercises e ON e.id=ps.exercise_id "
-        "WHERE ps.deleted_at IS NULL AND ps.set_kind='work' AND ps.load IS NOT NULL "
-        "ORDER BY ps.completed_at DESC LIMIT 1"
-    ).fetchone()
+def overview_summary(database: sqlite3.Connection, rows=None) -> dict:
+    history = exercise_history(database, rows=rows)
+    if rows is None:
+        recent_win = database.execute(
+            "SELECT ps.id,ps.reps,ps.load,ps.units,ps.completed_at,e.display_name "
+            "FROM performed_sets ps JOIN exercises e ON e.id=ps.exercise_id "
+            "WHERE ps.deleted_at IS NULL AND ps.set_kind='work' AND ps.load IS NOT NULL "
+            "ORDER BY ps.completed_at DESC LIMIT 1"
+        ).fetchone()
+        chart_rows = database.execute(
+            "SELECT ps.exercise_id,ps.completed_at,ps.load,ps.reps,ps.units,e.display_name "
+            "FROM performed_sets ps JOIN exercises e ON e.id=ps.exercise_id "
+            "WHERE ps.deleted_at IS NULL AND ps.set_kind='work' "
+            "AND ps.load IS NOT NULL ORDER BY ps.completed_at"
+        ).fetchall()
+    else:
+        candidates = [
+            row for row in rows
+            if row["deleted_at"] is None and row["set_kind"] == "work" and row["load"] is not None
+        ]
+        latest = max(candidates, key=lambda row: (row["completed_at"], row["id"]), default=None)
+        recent_win = {
+            key: latest[key]
+            for key in ("id", "reps", "load", "units", "completed_at", "display_name")
+        } if latest else None
+        chart_rows = candidates
     estimated_1rm = max(
         (item["estimate"] for item in history if item["estimate"] is not None),
         key=lambda estimate: estimate["value"],
@@ -65,12 +91,6 @@ def overview_summary(database: sqlite3.Connection) -> dict:
         "SELECT weight,units,measured_at FROM body_weight_entries ORDER BY measured_at DESC LIMIT 30"
     ).fetchall()
     series = []
-    chart_rows = database.execute(
-        "SELECT ps.exercise_id,ps.completed_at,ps.load,ps.reps,ps.units,e.display_name "
-        "FROM performed_sets ps JOIN exercises e ON e.id=ps.exercise_id "
-        "WHERE ps.deleted_at IS NULL AND ps.set_kind='work' "
-        "AND ps.load IS NOT NULL ORDER BY ps.completed_at"
-    ).fetchall()
     rows_by_exercise = {}
     names = {}
     for row in chart_rows:

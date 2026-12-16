@@ -40,12 +40,14 @@ def load_in(value, source, target):
     return kg * LB_PER_KG if target == 'lb' else kg
 
 
-def logged_sets(db):
+def logged_sets(db, include_cancelled=False):
+    status_filter = "" if include_cancelled else "AND s.status IN ('completed','in_progress') "
     rows = db.execute(
         "SELECT p.*,s.workout_date,s.name AS session_name,s.status,e.display_name,"
         "COALESCE(f.rpe,p.rpe) AS effort FROM performed_sets p JOIN sessions s ON s.id=p.session_id "
         "JOIN exercises e ON e.id=p.exercise_id LEFT JOIN set_effort f ON f.performed_set_id=p.id "
-        "WHERE p.deleted_at IS NULL AND s.status IN ('completed','in_progress') "
+        "WHERE p.deleted_at IS NULL "
+        f"{status_filter}"
         "AND p.set_kind IN ('work','drop','failure') ORDER BY p.completed_at,p.id"
     ).fetchall()
     return [{**dict(row), 'date': workout_day(row)} for row in rows]

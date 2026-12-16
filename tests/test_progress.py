@@ -1,4 +1,5 @@
 from app.database import connect, migrate, transaction
+from app.analytics import logged_sets
 from app.progress import exercise_history
 from app.schema import MIGRATIONS
 from app.training import add_exercise, get_or_create_session, log_set
@@ -35,3 +36,17 @@ def test_exercise_history_batches_set_reads():
         exercise_history(db)
         statements = [statement for statement in statements if statement.strip().upper().startswith("SELECT")]
         assert len(statements) == 2
+
+
+def test_exercise_history_reuses_shared_rows_including_cancelled_sessions():
+    with connect(":memory:") as db:
+        migrate(db, MIGRATIONS)
+        exercise = add_exercise(db, "Cancelled workout history")
+        session = get_or_create_session(db, None)
+        with transaction(db):
+            log_set(db, session["id"], exercise["id"], 5, 80, "kg", "cancelled-history")
+            db.execute("UPDATE sessions SET status='cancelled' WHERE id=?", (session["id"],))
+
+        rows = logged_sets(db, include_cancelled=True)
+        assert logged_sets(db) == []
+        assert exercise_history(db, rows=rows) == exercise_history(db)

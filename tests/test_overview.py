@@ -1,3 +1,8 @@
+from contextlib import contextmanager
+from fastapi.testclient import TestClient
+
+import app.main as main
+from app.analytics import logged_sets
 from app.database import connect, migrate, transaction
 from app.progress import overview_summary
 from app.schema import MIGRATIONS
@@ -34,3 +39,46 @@ def test_recommendation_returns_baseline_before_history():
         recommendation = recommended_set(db, exercise["id"])
         assert recommendation["load"] is None
         assert recommendation["reps"] == 8
+
+
+def test_overview_reads_performed_sets_once(monkeypatch):
+    statements = []
+    original_connect = main.connect
+
+    @contextmanager
+    def traced_connect(target):
+        with original_connect(target) as database:
+            if hasattr(database, "set_trace_callback"):
+                database.set_trace_callback(statements.append)
+            yield database
+
+    monkeypatch.setattr(main, "connect", traced_connect)
+    with TestClient(main.app) as client:
+        response = client.get("/overview")
+
+    assert response.status_code == 200
+    reads = [statement for statement in statements if "FROM PERFORMED_SETS" in statement.upper()]
+    assert len(reads) == 1
+    plan_reads = [
+        statement for statement in statements
+        if statement.lstrip().upper().startswith("SELECT")
+        and "TEMPLATE_EXERCISES" in statement.upper()
+    ]
+    assert len(plan_reads) == 2
+
+
+def test_overview_summary_reuses_shared_rows_including_cancelled_sessions():
+    with connect(":memory:") as db:
+        migrate(db, MIGRATIONS)
+        exercise = add_exercise(db, "Summary test bench", "lb")
+        session = get_or_create_session(db, None)
+        with transaction(db):
+            log_set(db, session["id"], exercise["id"], 5, 100, "lb", "summary-test")
+            db.execute("UPDATE sessions SET status='cancelled' WHERE id=?", (session["id"],))
+
+        expected = overview_summary(db)
+        actual = overview_summary(db, rows=logged_sets(db, include_cancelled=True))
+
+        assert dict(expected["recent_win"]) == actual["recent_win"]
+        assert expected["estimated_1rm"] == actual["estimated_1rm"]
+        assert expected["exercise_series"] == actual["exercise_series"]

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-{% include 'theme_meta.html' %}<title>Sign in · Gym tracker</title><link rel="stylesheet" href="/static/app.css"></head>
+{% include 'theme_meta.html' %}<title>Sign in · Gym tracker</title><link rel="stylesheet" href="/static/app.css?v={{ asset_version }}"></head>
 <body><main class="shell"><h1>Gym tracker</h1><section class="card"><h2>Sign in</h2>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <form method="post" action="/login" autocomplete="on">

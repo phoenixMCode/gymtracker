@@ -47,6 +47,16 @@ def test_all_private_routes_require_login(cloud_client):
     assert cloud_client.post('/body-weight', data={'weight': 80}).status_code == 303
 
 
+def test_only_currently_versioned_static_assets_get_immutable_cache(cloud_client):
+    versioned = cloud_client.get(f'/static/app.css?v={main.ASSET_VERSION}')
+    assert versioned.status_code == 200
+    assert versioned.headers['cache-control'] == 'public, max-age=31536000, immutable'
+
+    stale = cloud_client.get('/static/app.css?v=stale')
+    assert stale.status_code == 200
+    assert stale.headers['cache-control'] == 'no-cache'
+
+
 def test_login_owner_only_secure_cookies_and_csrf(cloud_client, monkeypatch):
     async def denied(*args, **kwargs):
         return {'access_token': 'access', 'refresh_token': 'refresh', 'user': {'id': 'someone-else'}}

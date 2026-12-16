@@ -2,7 +2,8 @@ import json
 import pytest
 from app.database import connect,migrate,transaction
 from app.schema import MIGRATIONS
-from app.baseline import install_baseline,program_context,DAYS
+from app.baseline import active_split_plan,day_items,install_baseline,program_context,DAYS
+from app.training import list_active_splits
 from app.training import edit_template_exercise
 from app.ollama import validate_proposal
 
@@ -12,7 +13,16 @@ def test_baseline_order_fixed_targets_and_repeat_install():
         migrate(db,MIGRATIONS)
         with transaction(db): sid=install_baseline(db)
         with transaction(db): assert install_baseline(db)==sid
+        statements=[]
+        db.set_trace_callback(statements.append)
         context=program_context(db)
+        select_statements=[statement for statement in statements if statement.lstrip().upper().startswith('SELECT')]
+        assert len(select_statements)==1
+        plans=active_split_plan(db)
+        assert len(plans)==4
+        for plan,day in zip(plans,list_active_splits(db)):
+            assert plan['day']==dict(day)
+            assert plan['exercises']==[dict(item) for item in day_items(db,day['day_id'])]
         assert [d['name'] for d in context['days']]==[d[0] for d in DAYS]
         assert [len(d['exercises']) for d in context['days']]==[6,5,6,5]
         for actual,(_,expected) in zip(context['days'],DAYS):

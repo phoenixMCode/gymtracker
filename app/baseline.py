@@ -61,10 +61,62 @@ def install_baseline(db):
     return split['id']
 
 
+def active_split_plan(db):
+    rows = db.execute(
+        "SELECT s.id AS split_id,s.name AS split_name,d.id AS day_id,d.day_name,d.day_order,d.phase_kind,"
+        "t.*,e.display_name "
+        "FROM split_templates s JOIN split_days d ON d.split_id=s.id "
+        "LEFT JOIN template_exercises t ON t.split_day_id=d.id "
+        "LEFT JOIN exercises e ON e.id=t.exercise_id "
+        "WHERE s.is_active=1 ORDER BY d.day_order,t.exercise_order"
+    ).fetchall()
+    plans = {}
+    item_columns = (
+        "id", "split_day_id", "exercise_id", "exercise_order", "target_sets",
+        "target_reps_min", "target_reps_max", "tempo", "rest_seconds",
+        "effort_target", "classification", "fixed_sets", "label", "display_name",
+    )
+    for row in rows:
+        day_id = row["day_id"]
+        if day_id not in plans:
+            plans[day_id] = {
+                "day": {
+                    "id": row["split_id"],
+                    "name": row["split_name"],
+                    "day_id": day_id,
+                    "day_name": row["day_name"],
+                    "day_order": row["day_order"],
+                    "phase_kind": row["phase_kind"],
+                },
+                "exercises": [],
+            }
+        if row["id"] is not None:
+            plans[day_id]["exercises"].append({
+                key: row[key] for key in item_columns
+            })
+    return list(plans.values())
+
+
 def program_context(db):
-    days=db.execute('SELECT d.* FROM split_days d JOIN split_templates s ON s.id=d.split_id WHERE s.is_active=1 ORDER BY d.day_order').fetchall()
-    return {'rules':RULES,'days':[{'name':day['day_name'],'exercises':[dict(row) for row in db.execute(
-        'SELECT e.id AS exercise_id,e.display_name,t.label,t.classification,t.target_sets,t.fixed_sets,t.target_reps_min,t.target_reps_max,t.tempo,t.effort_target FROM template_exercises t JOIN exercises e ON e.id=t.exercise_id WHERE t.split_day_id=? ORDER BY t.exercise_order',(day['id'],))]} for day in days]}
+    return {
+        "rules": RULES,
+        "days": [
+            {
+                "name": plan["day"]["day_name"],
+                "exercises": [
+                    {
+                        key: item[key] for key in (
+                            "exercise_id", "display_name", "label", "classification",
+                            "target_sets", "fixed_sets", "target_reps_min",
+                            "target_reps_max", "tempo", "effort_target",
+                        )
+                    }
+                    for item in plan["exercises"]
+                ],
+            }
+            for plan in active_split_plan(db)
+        ],
+    }
 
 
 def day_items(db,day_id):

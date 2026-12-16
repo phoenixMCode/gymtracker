@@ -3,7 +3,7 @@
 > Read this file before starting work. Update it before and after each coding session. This project may be edited concurrently by GitHub Copilot and Codex.
 
 ## Status
-- **Current milestone:** Overview visualization, Calendar, and Workout landing refinements complete; Calendar uses a polished 3×3 rolling view
+- **Current milestone:** Targeted application performance cleanup complete; production load testing remains pending
 - **Last updated:** 2026-12-16
 - **Active owner:** None
 - **Blocking issues:** 328 imported source rows flagged for review; imported history is deliberately separate from live/coaching statistics pending grouping/copy/format review. Safari/iPhone acceptance remains pending.
@@ -50,6 +50,7 @@
 - Real Notion ZIP imported with user-confirmed lb units. Source records/pages are preserved; ambiguous values are never invented. Continue import review before using historical entries in coaching/statistics.
 
 ## Completed
+- GitHub Copilot - 2026-12-16 - Targeted performance cleanup complete: Overview and selected Progress reuse one joined set-history read; active split plans are fetched in one joined query for Overview and coaching context; current content-versioned static assets are immutable-cached in cloud while dynamic pages remain `no-store` and stale/local assets revalidate. Tests prove query reuse and unchanged cancelled-session history semantics. Validation: full pytest 115 passed, 3 skipped; Python compilation and `git diff --check` passed. Tracked-file review found no files demonstrably safe to remove. No speculative indexes or schema changes: the request provided no concrete SQL query, live query plan, or workload metrics. No production load test or live data changes. Files released: `WORK.md`, `app/main.py`, `app/progress.py`, `app/analytics.py`, `app/baseline.py`, `app/templates/coaching_chat.html`, `history.html`, `imports.html`, `layout.html`, `login.html`, `program.html`, `today.html`, `workout_picker.html`, and `tests/test_app.py`, `test_baseline.py`, `test_cloud_auth.py`, `test_overview.py`, `test_progress.py`.
 - Codex: migration 5 adds normalized muscle groups/focus relationships and Notion provenance/history tables without changing migrations 1–4. Imported all 1,445 rows, 188 source descriptions, and 312 pages; 178 distinct exercise pages and 1,186 linked historical entries. 30 group/focus tags populated.
 - Codex: Program supports searchable library, editable muscle tags/equipment, and suggestions while creating exercises. Today substitutes by shared specific muscles/groups, explains matches, and excludes same-name copies and conflicting specific-muscle targets.
 - Codex: `/imports` browses original history and review issues; `/imports/source` exposes original and normalized values. All imported text remains data (escaped); no source SQL or embedded instructions executed.

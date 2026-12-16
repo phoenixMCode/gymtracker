@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from pathlib import Path
-from app.main import app
+from app.main import ASSET_VERSION, app
 
 client = TestClient(app)
 
@@ -31,3 +31,19 @@ def test_tab_navigation_prefs_and_private_html_cache_are_in_the_browser():
     assert "shellCache" in js
     assert "pointerdown" in js
     assert "history.pushState" in js
+
+
+def test_static_asset_urls_are_content_versioned():
+    response = client.get("/progress")
+    assert response.status_code == 200
+    assert f"/static/app.css?v={ASSET_VERSION}" in response.text
+    assert f"/static/charts.js?v={ASSET_VERSION}" in response.text
+    assert f"/static/calendar.js?v={ASSET_VERSION}" in response.text
+
+
+def test_every_template_versions_static_assets():
+    templates = Path(__file__).resolve().parent.parent / "app" / "templates"
+    for template in templates.glob("*.html"):
+        for line in template.read_text(encoding="utf-8").splitlines():
+            if "/static/" in line:
+                assert "?v={{ asset_version }}" in line, template.name

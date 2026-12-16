@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 import os
 import secrets
 import json
+import hashlib
 import io
 import csv
 from time import perf_counter
@@ -23,7 +24,7 @@ from app.database import connect, migrate, transaction
 from app.schema import MIGRATIONS
 from app.muscles import muscle_map, set_muscles, recommend_substitutions
 from app.phases import add_phase, local_today, phase_context, stamp_session, KINDS, phase_targets, PHASE_TARGETS
-from app.baseline import install_baseline, program_context, day_items
+from app.baseline import active_split_plan, install_baseline, program_context, day_items
 from datetime import date
 from app.training import add_session_exercise, reopen_session, delete_session, add_exercise, assign_template_exercise, body_weight_history, completed_sessions, complete_session, create_goal, create_session, create_split, delete_split_day, delete_template_exercise, edit_last_set, edit_template_exercise, get_or_create_session, list_active_splits, list_exercises, log_set, move_split_day, recommended_set, record_body_weight, record_set_effort, rename_split, rename_split_day, substitute_exercise, update_session_totals, undo_last_set, utc_now
 from app.progress import exercise_history, overview_summary
@@ -36,6 +37,20 @@ from app.coaching import rules_based_proposal
 from app.ollama import chat, propose_json
 
 settings = get_settings()
+APP_DIRECTORY = Path(__file__).resolve().parent
+STATIC_DIRECTORY = APP_DIRECTORY / 'static'
+
+
+def static_asset_version():
+    digest = hashlib.sha256()
+    for path in sorted(STATIC_DIRECTORY.rglob('*')):
+        if path.is_file():
+            digest.update(path.relative_to(STATIC_DIRECTORY).as_posix().encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+ASSET_VERSION = static_asset_version()
 
 
 @asynccontextmanager
@@ -107,8 +122,14 @@ async def restrict_clients(request: Request, call_next):
     response = await call_next(request)
     if session and request.url.path != '/logout':
         auth.set_session(response, session)
-    # Revalidate bundled assets and avoid caching private, changing workout pages.
-    response.headers['Cache-Control'] = 'no-cache' if request.url.path.startswith('/static/') else 'no-store'
+    if request.url.path.startswith('/static/'):
+        versioned = request.query_params.get('v') == ASSET_VERSION
+        response.headers['Cache-Control'] = (
+            'public, max-age=31536000, immutable'
+            if settings.cloud_mode and versioned else 'no-cache'
+        )
+    else:
+        response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'DENY'
     response.headers['Referrer-Policy'] = 'same-origin'
@@ -125,10 +146,10 @@ async def request_timing(request: Request, call_next):
     return response
 
 
-APP_DIRECTORY = Path(__file__).resolve().parent
-app.mount("/static", StaticFiles(directory=APP_DIRECTORY / 'static'), name="static")
+app.mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static")
 templates = Jinja2Templates(directory=APP_DIRECTORY / 'templates')
 templates.env.filters['phase_details'] = json.loads
+templates.env.globals['asset_version'] = ASSET_VERSION
 
 
 def csrf_token(request: Request) -> str:
@@ -726,11 +747,18 @@ def progress(request: Request, exercise_id: int | None = None, metric: str = 'e1
         if exercise_id is not None and (selected is None or not is_named_exercise(selected)):
             raise HTTPException(status_code=404, detail='Exercise not found')
         try:
-            logged = logged_sets(database) if selected else None
+            source_rows = logged_sets(database, include_cancelled=True) if selected else None
+            logged = [
+                row for row in source_rows
+                if row['status'] in {'completed', 'in_progress'}
+            ] if source_rows is not None else None
             chart = exercise_chart(database, exercise_id, metric, units, days, rows=logged) if selected else None
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error))
-        history = [item for item in exercise_history(database) if is_named_exercise(item['exercise'])]
+        history = [
+            item for item in exercise_history(database, rows=source_rows)
+            if is_named_exercise(item['exercise'])
+        ]
     return templates.TemplateResponse(request, 'progress.html', {
         'page_title':'Progress', 'exercises':exercises, 'selected':selected, 'chart':chart,
         'metric':metric, 'units':units, 'days':days, 'metrics':METRICS, 'history':history,
@@ -994,18 +1022,31 @@ def export_workout_history(request: Request):
 @app.get("/overview", response_class=HTMLResponse)
 def overview(request: Request) -> HTMLResponse:
     with connect(settings.database_target) as database:
-        summary = overview_summary(database)
-        logged = logged_sets(database)
+        source_rows = logged_sets(database, include_cancelled=True)
+        summary = overview_summary(database, rows=source_rows)
+        logged = [
+            row for row in source_rows
+            if row['status'] in {'completed', 'in_progress'}
+        ]
         roles = exercise_group_roles(database)
         snapshot = training_snapshot(database, rows=logged, roles=roles)
         volume_wheel = muscle_volume(database, rows=logged, roles=roles)
         with transaction(database):
             review = weekly_review(database, snapshot=snapshot, rows=logged, roles=roles)
-        latest = database.execute("SELECT p.exercise_id,e.display_name FROM performed_sets p JOIN exercises e ON e.id=p.exercise_id WHERE p.deleted_at IS NULL AND p.set_kind='work' ORDER BY p.completed_at DESC,p.id DESC LIMIT 1").fetchone()
+        latest = next(
+            (row for row in reversed(source_rows) if row['set_kind'] == 'work'),
+            None,
+        )
         featured = {'id':latest['exercise_id'], 'name':latest['display_name'], 'chart':exercise_chart(database,latest['exercise_id'], rows=logged)} if latest else None
         weight_history = body_weight_history(database)
         current_phase = phase_context(database)["current"]
-        split_plan = [{"day": dict(day), "exercises": phase_targets(day_items(database, day["day_id"]), current_phase)} for day in list_active_splits(database)]
+        split_plan = [
+            {
+                "day": plan["day"],
+                "exercises": phase_targets(plan["exercises"], current_phase),
+            }
+            for plan in active_split_plan(database)
+        ]
         active_split = database.execute('SELECT id FROM split_templates WHERE is_active=1 LIMIT 1').fetchone()
         next_workout = None
         calendar_warning = None
