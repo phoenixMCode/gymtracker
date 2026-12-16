@@ -152,7 +152,20 @@ def test_account_can_sign_out_after_browser_session_cookie_is_lost(cloud_client,
     cloud_client.cookies.set(auth.ACCESS, 'remembered')
     response = cloud_client.get('/account')
     assert response.status_code == 200
+    timing = response.headers['server-timing']
+    assert 'auth;dur=' in timing
+    assert 'app;dur=' in timing
+    assert 'total;dur=' in timing
     csrf = cloud_client.cookies['csrf_token']
     assert csrf in response.text
     response = cloud_client.post('/logout', data={'csrf_token':csrf})
     assert response.status_code == 303 and response.headers['location'] == '/login'
+
+
+def test_account_toolbar_and_shell_keep_a_compact_account_layout():
+    css = (main.APP_DIRECTORY / 'static' / 'app.css').read_text()
+    assert '.account-toolbar {' in css
+    assert 'justify-content: flex-end;' in css
+    assert 'min-height: 44px;' in css
+    assert '.account-toolbar ~ .shell {' in css
+    assert 'padding-bottom: max(1.25rem, env(safe-area-inset-bottom));' in css

@@ -61,3 +61,6 @@ disposable PostgreSQL URL is configured. Added pool rollback/transport reuse
 tests and a real PostgreSQL reuse/rollback test for CI. CI must pass before
 deployment. Mobile visual acceptance and authenticated before/after timings
 remain pending. No performance improvement percentage measured yet.
+
+2026-12-16 follow-up: removed the 7rem bottom-navigation reserve from the
+Account shell and added a compact-toolbar/Server-Timing regression assertion.
