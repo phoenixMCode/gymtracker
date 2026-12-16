@@ -7,6 +7,7 @@
     {% include 'theme_meta.html' %}
     <title>{{ page_title }} — Workout</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    <script src="/static/charts.js?v={{ asset_version }}" defer></script>
 </head>
 
 <body>
@@ -54,8 +55,11 @@
             {% if exercises %}<form method="post" action="/sets/quick">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="idempotency_key" value="{{ quick_set_key }}">
+                <label for="quick-exercise-search">Find an exercise</label>
+                <input id="quick-exercise-search" type="search" data-exercise-search
+                    aria-controls="quick-exercise-id" autocomplete="off" placeholder="Type to filter exercises">
                 <label for="quick-exercise-id">Exercise</label>
-                <select id="quick-exercise-id" name="exercise_id" required>
+                <select id="quick-exercise-id" name="exercise_id" data-prompt="Choose an exercise" required>
                     <option value="" disabled selected>Choose an exercise</option>
                     {% for exercise in exercises %}<option value="{{ exercise.id }}">{{ exercise.display_name }}</option>{% endfor %}
                 </select>

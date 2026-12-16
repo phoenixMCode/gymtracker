@@ -7,6 +7,7 @@
     {% include 'theme_meta.html' %}
     <title>{{ page_title }} — Workout</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    <script src="/static/charts.js?v={{ asset_version }}" defer></script>
 </head>
 
 <body>
@@ -175,8 +176,11 @@
                 <label for="template_day">Workout day</label>
                 <select id="template_day" name="split_day_id" required>{% for split in splits %}<option
                         value="{{ split.day_id }}">{{ split.day_name }}</option>{% endfor %}</select>
+                <label for="template-exercise-search">Find an exercise</label>
+                <input id="template-exercise-search" type="search" data-exercise-search
+                    aria-controls="template_exercise" autocomplete="off" placeholder="Type to filter exercises">
                 <label for="template_exercise">Exercise</label>
-                <select id="template_exercise" name="exercise_id" required>{% for exercise in exercises %}<option
+                <select id="template_exercise" name="exercise_id" data-prompt="Choose an exercise" required>{% for exercise in exercises %}<option
                         value="{{ exercise.id }}">{{ exercise.display_name }}</option>{% endfor %}</select>
                 <div class="field-grid">
                     <div><label for="target_sets">Sets</label><input id="target_sets" name="target_sets" type="number"

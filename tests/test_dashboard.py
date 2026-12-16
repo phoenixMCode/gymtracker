@@ -143,6 +143,22 @@ def test_progress_search_omits_blank_and_placeholder_exercises():
         assert 'data-exercise-search' in selected.text
 
 
+def test_exercise_search_controls_cover_workout_program_and_coaching_pickers():
+    with TestClient(main.app) as client:
+        client.get('/')
+        with connect(main.settings.database_path) as db:
+            day_id = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()['id']
+
+        today = client.get(f'/?split_day_id={day_id}').text
+        program = client.get('/program').text
+        coaching = client.get('/coaching').text
+
+        assert 'aria-controls="exercise_id"' in today
+        assert 'aria-controls="template_exercise"' in program
+        assert 'aria-controls="coaching-proposal-exercise"' in coaching
+        assert 'aria-controls="coaching-chat-exercise"' in coaching
+
+
 def test_proposals_show_readable_targets_and_save_does_not_apply_changes():
     with TestClient(main.app) as client:
         client.get('/')

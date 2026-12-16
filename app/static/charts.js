@@ -161,9 +161,7 @@ function initExerciseSearch() {
       placeholder.disabled = true;
       placeholder.textContent = matches.length ? promptText : query ? 'No matching exercises' : 'No named exercises available';
       select.replaceChildren(placeholder, ...matches.map(option => {
-        const clone = document.createElement('option');
-        clone.value = option.value;
-        clone.textContent = option.textContent;
+        const clone = option.cloneNode(true);
         return clone;
       }));
       if (matches.some(option => option.value === previousValue)) select.value = previousValue;

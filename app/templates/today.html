@@ -7,6 +7,7 @@
     {% include 'theme_meta.html' %}
     <title>{{ page_title }} — Workout</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    <script src="/static/charts.js?v={{ asset_version }}" defer></script>
 </head>
 
 <body>
@@ -31,8 +32,12 @@
                 <input type="hidden" name="idempotency_key"
                     value="set-{{ session.id }}-{{ range(100000,999999)|random }}">
 
+                <label for="exercise-search">Find an exercise</label>
+                <input id="exercise-search" type="search" data-exercise-search aria-controls="exercise_id"
+                    autocomplete="off" placeholder="Type to filter exercises">
                 <label for="exercise_id">Exercise</label>
-                <select id="exercise_id" name="exercise_id" required onchange="updateRecommendation(this)">
+                <select id="exercise_id" name="exercise_id" data-prompt="Choose an exercise" required
+                    onchange="updateRecommendation(this)">
                     {% for exercise in exercises %}
                     <option value="{{ exercise.id }}" data-target="{% set target = targets_by_exercise.get(exercise.id) %}{% if target %}{{ target.target_sets if target.target_sets is not none else 'Adjustable' }} sets &middot; {% if target.target_reps_min %}{{ target.target_reps_min }}&ndash;{{ target.target_reps_max }} reps{% else %}Reps adjustable{% endif %}{% if target.fixed_sets %} &middot; Fixed set count{% endif %}{% endif %}" data-reps="{{ recommended_by_exercise[exercise.id].reps if recommended_by_exercise[exercise.id].reps is not none else '' }}"
                         data-load="{% if recommended_by_exercise[exercise.id].load is not none %}{{ recommended_by_exercise[exercise.id].load }}{% endif %}"

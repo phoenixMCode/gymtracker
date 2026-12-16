@@ -11,7 +11,11 @@ from app.workout_calendar import move_schedule, prepare_schedule
 def test_picker_does_not_start_or_resume_workouts():
     with TestClient(main.app) as client:
         for _ in range(2):
-            assert "What's today?" in client.get('/').text
+            page = client.get('/').text
+            assert "What's today?" in page
+            assert 'id="quick-exercise-search"' in page
+            assert 'data-exercise-search' in page
+            assert 'aria-controls="quick-exercise-id"' in page
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 0
             day = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()[0]
