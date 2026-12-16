@@ -1,10 +1,24 @@
 """Server-only Supabase Auth. Access is restricted to one configured user UUID."""
 import secrets
 import httpx
+from contextlib import asynccontextmanager
 from fastapi import HTTPException
 
 ACCESS = '__Host-gym_access'
 REFRESH = '__Host-gym_refresh'
+_client = None
+
+
+@asynccontextmanager
+async def http_client():
+    global _client
+    async with httpx.AsyncClient(timeout=10, limits=httpx.Limits(
+            max_connections=8, max_keepalive_connections=4, keepalive_expiry=60)) as client:
+        _client = client
+        try:
+            yield
+        finally:
+            _client = None
 
 
 async def auth_request(settings, method, path, *, token=None, payload=None):
@@ -12,9 +26,13 @@ async def auth_request(settings, method, path, *, token=None, payload=None):
     if token:
         headers['Authorization'] = f'Bearer {token}'
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.request(method, settings.supabase_url + '/auth/v1/' + path,
-                                            headers=headers, json=payload)
+        if _client is not None:
+            response = await _client.request(method, settings.supabase_url + '/auth/v1/' + path,
+                                             headers=headers, json=payload)
+        else:
+            async with httpx.AsyncClient(timeout=10) as client:
+                response = await client.request(method, settings.supabase_url + '/auth/v1/' + path,
+                                                headers=headers, json=payload)
         if response.status_code == 429 or response.status_code >= 500:
             raise HTTPException(503, 'Sign-in service is temporarily unavailable. Please try again.')
         if response.status_code >= 400:

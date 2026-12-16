@@ -55,6 +55,16 @@ body { margin:0; min-height:100vh; overflow-y:auto; line-height:1.55; overflow-w
   backdrop-filter: blur(.75rem);
 }
 
+.account-toolbar {
+  width: min(100%, 40rem);
+  margin: 0 auto;
+  padding: max(.5rem, env(safe-area-inset-top)) 1rem 0;
+  display: flex;
+  justify-content: flex-end;
+}
+.account-toolbar a { min-height: 44px; display: inline-flex; align-items: center; }
+.account-toolbar ~ .shell { padding-top: .75rem; }
+
 .tabs a {
   display: grid;
   place-items: center;

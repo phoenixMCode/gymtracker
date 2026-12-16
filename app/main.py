@@ -4,6 +4,8 @@ import secrets
 import json
 import io
 import csv
+from time import perf_counter
+from app.postgres import connection_pool
 
 from fastapi import FastAPI, Form, HTTPException, Request, File, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, FileResponse, StreamingResponse
@@ -42,12 +44,14 @@ async def lifespan(application: FastAPI):
         settings.database_path.parent.mkdir(parents=True, exist_ok=True)
     if not settings.cloud_mode:
         settings.media_path.mkdir(parents=True, exist_ok=True)
-    with connect(settings.database_target) as database:
-        migrate(database, MIGRATIONS)
-        with transaction(database):
-            if not database.execute("SELECT 1 FROM split_templates LIMIT 1").fetchone():
-                install_baseline(database)
-    yield
+    with connection_pool(settings.database_target):
+        async with auth.http_client():
+            with connect(settings.database_target) as database:
+                migrate(database, MIGRATIONS)
+                with transaction(database):
+                    if not database.execute("SELECT 1 FROM split_templates LIMIT 1").fetchone():
+                        install_baseline(database)
+            yield
 
 
 app = FastAPI(title="Private Workout Server", version="0.1.0", lifespan=lifespan)
@@ -73,7 +77,9 @@ async def restrict_clients(request: Request, call_next):
                 return PlainTextResponse('Unauthorized worker', status_code=401)
         elif not public:
             try:
+                auth_started = perf_counter()
                 allowed, session = await auth.authenticate(settings, request)
+                request.state.auth_ms = (perf_counter() - auth_started) * 1000
             except HTTPException as error:
                 return PlainTextResponse(error.detail, status_code=error.status_code)
             if not allowed:
@@ -105,6 +111,16 @@ async def restrict_clients(request: Request, call_next):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'DENY'
     response.headers['Referrer-Policy'] = 'same-origin'
+    return response
+
+
+@app.middleware('http')
+async def request_timing(request: Request, call_next):
+    started = perf_counter()
+    response = await call_next(request)
+    total = (perf_counter() - started) * 1000
+    auth_ms = getattr(request.state, 'auth_ms', 0)
+    response.headers['Server-Timing'] = f'auth;dur={auth_ms:.1f}, app;dur={max(0, total-auth_ms):.1f}, total;dur={total:.1f}'
     return response
 
 
@@ -877,7 +893,8 @@ def overview(request: Request) -> HTMLResponse:
         latest = database.execute("SELECT p.exercise_id,e.display_name FROM performed_sets p JOIN exercises e ON e.id=p.exercise_id WHERE p.deleted_at IS NULL AND p.set_kind='work' ORDER BY p.completed_at DESC,p.id DESC LIMIT 1").fetchone()
         featured = {'id':latest['exercise_id'], 'name':latest['display_name'], 'chart':exercise_chart(database,latest['exercise_id'])} if latest else None
         weight_history = body_weight_history(database)
-        split_plan = [{"day": dict(day), "exercises": phase_targets(day_items(database, day["day_id"]), phase_context(database)["current"])} for day in list_active_splits(database)]
+        current_phase = phase_context(database)["current"]
+        split_plan = [{"day": dict(day), "exercises": phase_targets(day_items(database, day["day_id"]), current_phase)} for day in list_active_splits(database)]
     token = csrf_token(request)
     response = templates.TemplateResponse(request, "overview.html", {
         "page_title": "Overview", "snapshot":snapshot, "review":review, "featured":featured, "split_plan": split_plan, "summary": summary, "weight_history": weight_history, "csrf_token": token,

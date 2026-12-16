@@ -16,6 +16,19 @@ from app.postgres import translate
 import app.main as main
 from app import pc_jobs
 from app.cloud_transfer import source_snapshot, copy_snapshot
+from app.postgres import connection_pool
+
+
+def test_pool_reuses_connection_and_rolls_back(postgres_url):
+    with connection_pool(postgres_url):
+        with connect(postgres_url) as db:
+            migrate(db, MIGRATIONS)
+            backend = db.execute('SELECT pg_backend_pid()').fetchone()[0]
+            db.execute('BEGIN')
+            db.execute("INSERT INTO exercises(stable_id,display_name) VALUES ('rollback-check','Temporary')")
+        with connect(postgres_url) as db:
+            assert db.execute('SELECT pg_backend_pid()').fetchone()[0] == backend
+            assert db.execute("SELECT count(*) FROM exercises WHERE stable_id='rollback-check'").fetchone()[0] == 0
 
 
 def test_sql_translation_preserves_literals():

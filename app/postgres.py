@@ -4,10 +4,41 @@ Only application-owned SQL is translated, never user input. Data stays in a
 private schema, outside Supabase's public Data API. SQLite remains supported.
 """
 import re
+from contextlib import contextmanager
 
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.pq import TransactionStatus
+from psycopg_pool import ConnectionPool
+
+_pool = None
+_pool_url = None
+
+
+def configure_connection(connection):
+    connection.execute('SET search_path TO gymtracker')
+    connection.execute("SET statement_timeout TO '20s'")
+
+
+@contextmanager
+def connection_pool(url):
+    """Bound connections to the application lifetime, not module import."""
+    global _pool, _pool_url
+    if not str(url).startswith(('postgresql://', 'postgres://')):
+        yield
+        return
+    with ConnectionPool(url, min_size=1, max_size=4, timeout=10,
+                        max_idle=60, max_lifetime=600, open=True,
+                        kwargs={'autocommit': True, 'connect_timeout': 10,
+                                'cursor_factory': psycopg.ClientCursor, 'row_factory': dict_row},
+                        configure=configure_connection,
+                        check=ConnectionPool.check_connection) as pool:
+        pool.wait(timeout=15)
+        _pool, _pool_url = pool, url
+        try:
+            yield
+        finally:
+            _pool, _pool_url = None, None
 
 UTC_SQL = "to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')"
 TIMESTAMP = re.compile(r"strftime\('%Y-%m-%dT%H:%M:%fZ',\s*'now'\)")
@@ -63,10 +94,17 @@ class PostgresConnection:
     dialect = 'postgres'
 
     def __init__(self, url):
-        self.raw = psycopg.connect(url, autocommit=True, connect_timeout=10,
-                                  cursor_factory=psycopg.ClientCursor, row_factory=dict_row)
-        self.raw.execute('SET search_path TO gymtracker')
-        self.raw.execute("SET statement_timeout TO '20s'")
+        self.pool = _pool if url == _pool_url else None
+        if self.pool is not None:
+            self.raw = self.pool.getconn()
+        else:
+            self.raw = psycopg.connect(url, autocommit=True, connect_timeout=10,
+                                      cursor_factory=psycopg.ClientCursor, row_factory=dict_row)
+            try:
+                configure_connection(self.raw)
+            except BaseException:
+                self.raw.close()
+                raise
 
     @property
     def in_transaction(self):
@@ -107,7 +145,17 @@ class PostgresConnection:
         self.raw.rollback()
 
     def close(self):
-        self.raw.close()
+        if self.pool is None:
+            self.raw.close()
+        else:
+            # Never commit forgotten work or leak an aborted transaction to a request.
+            try:
+                if not self.raw.closed and self.in_transaction:
+                    self.raw.rollback()
+            except psycopg.Error:
+                self.raw.close()
+            finally:
+                self.pool.putconn(self.raw)
 
 
 ID_TABLES = {
