@@ -92,7 +92,7 @@
         {% if day.entry %}
         <div class="calendar-event">
             <details class="calendar-workout-details">
-                <summary class="calendar-workout-card" draggable="true" data-calendar-drag="one" data-position="{{ day.entry.position }}" aria-label="Options for {{ day.entry.day_name }}">
+                <summary class="calendar-workout-card" draggable="true" data-calendar-drag="one" data-origin-date="{{ day.date }}" data-position="{{ day.entry.position }}" aria-label="Options for {{ day.entry.day_name }}">
                     <strong title="{{ day.entry.day_name }}">{{ day.entry.short_name }}</strong>
                 </summary>
                 <div class="calendar-workout-actions">

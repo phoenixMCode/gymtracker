@@ -12,6 +12,7 @@
     <script src="/static/calendar.js?v={{ asset_version }}" defer></script>
 </head>
 <body class="workout-page">
+    <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
     {% include 'nav.html' %}
     {% if resume_workout and resume_workout.session_id != session.id %}
     {% include 'resume_workout_bar.html' %}

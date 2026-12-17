@@ -182,8 +182,10 @@ function initMuscleRecency() {
       stage.style.transform = `translateX(${shift}%)`;
     });
     const selectView = name => {
+      const previous = views.find(view => view.dataset.active === 'true');
       views.forEach(view => {
         const active = view.dataset.muscleFigure === name;
+        view.dataset.direction = name === 'back' ? 'next' : 'previous';
         view.dataset.active = String(active);
       });
       section.querySelectorAll('[data-muscle-view]').forEach(button => {
@@ -193,6 +195,23 @@ function initMuscleRecency() {
     section.querySelectorAll('[data-muscle-view]').forEach(button => {
       button.addEventListener('click', () => selectView(button.dataset.muscleView));
     });
+    let touchStart = null;
+    const art = section.querySelector('.muscle-recency-figures');
+    art.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' || event.target.closest('[data-muscle]')) return;
+      touchStart = {x: event.clientX, y: event.clientY};
+    }, {passive: true});
+    art.addEventListener('pointerup', event => {
+      if (!touchStart) return;
+      const dx = event.clientX - touchStart.x;
+      const dy = event.clientY - touchStart.y;
+      touchStart = null;
+      if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+      const active = views.findIndex(view => view.dataset.active === 'true');
+      const next = (active + (dx < 0 ? 1 : -1) + views.length) % views.length;
+      selectView(views[next].dataset.muscleFigure);
+    }, {passive: true});
+    art.addEventListener('pointercancel', () => { touchStart = null; }, {passive: true});
 
     const ageText = days => days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`;
     const selectRegion = (region, groupName) => {
@@ -255,11 +274,30 @@ document.addEventListener('DOMContentLoaded', initMuscleRecency);
 document.addEventListener('app:navigated', initMuscleRecency);
 
 let overviewDetailsRequest;
+const loading = (() => {
+  let timer;
+  let pending = 0;
+  const veil = () => document.querySelector('.page-loading-veil');
+  const begin = () => {
+    pending += 1;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => { if (pending && veil()) veil().dataset.visible = 'true'; }, 500);
+  };
+  const end = () => {
+    pending = Math.max(0, pending - 1);
+    if (!pending) { window.clearTimeout(timer); if (veil()) veil().dataset.visible = 'false'; }
+  };
+  const wrap = async promise => { begin(); try { return await promise; } finally { end(); } };
+  window.addEventListener('app:loading-start', begin);
+  window.addEventListener('app:loading-end', end);
+  return {wrap};
+})();
+
 function fetchOverviewDetails() {
   if (!overviewDetailsRequest) {
-    overviewDetailsRequest = fetch('/overview/heavy', {
+    overviewDetailsRequest = loading.wrap(fetch('/overview/heavy', {
       credentials: 'same-origin', cache: 'no-store', headers: {'X-App-Navigation': '1'}
-    }).then(response => {
+    })).then(response => {
       if (!response.ok || new URL(response.url, location.origin).pathname === '/login') {
         throw new Error('Overview details unavailable');
       }
@@ -363,7 +401,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
     if (shellCache.has(key)) return shellCache.get(key);
     if (!preparePage.pending) preparePage.pending = new Map();
     if (preparePage.pending.has(key)) return preparePage.pending.get(key);
-    const promise = fetch(url, {credentials:'same-origin', cache:'no-store', headers:{'X-App-Navigation':'1'}})
+    const promise = loading.wrap(fetch(url, {credentials:'same-origin', cache:'no-store', headers:{'X-App-Navigation':'1'}})
       .then(response => {
         if (!response.ok) throw new Error(`Page request failed: ${response.status}`);
         if (new URL(response.url, location.origin).pathname === '/login') {
@@ -391,7 +429,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
         shellCache.set(key, state);
         return state;
       })
-      .finally(() => preparePage.pending.delete(key));
+      .finally(() => preparePage.pending.delete(key)));
     preparePage.pending.set(key, promise);
     return promise;
   }
@@ -484,7 +522,8 @@ document.addEventListener('app:navigated', initExerciseSearch);
     if (!document.querySelector('nav.tabs')) return;
     const urls = [...new Set([
       ...Array.from(document.querySelectorAll('nav.tabs a'), link => link.href),
-      '/program', '/history', '/videos', '/coaching', '/coaching/chat',
+      ...Array.from(document.querySelectorAll('a[href^="/"]'), link => link.href).filter(href => { const url = new URL(href); return !url.searchParams.has('session_id') && !url.pathname.includes('/file'); }),
+      ...['/program','/history','/calendar','/progress','/overview','/videos','/coaching','/coaching/chat','/imports','/account'].map(path => new URL(path, location.origin).href),
     ])];
     const worker = async () => {
       while (urls.length) {
@@ -492,12 +531,19 @@ document.addEventListener('app:navigated', initExerciseSearch);
         try { await preparePage(url); } catch (_) { /* Navigation can retry. */ }
       }
     };
-    await Promise.all([worker(), worker()]);
+    await Promise.all([worker(), worker(), worker()]);
     try { await fetchOverviewDetails(); } catch (_) { /* Retry when opened. */ }
   }
   window.addEventListener('load', () => {
     window.setTimeout(preloadPages, 0);
   }, {once: true});
+
+  document.addEventListener('submit', event => {
+    if (event.target.matches('form[method="post"], form[method="POST"]')) {
+      shellCache.clear();
+    }
+  }, true);
+
   window.addEventListener('popstate', () => {
     if (new URL(location.href).searchParams.has('session_id')) {
       location.reload();

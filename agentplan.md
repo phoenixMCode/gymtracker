@@ -1,76 +1,32 @@
-# Account layout and cloud performance
+# Workout Tracker polish
 
-## Goal and constraints
-Fix the large gap below Account on iPhone and improve warm navigation on the
-existing free Render/Supabase deployment. Keep owner-only authentication, CSRF,
-private HTML no-store, local SQLite support, and existing history unchanged.
-Read WORK.md before editing; record claims and release them after validation.
-No paid resources, region migration, data deletion, or keep-awake traffic.
+## Request
+- [ ] Match the provided shoe image: warm cream/ivory, suede beige/gray, bold athletic red, dark brown/charcoal; readable contrast and spacing.
+- [ ] Compress front/back muscle artwork for faster download.
+- [ ] Remove the legend below the muscle diagram.
+- [ ] Let users swipe horizontally between front and back muscle views in either direction, with a restrained animation.
+- [ ] Fix calendar touch drag so the workout card tracks the finger; show the target while hovering.
+- [ ] Dropping a workout where it started should not submit or reload.
+- [ ] For every page request taking over 500 ms, blur/darken the interface and show a centered rotating barbell plate. Clear it after success or failure.
+- [ ] Eagerly preload every app page possible on initial open to make switching fast.
+- [ ] Disable text selection across the app, preserving usable inputs and accessible controls.
+- [ ] Add motion where it helps taps, swipes, loading, and navigation.
 
-## Findings
-- nav.html wraps Account in `.shell`, whose bottom padding reserves 7rem plus
-  the safe area for bottom navigation. A second shell wraps main content.
-  Use a separate compact account toolbar; reserve bottom space only on main.
-- Every PostgreSQL connection currently performs TCP/TLS/authentication plus
-  two SET commands, then closes. Reuse a small bounded psycopg pool in the app
-  lifespan, with rollback on return and broken-connection handling.
-- Every protected request validates the owner with Supabase. Keep validation,
-  but reuse an HTTPX client to avoid repeated TCP/TLS setup.
-- Render is Oregon; Supabase is us-east-1. Each serial query crosses regions.
-  Reduce repeated queries first. Moving regions is a separate infrastructure
-  decision, not authorized by this plan.
-- Overview repeats phase_context for every split day. Compute it once.
-- Free Render cold starts remain; distinguish them from warm page timings.
+## Work log
+- [x] Inspect current theme, assets, calendar drag/drop, muscle views, navigation and project instructions.
+- [x] Implement palette and contrast improvements (warm cream, suede taupe, deep red, dark text, clearer control/calendar borders).
+- [x] Compress the muscle art to JPEG (front 413,904 -> 74,339 bytes; back 394,255 -> 70,497 bytes) and remove the legend.
+- [x] Add front/back swipe in either direction and an animated transition; reduced-motion preference is honored.
+- [x] Add floating card that follows pointer/touch, target highlight, and same-date no-op.
+- [x] Add shared loading veil after 500ms with darkening, blur and rotating barbell plate for cached page requests, deferred Overview, and calendar move submissions.
+- [x] Eagerly prefetch all known tabs and app links after initial load, up to three background requests concurrently; requests remain same-origin/authenticated and POST clears the shell cache.
+- [x] Disable text selection/long-press throughout app while preserving editable input/textarea/contenteditable fields.
+- [x] Review changes; full suite 123 passed, 3 skipped; Node syntax and diff whitespace checks passed. HTTP smoke confirmed Overview, Calendar and both optimized muscle assets return 200. Physical-device drag/swipe feel remains pending.
 
-## Implementation and validation
-1. Compact right-aligned Account toolbar, 44px touch target, no extra bottom pad.
-2. Lifecycle-managed auth HTTP client and PostgreSQL pool (1 idle, max 4).
-   Do not cache authorization results or bypass token/owner validation.
-3. Remove repeated phase reads; add Server-Timing for auth and app processing.
-4. Run all existing tests and focused pooling/auth lifecycle checks. Exercise
-   rollback and connection reuse with disposable PostgreSQL if available.
-5. Inspect mobile layout at 390px and 320px. Check Account, headers and bottom nav.
-6. Deploy tested commit to existing service; auto-deploy is off. Verify terminal
-   live status, /health, login redirect, and compare warm timings. Do not claim
-   authenticated performance gains without measured owner-session requests.
+## Decisions and findings
+- Existing muscle PNGs are about 394 KB and 414 KB. Pillow is not installed in the repo venv; use another available image tool or install nothing, and measure source/output bytes.
+- Page cache is in-memory HTML; writes and active workout pages need fresh server state.
+- Keep requests authenticated, same-origin, and private/no-store.
 
-## Deployment context
-Repository: phoenixMCode/gymtracker, main.
-Render workspace: tea-dcgo59gn74is73feknv0 (confirmed by user).
-Render service: srv-dcgo6hbncjis739fnbag.
-Supabase project: lbtlofvhzhztqtegdhnn; private gymtracker schema.
-App: https://gymtracker-pgoo.onrender.com
-Secrets are already saved in Render; never print or commit them.
-The local dashboard was paused at cutover. Do not resume local workout logging.
-
-## Follow-up if still slow
-Use Server-Timing and query counts for Overview, Workout, Progress and Program.
-Profile remaining N+1 queries and repeated training_snapshot calls; batch reads
-without changing weekly-review as-of semantics. Consider versioned static assets
-and compression only after measuring payloads. Never cache private pages publicly.
-Record measured before/after results and unresolved checks below.
-
-## Status
-Implemented compact Account toolbar, lifecycle-managed HTTPX transport reuse,
-bounded PostgreSQL connection pool, one phase lookup per Overview, and
-Server-Timing (auth/app/total milliseconds). Authorization still checks Supabase
-on every protected request; no private response cache added.
-
-Local validation: 92 passed, 3 PostgreSQL integration tests skipped because no
-disposable PostgreSQL URL is configured. Added pool rollback/transport reuse
-tests and a real PostgreSQL reuse/rollback test for CI. CI must pass before
-deployment. Mobile visual acceptance and authenticated before/after timings
-remain pending. No performance improvement percentage measured yet.
-
-2026-12-16 follow-up: removed the 7rem bottom-navigation reserve from the
-Account shell and added a compact-toolbar/Server-Timing regression assertion.
-
-2026-12-16 latency follow-up: identified and fixed repeated Overview/Progress
-query fan-out. Exercise history now batches all performed sets into one read;
-Overview reuses one logged-set snapshot for training snapshot, featured chart
-and weekly review instead of rebuilding it repeatedly. Added private browser
-DOM caching and touch/pointer prefetch for primary tabs. Supabase owner
-validation still runs once per protected server request. JavaScript syntax and
-Python compilation pass. Full pytest is blocked locally by Windows Application
-Control blocking the psycopg binary DLL; authenticated live measurements are
-still required before claiming speed improvement.
+## Progress
+- [x] Checklist implemented and full suite passed; see completed items above.

@@ -29,6 +29,8 @@ function initCalendarDrag() {
   const dragType = 'application/x-gymtracker-calendar-move';
   const status = document.getElementById('calendar-move-status');
   const suppressClickUntil = new WeakMap();
+  const nativeOrigins = new WeakMap();
+  let activePointerDrag = null;
   const setStatus = message => {
     if (status) status.textContent = message;
   };
@@ -38,12 +40,16 @@ function initCalendarDrag() {
       day.classList.remove('is-drop-target');
     });
   };
-  const submitMove = (mode, position, targetDate) => {
+  const submitMove = (mode, position, targetDate, originDate = '') => {
     if (!targetDate) {
       setStatus('Workout unchanged. Select a calendar date.');
       return;
     }
+    const originalDate = originDate || activePointerDrag?.originDate || dropForm.elements.target_date.value;
+    if (targetDate === originalDate) { setStatus(''); return; }
     dropForm.elements.mode.value = mode;
+    window.dispatchEvent(new CustomEvent('app:loading-start'));
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('app:loading-end')), 20000);
     dropForm.elements.position.value = position || '';
     dropForm.elements.target_date.value = targetDate;
     setStatus('');
@@ -67,7 +73,7 @@ function initCalendarDrag() {
         setStatus('The workout move could not be read. Use its date menu to choose a date.');
         return null;
       }
-      return {mode: payload.mode, position};
+      return {mode: payload.mode, position, originDate: payload.originDate || ''};
     } catch (error) {
       console.error('Unable to read the workout move data.', error);
       setStatus('The workout move could not be read. Use its date menu to choose a date.');
@@ -88,6 +94,7 @@ function initCalendarDrag() {
         return;
       }
       const payload = {
+        originDate: card.dataset.originDate || '',
         mode: card.dataset.calendarDrag,
         position: card.dataset.position || '',
       };
@@ -101,15 +108,30 @@ function initCalendarDrag() {
       suppressClickUntil.set(card, Date.now() + 500);
     });
     card.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'mouse' || event.button !== 0) return;
+      if (event.button !== 0) return;
       const startX = event.clientX;
       const startY = event.clientY;
+      const originDate = card.dataset.originDate || '';
+      const originRect = card.getBoundingClientRect();
+      let ghost;
       const pointerId = event.pointerId;
       let dragging = false;
       const move = moveEvent => {
         if (moveEvent.pointerId !== pointerId) return;
         if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 8) return;
         dragging = true;
+        if (!ghost) {
+          ghost = card.cloneNode(true);
+          ghost.classList.add('calendar-drag-ghost');
+          ghost.style.width = `${originRect.width}px`;
+          ghost.style.height = `${originRect.height}px`;
+          ghost.style.left = '0';
+          ghost.style.top = '0';
+          ghost.removeAttribute('draggable');
+          document.body.append(ghost);
+          activePointerDrag = {originDate};
+        }
+        ghost.style.transform = `translate3d(${moveEvent.clientX + 12}px, ${moveEvent.clientY + 12}px, 0)`;
         suppressClickUntil.set(card, Date.now() + 500);
         moveEvent.preventDefault();
         clearDropTargets();
@@ -124,13 +146,18 @@ function initCalendarDrag() {
         document.removeEventListener('pointercancel', cancel);
         if (!dragging || endEvent.type === 'pointercancel') {
           clearDropTargets();
+          ghost?.remove();
+          activePointerDrag = null;
           return;
         }
         suppressClickUntil.set(card, Date.now() + 500);
-        const target = document.elementFromPoint(endEvent.clientX, endEvent.clientY)
+        const ghostTarget = document.elementFromPoint(endEvent.clientX, endEvent.clientY)
           ?.closest('[data-calendar-day]');
+        const target = ghostTarget;
         clearDropTargets();
-        if (target) submitMove(card.dataset.calendarDrag, card.dataset.position || '', target.dataset.date);
+        ghost?.remove();
+        activePointerDrag = null;
+        if (target) submitMove(card.dataset.calendarDrag, card.dataset.position || '', target.dataset.date, originDate);
         else setStatus('Workout unchanged. Select a calendar date.');
       };
       const cancel = endEvent => finish(endEvent);
