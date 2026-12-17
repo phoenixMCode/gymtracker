@@ -254,6 +254,24 @@ function initMuscleRecency() {
 document.addEventListener('DOMContentLoaded', initMuscleRecency);
 document.addEventListener('app:navigated', initMuscleRecency);
 
+let overviewDetailsRequest;
+function fetchOverviewDetails() {
+  if (!overviewDetailsRequest) {
+    overviewDetailsRequest = fetch('/overview/heavy', {
+      credentials: 'same-origin', cache: 'no-store', headers: {'X-App-Navigation': '1'}
+    }).then(response => {
+      if (!response.ok || new URL(response.url, location.origin).pathname === '/login') {
+        throw new Error('Overview details unavailable');
+      }
+      return response.text();
+    }).catch(error => {
+      overviewDetailsRequest = null;
+      throw error;
+    });
+  }
+  return overviewDetailsRequest;
+}
+
 const loadOverviewHeavy = () => {
   if (location.pathname !== '/overview') return;
   const target = document.getElementById('overview-heavy-content');
@@ -262,18 +280,7 @@ const loadOverviewHeavy = () => {
   target.dataset.loading = 'true';
   target.setAttribute('aria-busy', 'true');
 
-  const request = () => fetch('/overview/heavy', {
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers: {'X-App-Navigation':'1'}
-  }).then(response => {
-    if (new URL(response.url, location.origin).pathname === '/login') {
-      location.assign('/login');
-      throw new Error('Login required');
-    }
-    if (!response.ok) throw new Error(`Overview details request failed: ${response.status}`);
-    return response.text();
-  }).then(html => {
+  const request = () => fetchOverviewDetails().then(html => {
     if (location.pathname !== '/overview' || !target.isConnected) return;
     const parsed = new DOMParser().parseFromString(html, 'text/html');
     const fragment = parsed.getElementById('overview-heavy-content');
@@ -367,6 +374,11 @@ document.addEventListener('app:navigated', initExerciseSearch);
       })
       .then(html => {
         const parsed = new DOMParser().parseFromString(html, 'text/html');
+        parsed.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
+          if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(existing => existing.href === link.href)) {
+            document.head.append(document.importNode(link, true));
+          }
+        });
         const state = {
           main: parsed.querySelector('main.shell')?.outerHTML,
           nav: parsed.querySelector('nav.tabs')?.outerHTML,
@@ -465,6 +477,27 @@ document.addEventListener('app:navigated', initExerciseSearch);
 
   cacheCurrent();
   bindTabLinks();
+
+  // Warm private page shells after the first paint, with bounded concurrency.
+  // These stay in memory only; normal POST navigations discard this cache.
+  async function preloadPages() {
+    if (!document.querySelector('nav.tabs')) return;
+    const urls = [...new Set([
+      ...Array.from(document.querySelectorAll('nav.tabs a'), link => link.href),
+      '/program', '/history', '/videos', '/coaching', '/coaching/chat',
+    ])];
+    const worker = async () => {
+      while (urls.length) {
+        const url = urls.shift();
+        try { await preparePage(url); } catch (_) { /* Navigation can retry. */ }
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    try { await fetchOverviewDetails(); } catch (_) { /* Retry when opened. */ }
+  }
+  window.addEventListener('load', () => {
+    window.setTimeout(preloadPages, 0);
+  }, {once: true});
   window.addEventListener('popstate', () => {
     if (new URL(location.href).searchParams.has('session_id')) {
       location.reload();
