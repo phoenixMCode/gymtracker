@@ -1,2 +1,5 @@
 /* Apply to the PNG element only, never the overlay or a shared parent. */
-.muscle-base-art { filter: grayscale(100%); }
+.muscle-base-art {
+    -webkit-filter: grayscale(100%);
+    filter: grayscale(100%);
+}

@@ -87,3 +87,10 @@ def test_overview_places_inline_muscle_views_before_stats_and_keeps_mobile_contr
     assert 'viewBox="0 0 360 480"' in response.text
     assert 'viewBox="360 0 360 480"' in response.text
     assert 'data-region-axes=' in response.text
+
+
+def test_base_art_grayscale_filter_supports_webkit():
+    css = (main.STATIC_DIRECTORY / 'muscle-monochrome.css').read_text(encoding='utf-8')
+
+    assert '-webkit-filter: grayscale(100%)' in css
+    assert 'filter: grayscale(100%)' in css
