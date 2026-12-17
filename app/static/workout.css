@@ -371,3 +371,15 @@
     animation: none;
   }
 }
+
+/* Keep the workout on the same uninterrupted linen surface. */
+.workout-clock {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--subtle);
+}
+.workout-focus .last-comparables { padding-inline: 0; }
+.workout-focus .effort-controls { padding-inline: 0; }
+.set-save-status[data-state="saved"] { color: #3d654b; }
+.workout-segments button[data-complete][aria-current="true"] { color: #fff; }

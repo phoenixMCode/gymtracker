@@ -1,27 +1,27 @@
 :root {
-  --canvas: #101010;
-  --panel: #202020;
-  --control: #333333;
-  --border: #606060;
-  --ink: #f5f5f5;
-  --subtle: #d4d4d4;
-  --muted: #ababab;
-  --volume-previous: #8b8b8b;
-  --action: #b81f32;
+  --canvas: #e6e5db;
+  --panel: #e6e5db;
+  --control: #d8d4c9;
+  --border: #a79a8e;
+  --ink: #40352f;
+  --subtle: #58483f;
+  --muted: #65564c;
+  --volume-previous: #806b60;
+  --action: #e21251;
   --on-action: #ffffff;
-  --accent: #f2596d;
-  --accent-text: #ff8695;
-  --accent-soft: #ffd1d6;
-  --accent-panel: #33191d;
-  --accent-border: #a74a56;
-  --accent-wash: rgba(242,89,109,.13);
-  --focus: #ffabb6;
-  --danger-panel: #422126;
-  --danger-text: #ffb6c0;
-  --shadow: #00000080;
-  --nav: rgba(16,16,16,.96);
+  --accent: #e21251;
+  --accent-text: #b5093c;
+  --accent-soft: #b5093c;
+  --accent-panel: #e6e5db;
+  --accent-border: #c79a9e;
+  --accent-wash: rgba(226,18,81,.08);
+  --focus: #b5093c;
+  --danger-panel: #efd8da;
+  --danger-text: #9d153b;
+  --shadow: rgba(128,107,96,.12);
+  --nav: rgba(230,229,219,.97);
 
-  color-scheme: dark;
+  color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   background: var(--canvas);
   color: var(--ink);
@@ -519,4 +519,40 @@ input[type=file] { font-size:.85rem; padding:.65rem; }
   .muscle-recency-toggle { display: none; }
   .muscle-recency-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 3vw, 1.5rem); align-items: start; }
   .muscle-recency-view { display: block; max-width: 24rem; }
+}
+
+/* Open linen surfaces: hierarchy comes from spacing and typography. */
+.shell .card,
+.shell .card .card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 1.25rem 0;
+  margin-bottom: 1.25rem;
+}
+.shell .overview-summary .metric { margin: 0; }
+.shell .overview-workout { color: var(--ink); }
+.shell .page-header { margin-bottom: 1.5rem; }
+.shell h1 { letter-spacing: -.035em; }
+.shell h2 { letter-spacing: -.02em; }
+.shell a:not(.button-link):not(.workout-return) {
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+}
+.shell a.button-link { border: 0; }
+.resume-workout-bar {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--canvas);
+}
+.tabs .workout-tab { box-shadow: none; border: 0; }
+.shell .split-reference,
+.shell .effort-controls,
+.shell .last-comparables {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
