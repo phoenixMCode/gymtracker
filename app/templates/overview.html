@@ -1,7 +1,7 @@
 {% extends 'layout.html' %}
 {% block content %}
 <header class="page-header"><div><p class="eyebrow">Your training at a glance</p><h1>Overview</h1></div><a href="/program">Program</a></header>
-<section class="card muscle-recency" data-muscle-recency="{{ muscle_coverage|tojson|forceescape }}" aria-labelledby="muscle-recency-title">
+<section class="card muscle-recency" data-muscle-recency="{{ muscle_coverage|tojson|forceescape }}" data-region-axes="{{ muscle_region_axes|tojson|forceescape }}" aria-labelledby="muscle-recency-title">
     <header class="muscle-recency-header"><h2 id="muscle-recency-title">Volumetric Coverage</h2></header>
     <div class="muscle-recency-toggle" role="group" aria-label="Anatomy view">
         <button type="button" data-muscle-view="front" aria-pressed="true">Front</button>
@@ -10,15 +10,19 @@
     <div class="muscle-recency-figures">
         <figure class="muscle-recency-view" data-muscle-figure="front" data-active="true">
             <div class="muscle-recency-art">
-                <img class="muscle-base-art" src="/static/muscles-front.png?v={{ asset_version }}" alt="">
-                {% include 'muscle-overlay-front.html' %}
+                <div class="muscle-recency-stage">
+                    <img class="muscle-base-art" src="/static/muscles-front.png?v={{ asset_version }}" alt="">
+                    {% include 'muscle-overlay-front.html' %}
+                </div>
             </div>
             <figcaption>Front</figcaption>
         </figure>
         <figure class="muscle-recency-view" data-muscle-figure="back" data-active="false">
             <div class="muscle-recency-art">
-                <img class="muscle-base-art" src="/static/muscles-back.png?v={{ asset_version }}" alt="">
-                {% include 'muscle-overlay-back.html' %}
+                <div class="muscle-recency-stage">
+                    <img class="muscle-base-art" src="/static/muscles-back.png?v={{ asset_version }}" alt="">
+                    {% include 'muscle-overlay-back.html' %}
+                </div>
             </div>
             <figcaption>Back</figcaption>
         </figure>

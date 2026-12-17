@@ -84,3 +84,6 @@ def test_overview_places_inline_muscle_views_before_stats_and_keeps_mobile_contr
     assert 'data-muscle-view="back"' in response.text
     assert 'data-muscle="chest"' in response.text
     assert 'class="muscle-base-art"' in response.text
+    assert 'viewBox="0 0 360 480"' in response.text
+    assert 'viewBox="360 0 360 480"' in response.text
+    assert 'data-region-axes=' in response.text

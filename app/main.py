@@ -42,6 +42,12 @@ from app.ollama import chat, propose_json
 settings = get_settings()
 APP_DIRECTORY = Path(__file__).resolve().parent
 STATIC_DIRECTORY = APP_DIRECTORY / 'static'
+MUSCLE_REGION_AXES = {
+    view: region['mirrorAxisX']
+    for view, region in json.loads(
+        (STATIC_DIRECTORY / 'muscle-regions.json').read_text(encoding='utf-8')
+    ).items()
+}
 
 
 def static_asset_version():
@@ -1065,6 +1071,7 @@ def overview(request: Request) -> HTMLResponse:
         "page_title": "Overview", "snapshot":snapshot, "review":review, "featured":featured,
         "split_plan": split_plan, "summary": summary, "weight_history": weight_history,
         "volume_wheel": volume_wheel, "muscle_coverage": muscle_coverage,
+        "muscle_region_axes": MUSCLE_REGION_AXES,
         "next_workout": next_workout,
         "calendar_warning": calendar_warning, "csrf_token": token,
     })

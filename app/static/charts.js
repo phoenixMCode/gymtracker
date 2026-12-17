@@ -169,8 +169,18 @@ function initMuscleRecency() {
     boundMuscleRecency.add(section);
 
     const recency = JSON.parse(section.dataset.muscleRecency);
+    const regionAxes = JSON.parse(section.dataset.regionAxes);
     const detail = section.querySelector('[data-muscle-detail]');
     const views = Array.from(section.querySelectorAll('[data-muscle-figure]'));
+    views.forEach(figure => {
+      const stage = figure.querySelector('.muscle-recency-stage');
+      const svg = stage.querySelector('svg');
+      const viewBox = svg.viewBox.baseVal;
+      const axis = regionAxes[figure.dataset.muscleFigure];
+      if (!Number.isFinite(axis)) throw new Error(`Missing axis for ${figure.dataset.muscleFigure} muscle view`);
+      const shift = (viewBox.x + viewBox.width / 2 - axis) / viewBox.width * 100;
+      stage.style.transform = `translateX(${shift}%)`;
+    });
     const selectView = name => {
       views.forEach(view => {
         const active = view.dataset.muscleFigure === name;
@@ -201,7 +211,7 @@ function initMuscleRecency() {
       detail.replaceChildren(title, description);
       region.focus();
     };
-    section.querySelectorAll('.muscle-recency-art > svg').forEach(svg => {
+    section.querySelectorAll('.muscle-recency-stage > svg').forEach(svg => {
       svg.setAttribute('role', 'presentation');
       svg.removeAttribute('aria-label');
       svg.querySelectorAll('[data-muscle]').forEach(region => {
@@ -215,8 +225,6 @@ function initMuscleRecency() {
         region.dataset.group = groupName;
         region.style.fill = entry.color;
         region.style.fillOpacity = '.5';
-        region.style.stroke = '#fff';
-        region.style.strokeWidth = '.65';
         region.setAttribute('role', 'button');
         region.setAttribute('tabindex', '0');
         region.setAttribute('aria-pressed', 'false');
@@ -226,11 +234,9 @@ function initMuscleRecency() {
         Array.from(region.querySelectorAll('path')).forEach(path => {
           const hitTarget = path.cloneNode(false);
           hitTarget.setAttribute('class', 'muscle-hit-target');
-          hitTarget.setAttribute('fill', 'none');
-          hitTarget.setAttribute('stroke', 'transparent');
-          hitTarget.setAttribute('stroke-width', '8');
-          hitTarget.setAttribute('vector-effect', 'non-scaling-stroke');
-          hitTarget.setAttribute('pointer-events', 'stroke');
+          hitTarget.setAttribute('fill', 'transparent');
+          hitTarget.setAttribute('stroke', 'none');
+          hitTarget.setAttribute('pointer-events', 'fill');
           hitTarget.setAttribute('aria-hidden', 'true');
           region.append(hitTarget);
         });

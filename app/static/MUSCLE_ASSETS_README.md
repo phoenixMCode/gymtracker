@@ -11,3 +11,7 @@ Reference: “Muscles front and back.svg” by OpenStax, Tomáš Kebert and umim
 ## Monochrome base art
 
 Include muscle-monochrome.css and apply the muscle-base-art class to the PNG image element only. Keep the coloured SVG overlay in a separate, unfiltered layer. The PNG geometry and alpha stay unchanged, so all existing overlay coordinates still line up as before. Open muscles-monochrome-preview.svg in a browser for a standalone grayscale preview.
+
+## Traced overlays v2
+
+The v2 front and back paths are traced against these unchanged base images. Keep the SVG paths and the `regions` entries in muscle-regions.json together; preserve both viewBoxes, especially the back origin at x=360. Center the body using `mirrorAxisX` by translating the base and overlay in the same stage. Keep the visible paths stroke-free; any expanded hit area must be a separate, transparent target.
