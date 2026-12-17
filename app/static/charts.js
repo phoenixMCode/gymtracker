@@ -254,6 +254,49 @@ function initMuscleRecency() {
 document.addEventListener('DOMContentLoaded', initMuscleRecency);
 document.addEventListener('app:navigated', initMuscleRecency);
 
+const loadOverviewHeavy = () => {
+  if (location.pathname !== '/overview') return;
+  const target = document.getElementById('overview-heavy-content');
+  if (!target || target.dataset.loaded === 'true' || target.overviewRequest) return;
+  target.overviewRequest = true;
+  target.dataset.loading = 'true';
+  target.setAttribute('aria-busy', 'true');
+
+  const request = () => fetch('/overview/heavy', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {'X-App-Navigation':'1'}
+  }).then(response => {
+    if (new URL(response.url, location.origin).pathname === '/login') {
+      location.assign('/login');
+      throw new Error('Login required');
+    }
+    if (!response.ok) throw new Error(`Overview details request failed: ${response.status}`);
+    return response.text();
+  }).then(html => {
+    if (location.pathname !== '/overview' || !target.isConnected) return;
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    const fragment = parsed.getElementById('overview-heavy-content');
+    if (!fragment) throw new Error('Overview response has no heavy content fragment');
+    target.replaceChildren(...Array.from(fragment.childNodes).map(node => document.importNode(node, true)));
+    target.dataset.loaded = 'true';
+    target.removeAttribute('aria-busy');
+    document.dispatchEvent(new CustomEvent('app:navigated'));
+  }).catch(error => {
+    if (error.message === 'Login required') return;
+    target.dataset.loading = 'false';
+    target.removeAttribute('aria-busy');
+    target.innerHTML = '<p class="muted overview-loading">Training details could not be loaded.</p>';
+  }).finally(() => {
+    target.overviewRequest = false;
+    target.dataset.loading = 'false';
+  });
+
+  requestAnimationFrame(() => requestAnimationFrame(request));
+};
+document.addEventListener('DOMContentLoaded', loadOverviewHeavy);
+document.addEventListener('app:navigated', loadOverviewHeavy);
+
 const boundExerciseSearches = new WeakSet();
 
 function initExerciseSearch() {
@@ -292,14 +335,16 @@ document.addEventListener('app:navigated', initExerciseSearch);
 
 (() => {
   const shellCache = new Map();
+  const boundTabLinks = new WeakSet();
   const pageKey = url => `${new URL(url, location.origin).pathname}${new URL(url, location.origin).search}`;
 
   function cacheCurrent() {
     const shell = document.querySelector('main.shell');
-    if (!shell) return;
+    if (!shell || shell.hasAttribute('data-workout-session-id')) return;
     shellCache.set(pageKey(location.href), {
       main: shell.outerHTML,
       nav: document.querySelector('nav.tabs')?.outerHTML,
+      resume: document.querySelector('.resume-workout-bar')?.outerHTML,
       account: document.querySelector('.account-toolbar')?.outerHTML,
       title: document.title,
       scripts: Array.from(document.querySelectorAll('script')).filter(script => !script.src).map(script => script.textContent),
@@ -325,6 +370,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
         const state = {
           main: parsed.querySelector('main.shell')?.outerHTML,
           nav: parsed.querySelector('nav.tabs')?.outerHTML,
+          resume: parsed.querySelector('.resume-workout-bar')?.outerHTML,
           account: parsed.querySelector('.account-toolbar')?.outerHTML,
           title: parsed.querySelector('title')?.textContent || document.title,
           scripts: Array.from(parsed.querySelectorAll('script')).filter(script => !script.src).map(script => script.textContent),
@@ -368,6 +414,15 @@ document.addEventListener('app:navigated', initExerciseSearch);
       if (currentNav) currentNav.replaceWith(navTemplate.content.firstElementChild);
       else document.body.insertBefore(navTemplate.content.firstElementChild, document.querySelector('main.shell'));
     }
+    const currentResume = document.querySelector('.resume-workout-bar');
+    if (state.resume) {
+      const resumeTemplate = document.createElement('template');
+      resumeTemplate.innerHTML = state.resume;
+      if (currentResume) currentResume.replaceWith(resumeTemplate.content.firstElementChild);
+      else document.body.insertBefore(resumeTemplate.content.firstElementChild, document.querySelector('main.shell'));
+    } else if (currentResume) {
+      currentResume.remove();
+    }
     document.title = state.title;
     executeScripts(state.scripts);
     document.dispatchEvent(new CustomEvent('app:navigated'));
@@ -379,8 +434,8 @@ document.addEventListener('app:navigated', initExerciseSearch);
       if (cacheCurrentPage) cacheCurrent();
       document.body.setAttribute('aria-busy', 'true');
       const state = await preparePage(url);
-      restoreState(state);
       if (push) history.pushState({appNavigation:true}, '', url);
+      restoreState(state);
       window.scrollTo({top:0, behavior:'auto'});
     } catch (error) {
       if (error.message !== 'Login required') location.assign(url);
@@ -391,8 +446,8 @@ document.addEventListener('app:navigated', initExerciseSearch);
 
   function bindTabLinks() {
     document.querySelectorAll('nav.tabs a').forEach(link => {
-      if (link.dataset.appNavigation === 'bound') return;
-      link.dataset.appNavigation = 'bound';
+      if (boundTabLinks.has(link)) return;
+      boundTabLinks.add(link);
       const prefetch = () => {
         if (pageKey(link.href) !== pageKey(location.href)) preparePage(link.href).catch(() => {});
       };
@@ -411,6 +466,10 @@ document.addEventListener('app:navigated', initExerciseSearch);
   cacheCurrent();
   bindTabLinks();
   window.addEventListener('popstate', () => {
+    if (new URL(location.href).searchParams.has('session_id')) {
+      location.reload();
+      return;
+    }
     const state = shellCache.get(pageKey(location.href));
     if (state) {
       restoreState(state);

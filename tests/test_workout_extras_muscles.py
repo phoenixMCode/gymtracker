@@ -18,21 +18,31 @@ def test_extra_exercise_is_session_only_and_survives_resume():
             extra=add_exercise(db,'Cable Crunch','lb')['id']
             day=db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()[0]
             split_before=[tuple(r) for r in db.execute('SELECT * FROM template_exercises')]
-        client.get(f'/?split_day_id={day}')
+        started = client.post(
+            '/workouts/start',
+            data={'csrf_token': token, 'split_day_id': day},
+            follow_redirects=False,
+        )
+        assert started.status_code == 303
         with connect(main.settings.database_path) as db:
             session_id=db.execute('SELECT id FROM sessions').fetchone()[0]
         url=f'/sessions/{session_id}/exercises'
         assert client.post(url,data={'csrf_token':'bad','exercise_id':extra}).status_code==403
         for _ in range(2):
             response=client.post(url,data={'csrf_token':token,'exercise_id':extra})
-            assert response.status_code==200 and f'option value="{extra}"' in response.text
+            assert response.status_code==200 and f'data-exercise-card data-exercise-id="{extra}"' in response.text
             assert 'data-extra="true"' in response.text
         client.post('/sets',data=dict(csrf_token=token,session_id=session_id,exercise_id=extra,reps=10,load=50,units='lb',idempotency_key='extra-set'))
         client.post(f'/sessions/{session_id}/complete',data={'csrf_token':token})
         assert client.post(url,data={'csrf_token':token,'exercise_id':extra}).status_code==422
         # Starting the next workout does not inherit extra membership.
-        html=client.get(f'/?split_day_id={day}').text
-        assert f'option value="{extra}" data-target=' not in html
+        started = client.post(
+            '/workouts/start',
+            data={'csrf_token': token, 'split_day_id': day},
+            follow_redirects=False,
+        )
+        html=client.get(started.headers['location']).text
+        assert f'data-exercise-card data-exercise-id="{extra}"' not in html
         client.post(f'/sessions/{session_id}/reopen',data={'csrf_token':token})
         assert 'data-extra="true"' in client.get(f'/?session_id={session_id}').text
         with connect(main.settings.database_path) as db:

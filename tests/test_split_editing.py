@@ -36,10 +36,15 @@ def test_edit_split_links_and_save_return_to_open_day():
 
     import app.main as main
     client = TestClient(main.app)
-    for source in ("/", "/overview"):
-        response = client.get(source)
-        assert response.status_code == 200
-        assert 'href="/program#edit-split">Edit split</a>' in response.text
+    picker = client.get("/")
+    overview = client.get("/overview")
+    overview_details = client.get("/overview/heavy")
+    assert picker.status_code == 200
+    assert overview.status_code == 200
+    assert overview_details.status_code == 200
+    assert 'href="/program#edit-split">Edit split</a>' in picker.text
+    assert 'href="/program">Program</a>' in overview.text
+    assert 'href="/program#edit-split">Edit split</a>' in overview_details.text
 
     program = client.get("/program")
     assert 'id="edit-split"' in program.text

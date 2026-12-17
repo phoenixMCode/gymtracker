@@ -81,27 +81,33 @@ def test_new_screens_and_set_attachment_validation():
             assert response.status_code==200
             assert 'workout-tab' in response.text
         overview=client.get('/overview').text
-        assert 'id="overview-stats"' in overview
-        assert 'data-overview-slide="Training consistency"' in overview
-        assert 'data-overview-slide="Muscle volume"' in overview
-        assert 'data-overview-slide="Recent win"' in overview
-        assert overview.index('data-overview-slide="Training consistency"') < overview.index('data-overview-slide="Muscle volume"')
-        assert 'Slide 1 of' not in overview
-        assert 'class="overview-deck-status visually-hidden"' in overview
-        assert '<details class="muscle-volume-categories">' in overview
-        assert '<summary>Muscle groups</summary>' in overview
-        assert '<details class="overview-slide-explanation">' in overview
-        assert 'data-collapse-readout="true"' in overview
-        assert 'class="overview-slide-explanation" open' not in overview
-        assert 'class="muscle-volume-categories" open' not in overview
-        assert 'data-overview-previous' in overview and 'data-overview-next' in overview
-        assert 'aria-label="Previous statistic"' in overview and 'aria-label="Next statistic"' in overview
-        assert 'data-overview-toggle' not in overview and 'data-overview-slide-button' not in overview
-        assert 'automatic slide rotation' not in overview.lower()
-        assert overview.index('overview-workout') < overview.index('overview-deck') < overview.index('Last 14 days')
+        assert 'data-muscle-recency=' in overview
+        assert 'aria-label="Training summary"' in overview
+        assert 'id="overview-heavy-content"' in overview
+        assert 'id="overview-stats"' not in overview
+        heavy=client.get('/overview/heavy').text
+        assert 'id="overview-heavy-content"' in heavy
+        assert 'id="overview-stats"' in heavy
+        assert 'data-overview-slide="Training consistency"' in heavy
+        assert 'data-overview-slide="Muscle volume"' in heavy
+        assert 'data-overview-slide="Recent win"' in heavy
+        assert heavy.index('data-overview-slide="Training consistency"') < heavy.index('data-overview-slide="Muscle volume"')
+        assert 'Slide 1 of' not in heavy
+        assert 'class="overview-deck-status visually-hidden"' in heavy
+        assert '<details class="muscle-volume-categories">' in heavy
+        assert '<summary>Muscle groups</summary>' in heavy
+        assert '<details class="overview-slide-explanation">' in heavy
+        assert 'data-collapse-readout="true"' in heavy
+        assert 'class="overview-slide-explanation" open' not in heavy
+        assert 'class="muscle-volume-categories" open' not in heavy
+        assert 'data-overview-previous' in heavy and 'data-overview-next' in heavy
+        assert 'aria-label="Previous statistic"' in heavy and 'aria-label="Next statistic"' in heavy
+        assert 'data-overview-toggle' not in heavy and 'data-overview-slide-button' not in heavy
+        assert 'automatic slide rotation' not in heavy.lower()
+        assert 'id="weekly-review"' in heavy
         overview_nav=overview.split('<nav class="tabs"',1)[1].split('</nav>',1)[0]
         assert overview_nav.index('href="/overview"') < overview_nav.index('href="/progress"') < overview_nav.index('href="/"') < overview_nav.index('href="/calendar"') < overview_nav.index('href="/account"')
-        assert 'Open workout calendar' in client.get('/overview').text
+        assert 'Open workout calendar' in heavy
         assert client.get(f'/progress?exercise_id={eid}&metric=bad').status_code==422
         files={'file':('clip.mp4',b'fake-video','video/mp4')}
         assert client.post('/videos',data={'csrf_token':token},files=files).status_code==422
@@ -149,11 +155,16 @@ def test_exercise_search_controls_cover_workout_program_and_coaching_pickers():
         with connect(main.settings.database_path) as db:
             day_id = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()['id']
 
-        today = client.get(f'/?split_day_id={day_id}').text
+        started = client.post(
+            '/workouts/start',
+            data={'csrf_token': client.cookies['csrf_token'], 'split_day_id': day_id},
+            follow_redirects=False,
+        )
+        today = client.get(started.headers['location']).text
         program = client.get('/program').text
         coaching = client.get('/coaching').text
 
-        assert 'aria-controls="exercise_id"' in today
+        assert 'id="extra-exercise-search"' in today
         assert 'aria-controls="template_exercise"' in program
         assert 'aria-controls="coaching-proposal-exercise"' in coaching
         assert 'aria-controls="coaching-chat-exercise"' in coaching

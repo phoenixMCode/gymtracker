@@ -39,12 +39,15 @@ def test_render_configuration_requires_tls_and_uses_service_origin(monkeypatch):
 
 
 def test_all_private_routes_require_login(cloud_client):
-    for path in ['/', '/history', '/export/workout-history', '/videos/1/file', '/coaching/chat']:
+    for path in ['/', '/overview', '/overview/heavy', '/history', '/export/workout-history', '/videos/1/file', '/coaching/chat']:
         result = cloud_client.get(path)
         assert result.status_code == 303 and result.headers['location'] == '/login'
         assert result.headers['cache-control'] == 'no-store'
     assert cloud_client.get('/health').status_code == 200
     assert cloud_client.post('/body-weight', data={'weight': 80}).status_code == 303
+    for path in ['/workouts/start', '/workouts/empty', '/sets', '/sets/edit']:
+        response = cloud_client.post(path, data={})
+        assert response.status_code == 303 and response.headers['location'] == '/login'
 
 
 def test_only_currently_versioned_static_assets_get_immutable_cache(cloud_client):

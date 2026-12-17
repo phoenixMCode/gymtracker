@@ -1,0 +1,139 @@
+<div id="overview-heavy-content">
+<section class="card overview-deck" id="overview-stats" data-overview-deck aria-label="Visual training statistics" aria-roledescription="carousel">
+    <header class="overview-deck-header"><h2>Visual training stats</h2></header>
+    <div class="overview-deck-stage">
+        <button class="overview-deck-arrow" type="button" data-overview-previous aria-label="Previous statistic" aria-controls="overview-deck-slides">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <div class="overview-deck-content">
+            <p class="overview-deck-status visually-hidden" data-overview-status aria-live="polite">Training consistency</p>
+            <div id="overview-deck-slides">
+                <article class="overview-slide" data-overview-slide="Training consistency" aria-roledescription="slide">
+                    <div class="overview-slide-main">
+                        <h3>Training consistency</h3>
+                        {% set training_days = snapshot.daily|selectattr('value','gt',0)|list|length %}
+                        <div class="consistency-summary">
+                            <strong>{{ training_days }}</strong><span>days trained</span>
+                        </div>
+                        <div class="line-chart" data-label="Working sets" data-units="sets" data-zero="true" data-collapse-readout="true" data-points="{{ snapshot.daily|tojson|forceescape }}"></div>
+                    </div>
+                    <details class="overview-slide-explanation">
+                        <summary>About training consistency</summary>
+                        <p class="muted">Working sets by day over the last 14 days: {{ snapshot.sessions }} workouts and {{ snapshot.sets }} working sets. This shows when you trained, not workout quality or recovery.</p>
+                    </details>
+                </article>
+                <article class="overview-slide" data-overview-slide="Muscle volume" aria-roledescription="slide" hidden>
+                    <div class="overview-slide-main">
+                        <h3>Muscle volume</h3>
+                        {% if volume_wheel.groups %}
+                        <div class="muscle-volume-visual">
+                            <div class="muscle-wheel" data-values="{{ volume_wheel.groups|tojson|forceescape }}" role="img" aria-label="Primary muscle group working sets, {{ volume_wheel.start }} to {{ volume_wheel.end }}"></div>
+                            <details class="muscle-volume-categories">
+                                <summary>Muscle groups</summary>
+                                <div class="muscle-wheel-legend">
+                                    {% for category in volume_wheel.categories %}
+                                    <details class="muscle-wheel-category">
+                                        <summary><strong>{{ category.name }}</strong><span>{{ category.sets }} sets · {{ '%.0f'|format(category.share * 100) }}%</span></summary>
+                                        {% if category.groups %}
+                                        <ul>{% for group in category.groups %}<li data-wheel-index="{{ group.wheel_index }}"><span aria-hidden="true"></span><strong>{{ group.name }}</strong><span>{{ group.sets }} sets · {{ '%.0f'|format(group.share * 100) }}%</span></li>{% endfor %}</ul>
+                                        {% else %}<p class="muted">No sets logged in this category.</p>{% endif %}
+                                    </details>
+                                    {% endfor %}
+                                </div>
+                            </details>
+                        </div>
+                        {% else %}<p class="empty-state">Log working sets and review primary muscle targets in Program to see this chart.</p>{% endif %}
+                    </div>
+                    <details class="overview-slide-explanation">
+                        <summary>About muscle volume</summary>
+                        <p class="muted">Primary-target working sets over the last 30 days. A set may count toward multiple targets.</p>
+                    </details>
+                </article>
+                <article class="overview-slide" data-overview-slide="Recent win" aria-roledescription="slide" hidden>
+                    <div class="overview-slide-main">
+                        <h3>Recent win</h3>
+                        {% if summary.recent_win %}
+                        <div class="recent-win-spotlight">
+                            <p class="recent-win-exercise">{{ summary.recent_win.display_name }}</p>
+                            <div class="recent-win-metrics">
+                                <div><strong>{{ summary.recent_win.reps|int }}</strong><span>reps</span></div>
+                                <div><strong>{{ '%g'|format(summary.recent_win.load) }}</strong><span>{{ summary.recent_win.units }}</span></div>
+                            </div>
+                        </div>
+                        {% if featured and featured.id == summary.recent_win.exercise_id and featured.chart.points %}
+                        <div class="line-chart" data-label="Estimated 1RM" data-units="{{ featured.chart.units }}" data-collapse-readout="true" data-points="{{ featured.chart.points|tojson|forceescape }}"></div>
+                        {% endif %}
+                        {% else %}<p class="empty-state">Log a working set to see your most recent lift here.</p>{% endif %}
+                    </div>
+                    {% if summary.recent_win %}
+                    <details class="overview-slide-explanation">
+                        <summary>About this win</summary>
+                        <p class="muted">Latest logged working set · {{ summary.recent_win.completed_at[:10] }}. Trend shows estimated 1RM when enough history is available.</p>
+                        <a href="/progress?exercise_id={{ summary.recent_win.exercise_id }}">Explore this lift</a>
+                    </details>
+                    {% else %}
+                    <details class="overview-slide-explanation">
+                        <summary>About recent wins</summary>
+                        <p class="muted">Log a working set to start tracking your recent lifts.</p>
+                    </details>
+                    {% endif %}
+                </article>
+            </div>
+        </div>
+        <button class="overview-deck-arrow" type="button" data-overview-next aria-label="Next statistic" aria-controls="overview-deck-slides">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+    </div>
+</section>
+<p class="eyebrow">Last 14 days &middot; {{ snapshot.start }} to {{ snapshot.end }}</p>
+<section class="metric-grid" aria-label="Last 14 days summary">
+    <article class="card metric"><small>Workouts logged</small><strong>{{ snapshot.sessions }}</strong><span>With working sets</span></article>
+    <article class="card metric"><small>Working sets</small><strong>{{ snapshot.sets }}</strong><span>Excludes warm-ups</span></article>
+    <article class="card metric"><small>Logged volume</small><strong>{{ '{:,}'.format(snapshot.volume) }}</strong><span>lb &times; reps{% if snapshot.unknown_load %} &middot; {{ snapshot.unknown_load }} sets without comparable load excluded{% endif %}</span></article>
+    <article class="card metric"><small>Muscle groups covered</small><strong>{{ snapshot.muscles|selectattr('total','gt',0)|list|length }}</strong><span>From your exercise tags</span></article>
+</section>
+<section class="card next-workout-card"><h2>Next workout</h2>{% if next_workout %}<p><strong>{{ next_workout.day_name }}</strong> · {{ next_workout.planned_date }}</p><a href="/?split_day_id={{ next_workout.split_day_id }}#log-set">Open recommended workout</a>{% elif calendar_warning %}<p class="muted">{{ calendar_warning }}</p>{% endif %}<p><a href="/calendar">Open workout calendar</a></p></section>
+<details class="card" id="weekly-review"><summary><span class="eyebrow">Weekly coach review &middot; {{ review.week }}</span><strong>{{ review.headline }}</strong></summary><ul class="focus-list">{% for focus in review.focuses %}<li>{{ focus }}</li>{% endfor %}</ul><p class="muted chart-note">Based on logged workouts from {{ review.start }} to {{ review.end }}. Your next review appears when you open Overview on or after {{ review.next_due }}. This is a data-based review, not a change to your program.</p></details>
+<details class="card" id="muscle-volume"><summary>Muscle coverage details</summary><p class="muted">Primary-target sets over the last two weeks. Supporting work is listed separately.</p>
+{% if snapshot.muscles %}
+<div class="volume-legend"><span>Previous 7 days</span><span>Recent 7 days</span></div>
+{% set maximum = snapshot.muscles|map(attribute='total')|max %}
+{% for muscle in snapshot.muscles %}<div class="volume-row"><div class="section-heading"><strong>{{ muscle.name }}</strong><span>{{ muscle.total }} primary sets</span></div><div class="volume-track" role="img" aria-label="{{ muscle.name }}: {{ muscle.previous }} primary sets previous week, {{ muscle.recent }} primary sets recent week"><span class="volume-previous" style="width:{{ muscle.previous / (maximum or 1) * 100 }}%"></span><span class="volume-recent" style="width:{{ muscle.recent / (maximum or 1) * 100 }}%"></span></div><small>{{ muscle.previous }} previous &rarr; {{ muscle.recent }} recent &middot; {{ muscle.supporting }} supporting sets{% if not muscle.targeted %} &middot; Supporting role only in your current data{% endif %}</small></div>{% endfor %}
+{% else %}<p class="empty-state">Add muscle tags in Program to see coverage.</p>{% endif %}
+<p class="muted chart-note">Counts work, drop and failure sets once per primary muscle group. Assisting and stabilizing muscles receive separate supporting counts, not extra primary credit. These are approximate exercise roles, not measured muscle stimulus; explosive lifts and different techniques are not equal training doses. Lower coverage is a planning cue, not proof of insufficient volume.</p>
+{% if snapshot.unreviewed_roles %}<p class="muted chart-note">{{ snapshot.unreviewed_roles }} logged exercise(s) still use tags without reviewed primary/supporting roles.</p>{% endif %}
+{% if snapshot.untagged or snapshot.untagged_plan %}<details><summary>Coverage gaps</summary><p>{{ snapshot.untagged_plan }} exercises in your active split have no recognized muscle tags.</p>{% if snapshot.untagged %}<p>Recent untagged exercises: {{ snapshot.untagged|join(', ') }}.</p>{% endif %}<a href="/program#library">Review exercise tags</a></details>{% endif %}
+</details>
+<details class="card" id="training-split"><summary>Your training split</summary>
+{% for plan in split_plan %}<details class="split-reference"><summary>{{ plan.day.day_name }}</summary><ol class="exercise-order">{% for item in plan.exercises %}<li><strong>{{ item.label or item.display_name }}</strong><p>{{ item.classification }} &middot; {% if item.target_sets is not none %}{{ item.target_sets }} sets{% if item.fixed_sets %} &middot; Fixed{% endif %}{% else %}Sets adjustable{% endif %}{% if item.target_reps_min %} &middot; {{ item.target_reps_min }}&ndash;{{ item.target_reps_max }} reps{% endif %}</p></li>{% endfor %}</ol><a href="/?split_day_id={{ plan.day.day_id }}#log-set">Open {{ plan.day.day_name }}</a></details>{% endfor %}<a class="button-link" href="/program#edit-split">Edit split</a></details>
+<details class="card"><summary>Goals</summary>
+    <form method="post" action="/goals">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="goal_title">Goal</label><input id="goal_title" name="title" maxlength="120" required placeholder="Bench press 100 kg">
+        <div class="field-grid">
+            <div><label for="goal_type">Type</label><select id="goal_type" name="goal_type"><option value="load">Load</option><option value="reps">Reps</option><option value="body_weight">Body weight</option><option value="volume">Volume</option></select></div>
+            <div><label for="goal_target">Target</label><input id="goal_target" name="target_value" type="number" inputmode="decimal" min="0" step="0.1" required></div>
+        </div>
+        <div class="field-grid">
+            <div><label for="goal_units">Units</label><input id="goal_units" name="units" maxlength="10" placeholder="kg"></div>
+            <div><label for="goal_target_at">Target date</label><input id="goal_target_at" name="target_at" type="date"></div>
+        </div>
+        <input type="hidden" name="starts_at" value="{{ snapshot.end }}">
+        <button class="primary" type="submit">Add goal</button>
+    </form>
+</details>
+<details class="card"><summary>Log body weight</summary>
+    <form method="post" action="/body-weight">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field-grid">
+            <div><label for="weight">Weight</label><input id="weight" name="weight" type="number" inputmode="decimal" min="1" step="0.1" required></div>
+            <div><label for="weight_units">Units</label><select id="weight_units" name="units"><option>kg</option><option>lb</option></select></div>
+        </div>
+        <label for="measured_at">Date</label><input id="measured_at" name="measured_at" type="date" required>
+        <button class="primary" type="submit">Save body weight</button>
+    </form>
+    {% if weight_history %}<div class="weight-list">{% for entry in weight_history[:8] %}<div><strong>{{ entry.weight }} {{ entry.units }}</strong><span>{{ entry.measured_at[:10] }}</span></div>{% endfor %}</div>{% endif %}
+</details>
+<p><a href="/history">Workout history</a></p>
+<p class="muted chart-note">Only workouts logged in this app are included. Unreviewed imported history remains separate.</p>
+</div>

@@ -19,15 +19,18 @@ def test_picker_does_not_start_or_resume_workouts():
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 0
             day = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()[0]
-        client.get(f'/?split_day_id={day}')
+        selected = client.get(f'/?split_day_id={day}')
+        assert selected.status_code == 200
+        assert 'Selected workout' in selected.text
+        assert 'Start Workout' in selected.text
         with connect(main.settings.database_path) as db:
-            before = [tuple(r) for r in db.execute('SELECT * FROM sessions')]
+            assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 0
         response = client.get('/')
         assert "What's today?" in response.text
         assert 'id="log-set"' not in response.text
-        assert 'Resume workout' not in response.text  # Empty auto-created sessions are not advertised as active.
+        assert 'Resume workout' not in response.text
         with connect(main.settings.database_path) as db:
-            assert before == [tuple(r) for r in db.execute('SELECT * FROM sessions')]
+            assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 0
 
 
 def test_selected_day_persists_through_logging_and_undo():
@@ -38,6 +41,15 @@ def test_selected_day_persists_through_logging_and_undo():
             exercise = db.execute('SELECT exercise_id FROM template_exercises WHERE split_day_id=? ORDER BY exercise_order', (day['id'],)).fetchone()[0]
         selected_url = f"/?split_day_id={day['id']}"
         assert day['day_name'] in client.get(selected_url).text
+        with connect(main.settings.database_path) as db:
+            assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 0
+        response = client.post(
+            '/workouts/start',
+            data={'csrf_token': client.cookies['csrf_token'], 'split_day_id': day['id']},
+            follow_redirects=False,
+        )
+        assert response.status_code == 303
+        assert response.headers['location'].startswith('/?session_id=')
         with connect(main.settings.database_path) as db:
             session = db.execute('SELECT * FROM sessions').fetchone()
             assert session['split_day_id'] == day['id']
@@ -56,6 +68,139 @@ def test_selected_day_persists_through_logging_and_undo():
         assert "What's today?" in client.get('/').text
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 1
+
+
+def test_start_requires_csrf_and_reuses_the_active_day_session():
+    with TestClient(main.app) as client:
+        client.get('/')
+        with connect(main.settings.database_path) as db:
+            day = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()['id']
+        data = {'csrf_token': client.cookies['csrf_token'], 'split_day_id': day}
+        assert client.post('/workouts/start', data={**data, 'csrf_token': 'bad'}).status_code == 403
+        first = client.post('/workouts/start', data=data, follow_redirects=False)
+        assert first.status_code == 303
+        first_location = first.headers['location']
+        first_session_id = int(first_location.split('session_id=')[1].split('#')[0])
+        active_page = client.get(first_location)
+        assert active_page.status_code == 200
+        assert 'class="resume-workout-bar"' not in active_page.text
+        picker = client.get('/')
+        assert 'class="resume-workout-bar"' in picker.text
+        assert f'href="{first_location}"' in picker.text
+        with connect(main.settings.database_path) as db:
+            started_at = db.execute('SELECT started_at FROM sessions WHERE id=?', (first_session_id,)).fetchone()[0]
+
+        client.get(f'/?split_day_id={day}')
+        second = client.post('/workouts/start', data=data, follow_redirects=False)
+        assert second.headers['location'] == first_location
+        with connect(main.settings.database_path) as db:
+            assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 1
+            assert db.execute('SELECT started_at FROM sessions WHERE id=?', (first_session_id,)).fetchone()[0] == started_at
+
+
+def test_async_set_save_reconciles_retries_and_rejects_key_reuse():
+    with TestClient(main.app) as client:
+        client.get('/')
+        token = client.cookies['csrf_token']
+        with connect(main.settings.database_path) as db:
+            day = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()[0]
+            exercise = db.execute(
+                'SELECT exercise_id FROM template_exercises WHERE split_day_id=? ORDER BY exercise_order LIMIT 1',
+                (day,),
+            ).fetchone()[0]
+        start = client.post(
+            '/workouts/start',
+            data={'csrf_token': token, 'split_day_id': day},
+            follow_redirects=False,
+        )
+        session_id = int(start.headers['location'].split('session_id=')[1].split('#')[0])
+        active_page = client.get(start.headers['location'])
+        assert active_page.status_code == 200
+        assert 'data-set-management hidden' in active_page.text
+        assert 'data-edit-form' in active_page.text
+        assert 'data-undo-form' in active_page.text
+        payload = {
+            'csrf_token': token,
+            'session_id': session_id,
+            'exercise_id': exercise,
+            'reps': 5,
+            'load': 50,
+            'units': 'lb',
+            'set_kind': 'work',
+            'idempotency_key': 'async-save-retry',
+        }
+        headers = {'accept': 'application/json'}
+        saved = client.post('/sets', data=payload, headers=headers)
+        assert saved.status_code == 201
+        saved_set_id = saved.json()['set']['id']
+        retry = client.post('/sets', data=payload, headers=headers)
+        assert retry.status_code == 200
+        assert retry.json()['created'] is False
+        assert retry.json()['set']['id'] == saved_set_id
+        changed_payload = {**payload, 'reps': 6}
+        assert client.post('/sets', data=changed_payload, headers=headers).status_code == 409
+        invalid_payload = {**payload, 'idempotency_key': 'invalid-units', 'units': 'stone'}
+        assert client.post('/sets', data=invalid_payload, headers=headers).status_code == 422
+        assert client.post('/sets', data={**payload, 'csrf_token': 'bad'}, headers=headers).status_code == 403
+        with connect(main.settings.database_path) as db:
+            assert db.execute('SELECT COUNT(*) FROM performed_sets WHERE session_id=?', (session_id,)).fetchone()[0] == 1
+
+        # A key is scoped to its workout, and undo must not let a retry recreate a set.
+        other = client.post('/workouts/empty', data={'csrf_token': token}, follow_redirects=False)
+        other_id = int(other.headers['location'].split('session_id=')[1].split('#')[0])
+        other_save = client.post('/sets', data={**payload, 'session_id': other_id}, headers=headers)
+        assert other_save.status_code == 201
+        assert other_save.json()['set']['id'] != saved_set_id
+        client.post('/sets/undo', data={'csrf_token': token, 'session_id': session_id})
+        assert client.post('/sets', data=payload, headers=headers).status_code == 409
+        with connect(main.settings.database_path) as db:
+            assert db.execute('SELECT COUNT(*) FROM performed_sets WHERE session_id=?', (session_id,)).fetchone()[0] == 1
+            assert db.execute('SELECT deleted_at FROM performed_sets WHERE id=?', (saved_set_id,)).fetchone()[0]
+
+
+def test_active_set_edit_checks_csrf_units_and_preserves_timestamp():
+    with TestClient(main.app) as client:
+        client.get('/')
+        token = client.cookies['csrf_token']
+        with connect(main.settings.database_path) as db:
+            day = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()[0]
+            exercise = db.execute(
+                'SELECT exercise_id FROM template_exercises WHERE split_day_id=? ORDER BY exercise_order LIMIT 1',
+                (day,),
+            ).fetchone()[0]
+        start = client.post(
+            '/workouts/start',
+            data={'csrf_token': token, 'split_day_id': day},
+            follow_redirects=False,
+        )
+        session_id = int(start.headers['location'].split('session_id=')[1].split('#')[0])
+        client.post('/sets', data={
+            'csrf_token': token, 'session_id': session_id, 'exercise_id': exercise,
+            'reps': 5, 'load': 40, 'units': 'kg', 'idempotency_key': 'edit-route-test',
+        })
+        with connect(main.settings.database_path) as db:
+            original = db.execute(
+                'SELECT id,completed_at FROM performed_sets WHERE session_id=?',
+                (session_id,),
+            ).fetchone()
+        payload = {'csrf_token': token, 'session_id': session_id, 'reps': 7, 'load': 42.5, 'units': 'lb'}
+        assert client.post('/sets/edit', data={**payload, 'csrf_token': 'bad'}).status_code == 403
+        assert client.post('/sets/edit', data={**payload, 'units': 'stone'}).status_code == 422
+        assert client.post('/sets/edit', data={**payload, 'load': -1}).status_code == 422
+        edited = client.post('/sets/edit', data=payload, follow_redirects=False)
+        assert edited.status_code == 303
+        assert edited.headers['location'] == f'/?session_id={session_id}#log-set'
+        with connect(main.settings.database_path) as db:
+            saved = db.execute(
+                'SELECT id,reps,load,units,completed_at FROM performed_sets WHERE session_id=?',
+                (session_id,),
+            ).fetchone()
+            assert (saved['id'], saved['reps'], saved['load'], saved['units']) == (
+                original['id'], 7, 42.5, 'lb',
+            )
+            assert saved['completed_at'] == original['completed_at']
+        client.post(f'/sessions/{session_id}/complete', data={'csrf_token': token})
+        assert client.post('/sets/edit', data=payload).status_code == 404
 
 
 def test_workout_landing_recommendation_tracks_calendar_moves(monkeypatch):
@@ -89,7 +234,8 @@ def test_workout_landing_recommendation_tracks_calendar_moves(monkeypatch):
 
         page = client.get('/')
         assert '<h2 id="today-plan-heading">Shoulders &amp; Arms</h2>' in page.text
-        assert "Start today's workout" in page.text
+        assert "Start Workout" in page.text
+        assert 'action="/workouts/start"' in page.text
         assert 'href="/calendar"' in page.text
 
         with connect(main.settings.database_path) as db, transaction(db):
@@ -159,6 +305,8 @@ def test_empty_workout_starts_a_fresh_unassigned_session():
         )
         assert response.status_code == 303
         session_id = response.headers['location'].split('session_id=')[1].split('#')[0]
+        repeated = client.post('/workouts/empty', data={'csrf_token': client.cookies['csrf_token']}, follow_redirects=False)
+        assert repeated.headers['location'] == response.headers['location']
         with connect(main.settings.database_path) as db:
             session = db.execute('SELECT * FROM sessions WHERE id=?', (session_id,)).fetchone()
             assert session['name'] == 'Empty workout'

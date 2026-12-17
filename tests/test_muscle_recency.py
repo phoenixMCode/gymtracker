@@ -76,10 +76,13 @@ def test_recency_uses_completed_primary_work_sets_and_custom_tags():
 
 
 def test_overview_places_inline_muscle_views_before_stats_and_keeps_mobile_controls():
-    response = TestClient(main.app).get('/overview')
+    with TestClient(main.app) as client:
+        response = client.get('/overview')
+        heavy = client.get('/overview/heavy')
 
     assert response.status_code == 200
-    assert response.text.index('Volumetric Coverage') < response.text.index('data-overview-deck')
+    assert response.text.index('Volumetric Coverage') < response.text.index('Training summary')
+    assert response.text.index('Volumetric Coverage') < response.text.index('overview-heavy-content')
     assert 'data-muscle-view="front"' in response.text
     assert 'data-muscle-view="back"' in response.text
     assert 'data-muscle="chest"' in response.text
@@ -87,6 +90,8 @@ def test_overview_places_inline_muscle_views_before_stats_and_keeps_mobile_contr
     assert 'viewBox="0 0 360 480"' in response.text
     assert 'viewBox="360 0 360 480"' in response.text
     assert 'data-region-axes=' in response.text
+    assert 'data-overview-deck' not in response.text
+    assert 'data-overview-deck' in heavy.text
 
 
 def test_base_art_grayscale_filter_supports_webkit():

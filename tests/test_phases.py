@@ -27,6 +27,7 @@ def test_phase_targets_preserve_fixed_sets_and_manual_custom():
 
 def test_scheduled_phase_updates_live_targets_without_changing_template():
     with TestClient(main.app) as client:
+        client.get('/')
         with connect(main.settings.database_path) as db:
             # Startup installs the baseline; use its first day and exercise.
             day = db.execute('SELECT d.id FROM split_days d JOIN split_templates t ON t.id=d.split_id WHERE t.is_active=1 ORDER BY d.day_order').fetchone()
@@ -34,8 +35,15 @@ def test_scheduled_phase_updates_live_targets_without_changing_template():
             before = tuple(item)
             with transaction(db):
                 add_phase(db, 'Strength test', 'strength', local_today().isoformat(), local_today().isoformat())
-        html = client.get('/?split_day_id=' + str(day['id'])).text
-        assert '4 sets &middot; 3&ndash;5 reps' in html
+        started = client.post(
+            '/workouts/start',
+            data={'csrf_token': client.cookies['csrf_token'], 'split_day_id': day['id']},
+            follow_redirects=False,
+        )
+        html = client.get(started.headers['location']).text
+        assert 'data-target-sets="4"' in html
+        assert 'data-target-reps-min="3"' in html
+        assert 'data-target-reps-max="5"' in html
         assert 'data-reps="3"' in html
         with connect(main.settings.database_path) as db:
             assert tuple(db.execute('SELECT * FROM template_exercises WHERE id=?', (item['id'],)).fetchone()) == before
@@ -76,4 +84,9 @@ def test_schedule_phase_csrf_and_render():
         assert client.post('/program/phases',data=data).status_code==422
         with connect(main.settings.database_path) as db:
             day_id = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()['id']
-        assert 'Workout date:' in client.get(f'/?split_day_id={day_id}').text
+        started = client.post(
+            '/workouts/start',
+            data={'csrf_token': client.cookies['csrf_token'], 'split_day_id': day_id},
+            follow_redirects=False,
+        )
+        assert 'Workout date:' in client.get(started.headers['location']).text

@@ -107,10 +107,12 @@ def log_set(
     set_kind: str = "work",
 ) -> tuple[sqlite3.Row, bool]:
     existing = database.execute(
-        "SELECT * FROM performed_sets WHERE idempotency_key=? AND deleted_at IS NULL",
-        (idempotency_key,),
+        "SELECT * FROM performed_sets WHERE session_id=? AND idempotency_key=?",
+        (session_id, idempotency_key),
     ).fetchone()
     if existing:
+        if existing["deleted_at"] is not None:
+            raise ValueError("Idempotency key has already been used")
         return existing, False
 
     session = database.execute("SELECT id,status FROM sessions WHERE id=?", (session_id,)).fetchone()

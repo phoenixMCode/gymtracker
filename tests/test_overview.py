@@ -55,16 +55,34 @@ def test_overview_reads_performed_sets_once(monkeypatch):
     monkeypatch.setattr(main, "connect", traced_connect)
     with TestClient(main.app) as client:
         response = client.get("/overview")
+        overview_end = len(statements)
+        heavy_response = client.get("/overview/heavy")
 
     assert response.status_code == 200
-    reads = [statement for statement in statements if "FROM PERFORMED_SETS" in statement.upper()]
-    assert len(reads) == 1
-    plan_reads = [
-        statement for statement in statements
+    assert response.headers["cache-control"] == "no-store"
+    assert 'data-muscle-recency=' in response.text
+    assert 'aria-label="Training summary"' in response.text
+    assert 'id="overview-heavy-content"' in response.text
+    assert heavy_response.status_code == 200
+    assert heavy_response.headers["cache-control"] == "no-store"
+    assert 'id="overview-stats"' in heavy_response.text
+    initial_reads = [statement for statement in statements[:overview_end] if "FROM PERFORMED_SETS" in statement.upper()]
+    assert len(initial_reads) == 1
+    initial_plan_reads = [
+        statement for statement in statements[:overview_end]
         if statement.lstrip().upper().startswith("SELECT")
         and "TEMPLATE_EXERCISES" in statement.upper()
     ]
-    assert len(plan_reads) == 2
+    assert not initial_plan_reads
+    heavy_statements = statements[overview_end:]
+    heavy_reads = [statement for statement in heavy_statements if "FROM PERFORMED_SETS" in statement.upper()]
+    assert len(heavy_reads) == 1
+    heavy_plan_reads = [
+        statement for statement in heavy_statements
+        if statement.lstrip().upper().startswith("SELECT")
+        and "TEMPLATE_EXERCISES" in statement.upper()
+    ]
+    assert len(heavy_plan_reads) == 2
 
 
 def test_overview_summary_reuses_shared_rows_including_cancelled_sessions():

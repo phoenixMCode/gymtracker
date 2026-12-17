@@ -1,0 +1,673 @@
+(() => {
+  const boundWorkouts = new WeakSet();
+  const storageAvailable = {value: true};
+
+  function repaintElapsed() {
+    const elapsed = document.querySelector('[data-elapsed-timer]');
+    if (!elapsed) return;
+    const startedAt = Date.parse(elapsed.dataset.startedAt);
+    if (!Number.isFinite(startedAt)) {
+      elapsed.textContent = 'Time unavailable';
+      elapsed.dataset.timerState = 'failed';
+      return;
+    }
+    const totalSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    elapsed.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+
+  function makeIdempotencyKey() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(24);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+    }
+    throw new Error('Secure random keys are unavailable in this browser.');
+  }
+
+  function initWorkout() {
+    if (window.workoutClockInterval) {
+      window.clearInterval(window.workoutClockInterval);
+      window.workoutClockInterval = null;
+    }
+    const page = document.querySelector('[data-workout-session-id]');
+    if (!page) return;
+    if (boundWorkouts.has(page)) return;
+    boundWorkouts.add(page);
+
+    const sessionId = page.dataset.workoutSessionId;
+    const storageKey = `workout-state-${sessionId}`;
+    const form = page.querySelector('[data-set-form]');
+    const reps = form.elements.reps;
+    const load = form.elements.load;
+    const units = form.elements.units;
+    const setKind = form.elements.set_kind;
+    const rpe = form.elements.rpe;
+    const rir = form.elements.rir;
+    const exerciseInput = form.elements.exercise_id;
+    const saveButton = page.querySelector('[data-save-button]');
+    const saveStatus = page.querySelector('[data-set-status]');
+    const exerciseCards = Array.from(page.querySelectorAll('[data-exercise-card]'));
+    const exercises = exerciseCards.map(card => ({
+      id: card.dataset.exerciseId,
+      name: card.dataset.exerciseName,
+      reps: card.dataset.reps,
+      load: card.dataset.load,
+      units: card.dataset.units,
+      targetSets: card.dataset.targetSets ? Number(card.dataset.targetSets) : null,
+      targetRepsMin: card.dataset.targetRepsMin,
+      targetRepsMax: card.dataset.targetRepsMax,
+      fixedSets: card.dataset.fixedSets === 'true',
+      extra: card.dataset.extra === 'true',
+      comparables: card.querySelector('[data-comparable-sets]'),
+    }));
+    const sets = Array.from(page.querySelectorAll('[data-set-list] [data-set-id]')).map(row => ({
+      id: Number(row.dataset.setId),
+      exercise_id: row.dataset.exerciseId,
+      set_kind: row.dataset.setKind,
+      idempotency_key: row.dataset.idempotencyKey,
+      element: row,
+    }));
+    const progressCopy = page.querySelector('[data-progress-copy]');
+    const progressSummary = page.querySelector('[data-workout-progress-summary]');
+    const progressSegments = Array.from(page.querySelectorAll('[data-progress-exercise]'));
+    const checkmarks = page.querySelector('[data-set-checkmarks]');
+    const activeComparables = page.querySelector('[data-active-comparables]');
+    const noComparables = page.querySelector('[data-no-comparables]');
+    const targetCopy = page.querySelector('[data-current-target]');
+    const exerciseTitle = page.querySelector('[data-current-exercise-name]');
+    const previousButton = page.querySelector('[data-previous-exercise]');
+    const nextButton = page.querySelector('[data-next-exercise]');
+    const completeButton = page.querySelector('[data-complete-exercise]');
+    const completeStatus = page.querySelector('[data-exercise-complete-status]');
+    const finishForm = page.querySelector('[data-finish-form]');
+    const finishWarning = page.querySelector('[data-finish-warning]');
+    const discardButton = page.querySelector('[data-discard-draft]');
+    const setManagement = page.querySelector('[data-set-management]');
+    const editForm = page.querySelector('[data-edit-form]');
+    const keyInput = form.elements.idempotency_key;
+
+    let state = {version: 1, selected: '', drafts: {}, completed: [], pending: null};
+    let keyExerciseId = '';
+    try {
+      const stored = window.sessionStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && parsed.version === 1) state = {...state, ...parsed};
+      }
+    } catch (error) {
+      storageAvailable.value = false;
+      saveStatus.textContent = 'Draft storage is unavailable; keep this page open to preserve edits.';
+      saveStatus.dataset.state = 'failed';
+    }
+    if (!state.drafts || typeof state.drafts !== 'object') state.drafts = {};
+    Object.keys(state.drafts).forEach(id => {
+      if (!exercises.some(exercise => exercise.id === id) && state.pending?.exerciseId !== id) {
+        delete state.drafts[id];
+      }
+    });
+    if (!Array.isArray(state.completed)) state.completed = [];
+
+    function persistState() {
+      if (!storageAvailable.value) return;
+      try {
+        window.sessionStorage.setItem(storageKey, JSON.stringify(state));
+      } catch (error) {
+        storageAvailable.value = false;
+        saveStatus.textContent = 'Draft storage is unavailable; edits are only preserved on this page.';
+        saveStatus.dataset.state = 'failed';
+      }
+    }
+
+    function currentExercise() {
+      return exercises.find(exercise => exercise.id === exerciseInput.value) || exercises[0];
+    }
+
+    function readValues() {
+      return {
+        reps: reps.value,
+        load: load.value,
+        units: units.value,
+        set_kind: setKind.value,
+        rpe: rpe.value,
+        rir: rir.value,
+      };
+    }
+
+    function writeValues(values) {
+      reps.value = values.reps || '';
+      load.value = values.load || '';
+      units.value = values.units || 'kg';
+      setKind.value = values.set_kind || 'work';
+      rpe.value = values.rpe || '';
+      rir.value = values.rir || '';
+    }
+
+    function setSaveStatus(message, status) {
+      saveStatus.textContent = message;
+      saveStatus.dataset.state = status;
+    }
+
+    function setFieldsDisabled(disabled) {
+      form.querySelectorAll('[data-draft-field]').forEach(field => {
+        field.disabled = disabled;
+      });
+    }
+
+    function saveCurrentDraft() {
+      if (!page.isConnected) return;
+      const exercise = currentExercise();
+      if (!exercise) return;
+      state.selected = exercise.id;
+      if (!state.drafts || typeof state.drafts !== 'object') state.drafts = {};
+      state.drafts[exercise.id] = {...readValues(), key: keyInput.value, dirty: state.drafts[exercise.id]?.dirty === true};
+      persistState();
+    }
+
+    function setValuesFromRecommendation(exercise) {
+      writeValues({
+        reps: exercise.reps,
+        load: exercise.load,
+        units: exercise.units,
+        set_kind: 'work',
+        rpe: '',
+        rir: '',
+      });
+    }
+
+    function loggedWorkSets(exerciseId) {
+      return sets.filter(set => set.exercise_id === exerciseId && set.set_kind === 'work').length;
+    }
+
+    function exerciseIsComplete(exercise) {
+      if (exercise.targetSets !== null) return loggedWorkSets(exercise.id) >= exercise.targetSets;
+      return state.completed.includes(exercise.id);
+    }
+
+    function updateProgress() {
+      exercises.forEach((exercise, index) => {
+        const segment = progressSegments[index];
+        if (!segment) return;
+        const complete = exerciseIsComplete(exercise);
+        segment.toggleAttribute('data-complete', complete);
+        segment.setAttribute('aria-current', String(exercise.id === exerciseInput.value));
+        segment.textContent = complete ? '✓' : String(index + 1);
+      });
+      const index = Math.max(0, exercises.findIndex(exercise => exercise.id === exerciseInput.value));
+      progressCopy.textContent = `Exercise ${index + 1} of ${exercises.length}`;
+      progressSummary.textContent = `${sets.length} ${sets.length === 1 ? 'set' : 'sets'} logged`;
+      const exercise = currentExercise();
+      const count = exercise ? loggedWorkSets(exercise.id) : 0;
+      const target = exercise?.targetSets;
+      checkmarks.replaceChildren();
+      const slotCount = Math.max(target || 0, count + 1, 1);
+      for (let slot = 0; slot < slotCount; slot += 1) {
+        const mark = document.createElement('span');
+        const complete = slot < count;
+        mark.className = `set-checkmark${complete ? ' is-saved' : ''}`;
+        mark.textContent = complete ? '✓' : String(slot + 1);
+        mark.setAttribute('aria-label', complete ? `Set ${slot + 1} saved` : `Set ${slot + 1} not yet saved`);
+        checkmarks.append(mark);
+      }
+      if (target !== null) {
+        completeButton.hidden = true;
+        completeStatus.textContent = `${count} of ${target} work sets${exercise.fixedSets ? ' · fixed target' : ''}`;
+      } else {
+        completeButton.hidden = false;
+        const complete = state.completed.includes(exercise.id);
+        completeButton.textContent = complete ? 'Mark exercise incomplete' : 'Mark exercise complete';
+        completeButton.setAttribute('aria-pressed', String(complete));
+        completeStatus.textContent = `${count} work ${count === 1 ? 'set' : 'sets'} logged · adjustable`;
+      }
+    }
+
+    function renderExercise(exerciseId, direction = 0) {
+      const exercise = exercises.find(item => item.id === exerciseId);
+      if (!exercise) return false;
+      const focus = page.querySelector('.workout-focus');
+      focus.classList.remove('slide-from-left', 'slide-from-right');
+      if (direction && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        focus.classList.add(direction > 0 ? 'slide-from-right' : 'slide-from-left');
+      }
+      exerciseInput.value = exercise.id;
+      state.selected = exercise.id;
+      exerciseTitle.textContent = exercise.name;
+      const targetParts = [];
+      if (exercise.targetSets === null) targetParts.push('Sets adjustable');
+      else targetParts.push(`${exercise.targetSets} ${exercise.targetSets === 1 ? 'set' : 'sets'}${exercise.fixedSets ? ' · fixed count' : ''}`);
+      if (exercise.targetRepsMin && exercise.targetRepsMax) targetParts.push(`${exercise.targetRepsMin}–${exercise.targetRepsMax} reps`);
+      if (exercise.extra) targetParts.push('Extra exercise · this workout only');
+      targetCopy.textContent = targetParts.join(' · ');
+      const draft = state.drafts[exercise.id];
+      if (draft) writeValues(draft);
+      else setValuesFromRecommendation(exercise);
+      if (state.pending?.exerciseId === exercise.id) keyInput.value = state.pending.key;
+      else if (draft?.key) keyInput.value = draft.key;
+      else if (keyExerciseId && keyExerciseId !== exercise.id) keyInput.value = makeIdempotencyKey();
+      keyExerciseId = exercise.id;
+      setFieldsDisabled(Boolean(state.pending));
+
+      const source = exercise.comparables;
+      activeComparables.replaceChildren(...Array.from(source.children).map(item => item.cloneNode(true)));
+      noComparables.hidden = activeComparables.children.length > 0;
+      previousButton.disabled = exercises.length < 2;
+      nextButton.disabled = exercises.length < 2;
+      persistState();
+      updateProgress();
+      return true;
+    }
+
+    function hasDirtyDrafts() {
+      return Object.values(state.drafts).some(draft => draft && draft.dirty);
+    }
+
+    function switchExercise(direction) {
+      if (state.pending) {
+        setSaveStatus('Retry the pending save before switching exercises.', 'failed');
+        return;
+      }
+      saveCurrentDraft();
+      const currentIndex = exercises.findIndex(exercise => exercise.id === exerciseInput.value);
+      if (currentIndex < 0 || exercises.length < 2) return;
+      const nextIndex = (currentIndex + direction + exercises.length) % exercises.length;
+      renderExercise(exercises[nextIndex].id, direction);
+    }
+
+    function applyExerciseCompletion() {
+      if (state.pending || hasDirtyDrafts()) {
+        setSaveStatus('Save or discard this draft before marking the exercise complete.', 'failed');
+        return;
+      }
+      const exercise = currentExercise();
+      if (!exercise || exercise.targetSets !== null) return;
+      if (state.completed.includes(exercise.id)) {
+        state.completed = state.completed.filter(id => id !== exercise.id);
+      } else {
+        state.completed.push(exercise.id);
+      }
+      persistState();
+      updateProgress();
+      if (state.completed.includes(exercise.id)) {
+        setSaveStatus('Exercise marked complete.', 'saved');
+        const index = exercises.findIndex(item => item.id === exercise.id);
+        if (index < exercises.length - 1) {
+          window.setTimeout(() => {
+            if (!hasDirtyDrafts() && !form.querySelector('input:focus,select:focus,textarea:focus')) switchExercise(1);
+          }, 300);
+        }
+      }
+    }
+
+    function appendSavedSet(saved) {
+      if (sets.some(set => set.id === saved.id)) return;
+      const row = document.createElement('article');
+      row.className = 'set-row';
+      row.id = `set-${saved.id}`;
+      row.dataset.setId = String(saved.id);
+      row.dataset.exerciseId = String(saved.exercise_id);
+      row.dataset.setKind = saved.set_kind;
+      row.dataset.idempotencyKey = saved.idempotency_key;
+      const name = document.createElement('strong');
+      name.textContent = saved.display_name;
+      const description = document.createElement('span');
+      description.textContent = `${saved.reps} reps${saved.load === null ? '' : ` × ${saved.load} ${saved.units}`}`;
+      const metadata = document.createElement('small');
+      metadata.textContent = `Set ${saved.set_order} · ${saved.set_kind.charAt(0).toUpperCase()}${saved.set_kind.slice(1)}`;
+      const attachments = document.createElement('div');
+      attachments.className = 'set-attachments';
+      const videoLink = document.createElement('a');
+      videoLink.href = `/videos?set_id=${saved.id}`;
+      videoLink.textContent = 'Attach video';
+      attachments.append(videoLink);
+      row.append(name, description, metadata, attachments);
+      page.querySelector('[data-set-list]').append(row);
+      setManagement.hidden = false;
+      editForm.elements.reps.value = String(saved.reps);
+      editForm.elements.load.value = saved.load === null ? '' : String(saved.load);
+      editForm.elements.units.value = saved.units;
+      sets.push({
+        id: saved.id,
+        exercise_id: String(saved.exercise_id),
+        set_kind: saved.set_kind,
+        idempotency_key: saved.idempotency_key,
+        element: row,
+      });
+      page.querySelector('[data-logged-set-count]').textContent = String(sets.length);
+    }
+
+    function updatePendingStore() {
+      state.pending = pending;
+      persistState();
+    }
+
+    let pending = state.pending || null;
+    let submitting = false;
+    if (pending) {
+      const reconciled = sets.some(set => set.idempotency_key === pending.key);
+      if (reconciled) {
+        const savedExerciseId = pending.exerciseId;
+        pending = null;
+        state.pending = null;
+        delete state.drafts[savedExerciseId];
+        setSaveStatus('Saved. The server confirmed this set after reload.', 'saved');
+        persistState();
+      } else {
+        state.selected = pending.exerciseId;
+        state.drafts[pending.exerciseId] = {...pending.values, key: pending.key, dirty: true};
+      }
+    }
+
+    const requestedExercise = page.dataset.selectedExerciseId;
+    const storedExercise = state.selected;
+    const lastExercise = page.dataset.lastExerciseId;
+    const initialExercise = [pending?.exerciseId, requestedExercise, storedExercise, lastExercise, exercises[0]?.id]
+      .find(id => id && exercises.some(exercise => exercise.id === id));
+    if (initialExercise) renderExercise(initialExercise);
+
+    if (pending) {
+      keyInput.value = pending.key;
+      writeValues(pending.values);
+      setFieldsDisabled(true);
+      saveButton.textContent = 'Retry save';
+      setSaveStatus('Save outcome not confirmed. Retry safely reuses the same key and values.', 'failed');
+    } else if (storageAvailable.value && state.drafts[exerciseInput.value]?.dirty) {
+      setSaveStatus('Unsaved draft restored. Save it before finishing.', 'failed');
+    }
+
+    function currentPayload() {
+      const payload = new URLSearchParams();
+      payload.set('csrf_token', form.elements.csrf_token.value);
+      payload.set('session_id', sessionId);
+      payload.set('exercise_id', pending.exerciseId);
+      payload.set('idempotency_key', pending.key);
+      Object.entries(pending.values).forEach(([name, value]) => payload.set(name, value));
+      return payload;
+    }
+
+    async function submitSet() {
+      if (pending && submitting) return;
+      if (!pending) {
+        const values = readValues();
+        pending = {
+          exerciseId: exerciseInput.value,
+          key: keyInput.value,
+          values,
+        };
+        state.drafts[pending.exerciseId] = {...values, key: pending.key, dirty: true};
+        updatePendingStore();
+      }
+      if (submitting) return;
+      submitting = true;
+      saveButton.disabled = true;
+      saveButton.textContent = 'Saving…';
+      setFieldsDisabled(true);
+      setSaveStatus('Saving set…', 'pending');
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 15000);
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
+          body: currentPayload().toString(),
+          signal: controller.signal,
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          if (response.status < 500) {
+            const failedExercise = pending.exerciseId;
+            const failedValues = pending.values;
+            const failedKey = pending.key;
+            pending = null;
+            state.pending = null;
+            if (response.status === 409) {
+              keyInput.value = makeIdempotencyKey();
+              if (state.drafts[failedExercise]) state.drafts[failedExercise].key = keyInput.value;
+            } else {
+              keyInput.value = failedKey;
+              state.drafts[failedExercise] = {...failedValues, key: failedKey, dirty: true};
+            }
+            setFieldsDisabled(false);
+          }
+          const message = typeof result.detail === 'string' ? result.detail : 'The set was not accepted.';
+          setSaveStatus(`${message} Your values are still here.`, 'failed');
+          if (pending) updatePendingStore();
+          else persistState();
+          return;
+        }
+        appendSavedSet(result.set);
+        const savedExercise = pending.exerciseId;
+        pending = null;
+        state.pending = null;
+        delete state.drafts[savedExercise];
+        if (!hasDirtyDrafts()) {
+          finishWarning.hidden = true;
+          discardButton.hidden = true;
+        }
+        keyInput.value = result.next_idempotency_key;
+        saveButton.textContent = 'Save set';
+        setFieldsDisabled(false);
+        setSaveStatus(result.created ? 'Set saved.' : 'Set was already saved; confirmed with the server.', 'saved');
+        persistState();
+        updateProgress();
+        const exercise = exercises.find(item => item.id === savedExercise);
+        const editing = form.querySelector('input:focus,select:focus,textarea:focus');
+        if (exercise?.targetSets !== null && exercise && loggedWorkSets(exercise.id) >= exercise.targetSets && !editing) {
+          setSaveStatus('Exercise complete.', 'saved');
+          const index = exercises.findIndex(item => item.id === exercise.id);
+          if (index >= 0 && index < exercises.length - 1) {
+            window.setTimeout(() => {
+              if (!hasDirtyDrafts() && !form.querySelector('input:focus,select:focus,textarea:focus')) switchExercise(1);
+            }, 350);
+          }
+        }
+      } catch (error) {
+        const message = error.name === 'AbortError'
+          ? 'Save timed out; the server may have received it.'
+          : 'Could not confirm the save because the network request failed.';
+        setSaveStatus(`${message} Retry safely with the same values.`, 'failed');
+        updatePendingStore();
+        setFieldsDisabled(true);
+      } finally {
+        window.clearTimeout(timeout);
+        submitting = false;
+        saveButton.disabled = false;
+        saveButton.textContent = pending ? 'Retry save' : 'Save set';
+      }
+    }
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (submitting) return;
+      submitSet();
+    });
+
+    form.querySelectorAll('[data-draft-field]').forEach(field => {
+      field.addEventListener('input', () => {
+        if (pending) return;
+        const exercise = currentExercise();
+        if (!exercise) return;
+        state.drafts[exercise.id] = {...readValues(), key: keyInput.value, dirty: true};
+        state.selected = exercise.id;
+        persistState();
+      });
+      field.addEventListener('change', () => {
+        if (pending) return;
+        const exercise = currentExercise();
+        if (!exercise) return;
+        state.drafts[exercise.id] = {...readValues(), key: keyInput.value, dirty: true};
+        state.selected = exercise.id;
+        persistState();
+      });
+    });
+
+    previousButton.addEventListener('click', () => switchExercise(-1));
+    nextButton.addEventListener('click', () => switchExercise(1));
+    progressSegments.forEach(segment => segment.addEventListener('click', () => {
+      if (pending) {
+        setSaveStatus('Retry the pending save before switching exercises.', 'failed');
+        return;
+      }
+      saveCurrentDraft();
+      renderExercise(segment.dataset.progressExercise);
+    }));
+    completeButton.addEventListener('click', applyExerciseCompletion);
+
+    const focusArea = page.querySelector('.workout-focus');
+    let pointerStart = null;
+    focusArea.addEventListener('pointerdown', event => {
+      if (!['touch', 'pen'].includes(event.pointerType)
+          || event.target.closest('input,select,textarea,button,a,[contenteditable="true"],details,summary')) {
+        pointerStart = null;
+        return;
+      }
+      pointerStart = {x: event.clientX, y: event.clientY};
+    }, {passive: true});
+    focusArea.addEventListener('pointerup', event => {
+      if (!pointerStart) return;
+      const dx = event.clientX - pointerStart.x;
+      const dy = event.clientY - pointerStart.y;
+      pointerStart = null;
+      if (event.target.closest('input,select,textarea,button,a,[contenteditable="true"],details,summary')) return;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+      switchExercise(dx < 0 ? 1 : -1);
+    }, {passive: true});
+    focusArea.addEventListener('pointercancel', () => { pointerStart = null; }, {passive: true});
+
+    const extraSelect = page.querySelector('#extra-exercise-id');
+    const extraSearch = page.querySelector('#extra-exercise-search');
+    if (extraSelect && extraSearch) {
+      const originalOptions = Array.from(extraSelect.options).map(option => ({
+        value: option.value,
+        label: option.textContent,
+      }));
+      extraSearch.addEventListener('input', () => {
+        const query = extraSearch.value.trim().toLocaleLowerCase();
+        const matches = originalOptions.filter(option => !option.value || option.label.toLocaleLowerCase().includes(query));
+        extraSelect.replaceChildren(...matches.map(option => {
+          const node = document.createElement('option');
+          node.value = option.value;
+          node.textContent = option.label;
+          node.disabled = !option.value;
+          return node;
+        }));
+        extraSelect.value = '';
+      });
+    }
+
+    let substitutionRequest = 0;
+    const substitutionPanel = page.querySelector('#substitution-panel');
+    const originalSelect = page.querySelector('#original_exercise_id');
+    const substituteSelect = page.querySelector('#substitute_exercise_id');
+    const substituteReason = page.querySelector('#substitution-reason');
+    const applySubstitution = page.querySelector('#apply-substitution');
+    async function loadSubstitutions(exerciseId) {
+      const requestId = ++substitutionRequest;
+      substituteSelect.disabled = true;
+      applySubstitution.disabled = true;
+      substituteReason.textContent = 'Finding matching exercises…';
+      try {
+        const response = await fetch(`/exercises/${encodeURIComponent(exerciseId)}/substitutions`, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (!response.ok) throw new Error(`Request failed (${response.status})`);
+        const matches = await response.json();
+        if (requestId !== substitutionRequest) return;
+        substituteSelect.replaceChildren();
+        matches.forEach(match => {
+          const option = document.createElement('option');
+          option.value = String(match.id);
+          option.textContent = match.name;
+          option.dataset.reason = match.reason;
+          substituteSelect.append(option);
+        });
+        substituteSelect.disabled = matches.length === 0;
+        applySubstitution.disabled = matches.length === 0;
+        substituteSelect.onchange = () => {
+          substituteReason.textContent = substituteSelect.selectedOptions[0]?.dataset.reason || '';
+        };
+        substituteReason.textContent = matches.length
+          ? 'Ranked by shared specific muscles, then groups and equipment. Review suitability before applying.'
+          : 'No matching muscles yet. Add or edit muscle tags in Program.';
+      } catch (error) {
+        if (requestId === substitutionRequest) {
+          substituteReason.textContent = `Could not load matches: ${error.message}. Close and reopen this section to retry.`;
+        }
+      }
+    }
+    if (substitutionPanel && originalSelect) {
+      substitutionPanel.addEventListener('toggle', () => {
+        if (substitutionPanel.open) loadSubstitutions(originalSelect.value);
+      });
+      originalSelect.addEventListener('change', () => loadSubstitutions(originalSelect.value));
+    }
+
+    const undoForm = page.querySelector('[data-undo-form]');
+    [undoForm, editForm].filter(Boolean).forEach(managementForm => {
+      managementForm.addEventListener('submit', event => {
+        if (pending || submitting) {
+          event.preventDefault();
+          setSaveStatus('Resolve the pending save before changing logged sets.', 'failed');
+        }
+      });
+    });
+    if (undoForm) {
+      undoForm.addEventListener('submit', event => {
+        const latest = sets.at(-1);
+        if (latest?.element) {
+          const undoneExerciseId = latest.exercise_id;
+          const savedDraft = state.drafts[undoneExerciseId];
+          if (savedDraft) savedDraft.dirty = true;
+          if (state.pending?.key === latest.idempotency_key) {
+            event.preventDefault();
+            setSaveStatus('Resolve the pending save before undoing a set.', 'failed');
+          }
+        }
+      });
+    }
+
+    discardButton.addEventListener('click', () => {
+      if (pending) return;
+      state.drafts = {};
+      persistState();
+      finishWarning.hidden = true;
+      discardButton.hidden = true;
+      setSaveStatus('Unsaved drafts discarded.', 'saved');
+    });
+    finishForm.addEventListener('submit', event => {
+      if (pending || submitting) {
+        event.preventDefault();
+        finishWarning.textContent = 'A set save is still pending or unconfirmed. Retry it before finishing.';
+        finishWarning.hidden = false;
+        discardButton.hidden = true;
+        form.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
+        return;
+      }
+      if (hasDirtyDrafts()) {
+        event.preventDefault();
+        finishWarning.textContent = 'You have unsaved set values. Save them, or explicitly discard the unsaved draft before finishing.';
+        finishWarning.hidden = false;
+        discardButton.hidden = false;
+        form.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
+      }
+    });
+
+    window.addEventListener('pagehide', saveCurrentDraft, {once: true});
+
+    if (document.querySelector('[data-elapsed-timer]')) {
+      repaintElapsed();
+      window.workoutClockInterval = window.setInterval(repaintElapsed, 1000);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', initWorkout);
+  document.addEventListener('app:navigated', initWorkout);
+  document.addEventListener('visibilitychange', repaintElapsed);
+  window.addEventListener('pageshow', repaintElapsed);
+})();

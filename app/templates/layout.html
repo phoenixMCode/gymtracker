@@ -12,6 +12,9 @@
 </head>
 <body>
     {% include 'nav.html' %}
+    {% if resume_workout %}
+    {% include 'resume_workout_bar.html' %}
+    {% endif %}
     <main class="shell{% if page_title == 'Overview' %} shell-overview{% endif %}">{% block content %}{% endblock %}</main>
 </body>
 </html>

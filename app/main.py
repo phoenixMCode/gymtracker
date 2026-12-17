@@ -9,7 +9,7 @@ from time import perf_counter
 from app.postgres import connection_pool
 
 from fastapi import FastAPI, Form, HTTPException, Request, File, UploadFile
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, FileResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, FileResponse, Response, StreamingResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -25,7 +25,7 @@ from app.schema import MIGRATIONS
 from app.muscles import muscle_map, set_muscles, recommend_substitutions
 from app.phases import add_phase, local_today, phase_context, stamp_session, KINDS, phase_targets, PHASE_TARGETS
 from app.baseline import active_split_plan, install_baseline, program_context, day_items
-from datetime import date
+from datetime import date, timedelta
 from app.training import add_session_exercise, reopen_session, delete_session, add_exercise, assign_template_exercise, body_weight_history, completed_sessions, complete_session, create_goal, create_session, create_split, delete_split_day, delete_template_exercise, edit_last_set, edit_template_exercise, get_or_create_session, list_active_splits, list_exercises, log_set, move_split_day, recommended_set, record_body_weight, record_set_effort, rename_split, rename_split_day, substitute_exercise, update_session_totals, undo_last_set, utc_now
 from app.progress import exercise_history, overview_summary
 from app.analytics import (
@@ -155,8 +155,28 @@ async def request_timing(request: Request, call_next):
     return response
 
 
+def resume_workout_context(request: Request) -> dict:
+    if request.url.path == '/login':
+        return {'resume_workout': None}
+    with connect(settings.database_target) as database:
+        active = database.execute(
+            "SELECT id,name FROM sessions WHERE status='in_progress' ORDER BY started_at DESC LIMIT 1"
+        ).fetchone()
+    resume_workout = None
+    if active:
+        resume_workout = {
+            'session_id': active['id'],
+            'name': active['name'],
+            'url': f"/?session_id={active['id']}#log-set",
+        }
+    return {'resume_workout': resume_workout}
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static")
-templates = Jinja2Templates(directory=APP_DIRECTORY / 'templates')
+templates = Jinja2Templates(
+    directory=APP_DIRECTORY / 'templates',
+    context_processors=[resume_workout_context],
+)
 templates.env.filters['phase_details'] = json.loads
 templates.env.globals['asset_version'] = ASSET_VERSION
 
@@ -289,10 +309,20 @@ def worker_result(job_id: str, payload: WorkerResult):
 @app.get("/", response_class=HTMLResponse)
 def today(request: Request, split_day_id: int | None = None, session_id: int | None = None, exercise_id: int | None = None, set_logged: bool = False) -> HTMLResponse:
     with connect(settings.database_target) as database:
-        if split_day_id is None and session_id is None:
+        if session_id is None:
+            selected_day = None
+            if split_day_id is not None:
+                selected_day = database.execute(
+                    'SELECT d.id,d.day_name FROM split_days d '
+                    'JOIN split_templates t ON t.id=d.split_id '
+                    'WHERE d.id=? AND t.is_active=1',
+                    (split_day_id,),
+                ).fetchone()
+                if not selected_day:
+                    raise HTTPException(status_code=404, detail='Workout day not found in active split')
             splits = list_active_splits(database)
             ongoing = {row['split_day_id']: row for row in database.execute(
-                "SELECT s.id, s.split_day_id, s.workout_date, COUNT(p.id) AS set_count FROM sessions s "
+                "SELECT s.id, s.name, s.split_day_id, s.workout_date, COUNT(p.id) AS set_count FROM sessions s "
                 "LEFT JOIN performed_sets p ON p.session_id=s.id AND p.deleted_at IS NULL "
                 "WHERE s.status='in_progress' GROUP BY s.id ORDER BY s.started_at"
             )}
@@ -306,7 +336,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
             active_split = database.execute(
                 'SELECT id FROM split_templates WHERE is_active=1 LIMIT 1'
             ).fetchone()
-            if active_split:
+            if active_split and split_day_id is None:
                 today_date = local_today()
                 try:
                     with transaction(database):
@@ -327,6 +357,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 'quick_set_key': secrets.token_urlsafe(24), 'ongoing_empty': ongoing_empty,
                 'today_plan': today_plan, 'next_workout': next_workout,
                 'calendar_warning': calendar_warning,
+                'selected_day': dict(selected_day) if selected_day else None,
             })
             if not request.cookies.get('csrf_token'):
                 response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
@@ -335,14 +366,6 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
             session = database.execute("SELECT * FROM sessions WHERE id=? AND status='in_progress'", (session_id,)).fetchone()
             if not session:
                 raise HTTPException(status_code=404, detail='Active workout not found')
-        else:
-            if not database.execute(
-                'SELECT d.id FROM split_days d JOIN split_templates t ON t.id=d.split_id WHERE d.id=? AND t.is_active=1',
-                (split_day_id,),
-            ).fetchone():
-                raise HTTPException(status_code=404, detail='Workout day not found in active split')
-            with transaction(database):
-                session = get_or_create_session(database, split_day_id)
         session_id = session["id"]
         calendar = phase_context(database)
         library_exercises = list_exercises(database)
@@ -380,13 +403,33 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
             "WHERE s.session_id=? AND s.deleted_at IS NULL ORDER BY s.set_order",
             (session_id,),
         ).fetchall()
+        comparable_by_exercise = {exercise['id']: [] for exercise in exercises}
+        if exercises:
+            exercise_ids = list(comparable_by_exercise)
+            placeholders = ','.join('?' for _ in exercise_ids)
+            comparables = database.execute(
+                "SELECT p.exercise_id,p.reps,p.load,p.units,p.set_kind,p.completed_at,"
+                "COALESCE(f.rpe,p.rpe) AS rpe,f.rir,s.name AS workout_name,s.workout_date "
+                "FROM performed_sets p JOIN sessions s ON s.id=p.session_id "
+                "LEFT JOIN set_effort f ON f.performed_set_id=p.id "
+                f"WHERE p.exercise_id IN ({placeholders}) AND p.session_id<>? "
+                "AND p.deleted_at IS NULL AND s.status='completed' AND p.set_kind='work' "
+                "ORDER BY p.completed_at DESC,p.id DESC",
+                (*exercise_ids, session_id),
+            ).fetchall()
+            for comparable in comparables:
+                collection = comparable_by_exercise[comparable['exercise_id']]
+                if len(collection) < 3:
+                    collection.append(dict(comparable))
     token = csrf_token(request)
     response = templates.TemplateResponse(request, "today.html", {
         "page_title": "Today", "session": session, "exercises": exercises,
         "splits": splits, "sets": sets, "set_videos":set_videos, "extra_choices":extra_choices, "extra_ids":extra_ids, "selected_exercise_id":exercise_id if exercise_id in selected_exercise_ids else None, "recommended_by_exercise": recommended_by_exercise,
         "csrf_token": token,
+        "set_idempotency_key": secrets.token_urlsafe(24),
         "calendar":calendar, "session_phase":json.loads(session['phase_snapshot']) if session['phase_snapshot'] else None,
         "planned":planned, "targets_by_exercise": {substitutions.get(item["exercise_id"], item["exercise_id"]): item for item in planned},
+        "last_comparable_by_exercise": comparable_by_exercise,
     })
     if not request.cookies.get("csrf_token"):
         response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
@@ -397,7 +440,30 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
 def start_empty_workout(request: Request, csrf_token_value: str = Form(alias='csrf_token')) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     with connect(settings.database_target) as database, transaction(database):
-        session = create_session(database, name='Empty workout')
+        session = database.execute(
+            "SELECT * FROM sessions WHERE split_day_id IS NULL AND status='in_progress' "
+            "ORDER BY started_at DESC LIMIT 1"
+        ).fetchone()
+        if not session:
+            session = create_session(database, name='Empty workout')
+    return RedirectResponse(f'/?session_id={session["id"]}#log-set', status_code=303)
+
+
+@app.post('/workouts/start', response_class=RedirectResponse)
+def start_workout(
+    request: Request,
+    split_day_id: int = Form(),
+    csrf_token_value: str = Form(alias='csrf_token'),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_target) as database, transaction(database):
+        if not database.execute(
+            'SELECT d.id FROM split_days d JOIN split_templates t ON t.id=d.split_id '
+            'WHERE d.id=? AND t.is_active=1',
+            (split_day_id,),
+        ).fetchone():
+            raise HTTPException(status_code=404, detail='Workout day not found in active split')
+        session = get_or_create_session(database, split_day_id)
     return RedirectResponse(f'/?session_id={session["id"]}#log-set', status_code=303)
 
 
@@ -470,14 +536,65 @@ def create_set(
     rpe: float | None = Form(default=None),
     rir: float | None = Form(default=None),
     idempotency_key: str = Form(),
-) -> RedirectResponse:
+) -> Response:
     validate_csrf(request, csrf_token_value)
     if reps < 0 or (load is not None and load < 0):
         raise HTTPException(status_code=422, detail="Reps and load must be non-negative")
-    with connect(settings.database_target) as database:
-        with transaction(database):
-            performed_set, created = log_set(database, session_id, exercise_id, reps, load, units, idempotency_key, set_kind)
-            record_set_effort(database, performed_set["id"], rpe, rir)
+    if units not in {'kg', 'lb'} or set_kind not in {'work', 'warmup', 'drop', 'failure'}:
+        raise HTTPException(status_code=422, detail="Choose valid units and set type")
+    if (rpe is not None and not 1 <= rpe <= 10) or (rir is not None and not 0 <= rir <= 10):
+        raise HTTPException(status_code=422, detail="RPE must be 1–10 and RIR must be 0–10")
+    if not idempotency_key or len(idempotency_key) > 100:
+        raise HTTPException(status_code=422, detail="Invalid set submission")
+
+    wants_json = 'application/json' in request.headers.get('accept', '').lower()
+    with connect(settings.database_target) as database, transaction(database):
+        existing = database.execute(
+            "SELECT p.*,f.rpe AS effort_rpe,f.rir AS effort_rir FROM performed_sets p "
+            "LEFT JOIN set_effort f ON f.performed_set_id=p.id "
+            "WHERE p.session_id=? AND p.idempotency_key=?",
+            (session_id, idempotency_key),
+        ).fetchone()
+        if existing:
+            if existing['deleted_at'] is not None:
+                raise HTTPException(status_code=409, detail="This set was already removed")
+            same_payload = (
+                existing['exercise_id'] == exercise_id
+                and existing['reps'] == reps
+                and existing['load'] == load
+                and existing['units'] == units
+                and existing['set_kind'] == set_kind
+                and existing['effort_rpe'] == rpe
+                and existing['effort_rir'] == rir
+            )
+            if not same_payload:
+                raise HTTPException(status_code=409, detail="This save key belongs to a different set")
+            performed_set, created = existing, False
+        else:
+            try:
+                performed_set, created = log_set(
+                    database, session_id, exercise_id, reps, load, units, idempotency_key, set_kind,
+                )
+                record_set_effort(database, performed_set['id'], rpe, rir)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+        if wants_json:
+            saved_set = database.execute(
+                "SELECT p.id,p.session_id,p.exercise_id,p.set_order,p.reps,p.load,p.units,p.set_kind,"
+                "p.idempotency_key,p.completed_at,e.display_name,f.rpe,f.rir "
+                "FROM performed_sets p JOIN exercises e ON e.id=p.exercise_id "
+                "LEFT JOIN set_effort f ON f.performed_set_id=p.id WHERE p.id=?",
+                (performed_set['id'],),
+            ).fetchone()
+            return JSONResponse(
+                status_code=201 if created else 200,
+                content={
+                    'created': created,
+                    'set': dict(saved_set),
+                    'next_idempotency_key': secrets.token_urlsafe(24),
+                },
+            )
     return workout_redirect(session_id)
 
 
@@ -487,6 +604,34 @@ def undo_set(request: Request, csrf_token_value: str = Form(alias="csrf_token"),
     with connect(settings.database_target) as database:
         with transaction(database):
             undo_last_set(database, session_id)
+    return workout_redirect(session_id)
+
+
+@app.post("/sets/edit", response_class=RedirectResponse)
+def edit_set(
+    request: Request,
+    csrf_token_value: str = Form(alias="csrf_token"),
+    session_id: int = Form(),
+    reps: float = Form(),
+    load: float | None = Form(default=None),
+    units: str = Form(default="kg"),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    if reps < 0 or (load is not None and load < 0):
+        raise HTTPException(status_code=422, detail="Reps and load must be non-negative")
+    if units not in {"kg", "lb"}:
+        raise HTTPException(status_code=422, detail="Choose valid units")
+    with connect(settings.database_target) as database, transaction(database):
+        if not database.execute(
+            "SELECT id FROM sessions WHERE id=? AND status='in_progress'",
+            (session_id,),
+        ).fetchone():
+            raise HTTPException(status_code=404, detail="Active workout not found")
+        try:
+            if not edit_last_set(database, session_id, reps, load, units):
+                raise HTTPException(status_code=422, detail="There is no set to edit")
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
     return workout_redirect(session_id)
 
 
@@ -1032,13 +1177,41 @@ def export_workout_history(request: Request):
 def overview(request: Request) -> HTMLResponse:
     with connect(settings.database_target) as database:
         source_rows = logged_sets(database, include_cancelled=True)
-        summary = overview_summary(database, rows=source_rows)
         logged = [
             row for row in source_rows
             if row['status'] in {'completed', 'in_progress'}
         ]
         roles = exercise_group_roles(database)
         muscle_coverage = muscle_recency(source_rows, roles)
+        end = local_today()
+        start = (end - timedelta(days=13)).isoformat()
+        recent = [row for row in logged if start <= row['date'] <= end.isoformat()]
+        snapshot = {
+            'sessions': len({row['session_id'] for row in recent}),
+            'sets': len(recent),
+        }
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, "overview.html", {
+        "page_title": "Overview", "snapshot": snapshot,
+        "muscle_coverage": muscle_coverage,
+        "muscle_region_axes": MUSCLE_REGION_AXES,
+        "csrf_token": token,
+    })
+    if not request.cookies.get("csrf_token"):
+        response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
+    return response
+
+
+@app.get('/overview/heavy', response_class=HTMLResponse)
+def overview_heavy(request: Request) -> HTMLResponse:
+    with connect(settings.database_target) as database:
+        source_rows = logged_sets(database, include_cancelled=True)
+        summary = overview_summary(database, rows=source_rows)
+        logged = [
+            row for row in source_rows
+            if row['status'] in {'completed', 'in_progress'}
+        ]
+        roles = exercise_group_roles(database)
         snapshot = training_snapshot(database, rows=logged, roles=roles)
         volume_wheel = muscle_volume(database, rows=logged, roles=roles)
         with transaction(database):
@@ -1067,11 +1240,10 @@ def overview(request: Request) -> HTMLResponse:
             except ValueError as error:
                 calendar_warning = str(error)
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, "overview.html", {
+    response = templates.TemplateResponse(request, "overview_heavy.html", {
         "page_title": "Overview", "snapshot":snapshot, "review":review, "featured":featured,
-        "split_plan": split_plan, "summary": summary, "weight_history": weight_history,
-        "volume_wheel": volume_wheel, "muscle_coverage": muscle_coverage,
-        "muscle_region_axes": MUSCLE_REGION_AXES,
+        "split_plan": split_plan, "summary": summary,
+        "weight_history": weight_history, "volume_wheel": volume_wheel,
         "next_workout": next_workout,
         "calendar_warning": calendar_warning, "csrf_token": token,
     })
