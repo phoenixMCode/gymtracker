@@ -12,6 +12,12 @@
 </head>
 <body>
     {% include 'nav.html' %}
+    {% if resume_workout %}
+    <aside class="resume-workout-bar" aria-label="Resume workout">
+        <span><small>In progress</small><strong>{{ resume_workout.name }}</strong></span>
+        <a class="resume-workout-link" href="{{ resume_workout.url }}">Resume workout</a>
+    </aside>
+    {% endif %}
     <main class="shell{% if page_title == 'Overview' %} shell-overview{% endif %}">{% block content %}{% endblock %}</main>
 </body>
 </html>

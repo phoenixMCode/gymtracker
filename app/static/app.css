@@ -326,6 +326,12 @@ details[open] > summary { margin-bottom: 1rem; border-bottom: 1px solid var(--bo
 .tabs .workout-tab { min-height: 5.3rem; margin-top: -.8rem; border: 1px solid var(--accent); background: var(--accent-panel); color: var(--accent-text); border-radius: 1.1rem; box-shadow: 0 -.3rem 1rem var(--shadow); }
 .tabs .workout-tab svg { width: 2rem; height: 2rem; }
 .tabs .workout-tab.active { background: var(--action); color: var(--on-action); }
+.resume-workout-bar { position: sticky; z-index: 9; top: env(safe-area-inset-top, 0px); width: min(calc(100% - 2rem), 38rem); margin: .5rem auto 0; padding: .55rem .65rem .55rem .75rem; display:flex; align-items:center; justify-content:space-between; gap:.75rem; border:1px solid var(--accent); border-radius:.75rem; background:var(--accent-panel); box-shadow:0 .35rem 1rem var(--shadow); }
+.resume-workout-bar span { display:grid; min-width:0; }.resume-workout-bar small { color:var(--accent-text); }.resume-workout-bar strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.resume-workout-bar .resume-workout-link { flex:none; display:inline-flex; align-items:center; justify-content:center; min-height:2.75rem; padding:.55rem .8rem; border-radius:.65rem; background:var(--action); color:var(--on-action); text-decoration:none; font-weight:800; }
+.overview-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; margin-bottom:1.25rem; }
+.overview-summary .metric { margin:0; }
+.overview-heavy { min-height:4rem; }.overview-loading { padding:.75rem 0; }
 .overview-workout { margin-bottom: 1.5rem; background: var(--action); color: var(--on-action); }
 .metric-grid .card { margin-bottom: .5rem; }
 .metric-grid { margin-bottom: 1rem; }
