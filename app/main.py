@@ -28,7 +28,10 @@ from app.baseline import active_split_plan, install_baseline, program_context, d
 from datetime import date
 from app.training import add_session_exercise, reopen_session, delete_session, add_exercise, assign_template_exercise, body_weight_history, completed_sessions, complete_session, create_goal, create_session, create_split, delete_split_day, delete_template_exercise, edit_last_set, edit_template_exercise, get_or_create_session, list_active_splits, list_exercises, log_set, move_split_day, recommended_set, record_body_weight, record_set_effort, rename_split, rename_split_day, substitute_exercise, update_session_totals, undo_last_set, utc_now
 from app.progress import exercise_history, overview_summary
-from app.analytics import exercise_chart, exercise_group_roles, logged_sets, muscle_volume, training_snapshot, weekly_review, METRICS
+from app.analytics import (
+    exercise_chart, exercise_group_roles, logged_sets, muscle_recency, muscle_volume,
+    training_snapshot, weekly_review, METRICS,
+)
 from app.workout_calendar import calendar_days, move_schedule, prepare_schedule
 from app.muscle_catalog import save_roles, MUSCLE_GROUPS, MUSCLE_TO_GROUP
 from app.coaching import present_proposal
@@ -1029,6 +1032,7 @@ def overview(request: Request) -> HTMLResponse:
             if row['status'] in {'completed', 'in_progress'}
         ]
         roles = exercise_group_roles(database)
+        muscle_coverage = muscle_recency(source_rows, roles)
         snapshot = training_snapshot(database, rows=logged, roles=roles)
         volume_wheel = muscle_volume(database, rows=logged, roles=roles)
         with transaction(database):
@@ -1060,7 +1064,8 @@ def overview(request: Request) -> HTMLResponse:
     response = templates.TemplateResponse(request, "overview.html", {
         "page_title": "Overview", "snapshot":snapshot, "review":review, "featured":featured,
         "split_plan": split_plan, "summary": summary, "weight_history": weight_history,
-        "volume_wheel": volume_wheel, "next_workout": next_workout,
+        "volume_wheel": volume_wheel, "muscle_coverage": muscle_coverage,
+        "next_workout": next_workout,
         "calendar_warning": calendar_warning, "csrf_token": token,
     })
     if not request.cookies.get("csrf_token"):

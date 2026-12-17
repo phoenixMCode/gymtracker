@@ -141,6 +141,113 @@ function initOverviewDeck() {
 document.addEventListener('DOMContentLoaded', initOverviewDeck);
 document.addEventListener('app:navigated', initOverviewDeck);
 
+const boundMuscleRecency = new WeakSet();
+
+function initMuscleRecency() {
+  const regionGroups = {
+    traps: 'Trapezius',
+    front_delts: 'Front delts',
+    chest: 'Chest',
+    serratus: 'Serratus anterior',
+    biceps: 'Biceps',
+    forearms: 'Forearms',
+    abs: 'Abdominals',
+    obliques: 'Obliques',
+    adductors: 'Adductors',
+    quads: 'Quadriceps',
+    calves: 'Calves',
+    rear_delts: 'Rear delts',
+    upper_back: 'Rhomboids',
+    triceps: 'Triceps',
+    lats: 'Lats',
+    lower_back: 'Spinal erectors',
+    glutes: 'Glutes',
+    hamstrings: 'Hamstrings'
+  };
+  document.querySelectorAll('[data-muscle-recency]').forEach(section => {
+    if (boundMuscleRecency.has(section)) return;
+    boundMuscleRecency.add(section);
+
+    const recency = JSON.parse(section.dataset.muscleRecency);
+    const detail = section.querySelector('[data-muscle-detail]');
+    const views = Array.from(section.querySelectorAll('[data-muscle-figure]'));
+    const selectView = name => {
+      views.forEach(view => {
+        const active = view.dataset.muscleFigure === name;
+        view.dataset.active = String(active);
+      });
+      section.querySelectorAll('[data-muscle-view]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.muscleView === name));
+      });
+    };
+    section.querySelectorAll('[data-muscle-view]').forEach(button => {
+      button.addEventListener('click', () => selectView(button.dataset.muscleView));
+    });
+
+    const ageText = days => days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`;
+    const selectRegion = (region, groupName) => {
+      const entry = recency[groupName];
+      section.querySelectorAll('[data-muscle][data-group]').forEach(item => {
+        const selected = item.dataset.group === groupName;
+        item.setAttribute('aria-pressed', String(selected));
+        item.classList.toggle('is-selected', selected);
+      });
+      const title = document.createElement('strong');
+      title.textContent = groupName;
+      const description = document.createElement('span');
+      description.textContent = entry.days_ago === null
+        ? 'No logged history'
+        : `Last trained ${ageText(entry.days_ago)} (${entry.last_trained}) · ${entry.exercise}`;
+      detail.replaceChildren(title, description);
+      region.focus();
+    };
+    section.querySelectorAll('.muscle-recency-art > svg').forEach(svg => {
+      svg.setAttribute('role', 'presentation');
+      svg.removeAttribute('aria-label');
+      svg.querySelectorAll('[data-muscle]').forEach(region => {
+        const groupName = regionGroups[region.dataset.muscle];
+        if (!groupName) {
+          region.style.display = 'none';
+          region.setAttribute('aria-hidden', 'true');
+          return;
+        }
+        const entry = recency[groupName];
+        region.dataset.group = groupName;
+        region.style.fill = entry.color;
+        region.style.fillOpacity = '.5';
+        region.style.stroke = '#fff';
+        region.style.strokeWidth = '.65';
+        region.setAttribute('role', 'button');
+        region.setAttribute('tabindex', '0');
+        region.setAttribute('aria-pressed', 'false');
+        region.setAttribute('aria-label', entry.days_ago === null
+          ? `${groupName}: no logged history`
+          : `${groupName}: last trained ${ageText(entry.days_ago)} with ${entry.exercise}`);
+        Array.from(region.querySelectorAll('path')).forEach(path => {
+          const hitTarget = path.cloneNode(false);
+          hitTarget.setAttribute('class', 'muscle-hit-target');
+          hitTarget.setAttribute('fill', 'none');
+          hitTarget.setAttribute('stroke', 'transparent');
+          hitTarget.setAttribute('stroke-width', '8');
+          hitTarget.setAttribute('vector-effect', 'non-scaling-stroke');
+          hitTarget.setAttribute('pointer-events', 'stroke');
+          hitTarget.setAttribute('aria-hidden', 'true');
+          region.append(hitTarget);
+        });
+        region.addEventListener('click', () => selectRegion(region, groupName));
+        region.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            selectRegion(region, groupName);
+          }
+        });
+      });
+    });
+  });
+}
+document.addEventListener('DOMContentLoaded', initMuscleRecency);
+document.addEventListener('app:navigated', initMuscleRecency);
+
 const boundExerciseSearches = new WeakSet();
 
 function initExerciseSearch() {

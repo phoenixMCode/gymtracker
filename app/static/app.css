@@ -481,3 +481,35 @@ input[type=file] { font-size:.85rem; padding:.65rem; }
 .program-exercise-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .5rem; }
 .program-exercise-actions button { min-height: 2.75rem; margin: 0; padding: .35rem; font-size: .85rem; }
 .program-day-settings > summary { min-height: 2.75rem; font-size: .9rem; color: var(--subtle); }
+
+.shell-overview { width: min(100%, 58rem); }
+.muscle-recency { padding: clamp(.85rem, 3vw, 1.4rem); }
+.muscle-recency-header h2 { margin: 0 0 .45rem; text-align: center; font-size: clamp(1.2rem, 4vw, 1.65rem); }
+.muscle-recency-toggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; width: min(100%, 18rem); margin: 0 auto .35rem; }
+.muscle-recency-toggle button { min-height: 2.75rem; margin: 0; padding: .4rem .8rem; }
+.muscle-recency-toggle button[aria-pressed="true"] { background: var(--action); color: var(--on-action); }
+.muscle-recency-figures { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.muscle-recency-view { display: none; width: 100%; max-width: 22rem; margin: 0; text-align: center; }
+.muscle-recency-view[data-active="true"] { display: block; }
+.muscle-recency-art { position: relative; width: 100%; }
+.muscle-recency-art > img { display: block; width: 100%; height: auto; }
+.muscle-recency-art > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; pointer-events: auto; touch-action: manipulation; }
+.muscle-recency-art [data-muscle] { fill: #7b8088; cursor: pointer; }
+.muscle-recency-art [data-muscle]:focus-visible { filter: drop-shadow(0 0 2px var(--ink)); }
+.muscle-recency-view figcaption { color: var(--muted); font-size: .8rem; }
+.muscle-recency-detail { min-height: 2.8rem; margin: .25rem auto .5rem; text-align: center; }
+.muscle-recency-detail:empty { display: none; }
+.muscle-recency-detail strong { display: block; font-size: 1rem; }
+.muscle-recency-detail span { color: var(--subtle); font-size: .85rem; }
+.muscle-recency-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem .6rem; width: min(100%, 27rem); margin: .45rem auto 0; padding: .6rem 0 0; border-top: 1px solid var(--control); list-style: none; }
+.muscle-recency-legend li { display: flex; align-items: center; gap: .45rem; min-height: 1.7rem; color: var(--subtle); font-size: .78rem; }
+.recency-swatch { flex: none; width: .8rem; height: .8rem; border: 1px solid #ffffff50; border-radius: 50%; }
+.recency-today { background: #2eae68; }
+.recency-three-days { background: #f2c94c; }
+.recency-seven-days { background: #d94848; }
+.recency-no-history { background: #7b8088; }
+@media (min-width: 700px) {
+  .muscle-recency-toggle { display: none; }
+  .muscle-recency-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 3vw, 1.5rem); align-items: start; }
+  .muscle-recency-view { display: block; max-width: 24rem; }
+}

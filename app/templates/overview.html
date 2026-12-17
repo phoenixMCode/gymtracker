@@ -1,6 +1,36 @@
 {% extends 'layout.html' %}
 {% block content %}
 <header class="page-header"><div><p class="eyebrow">Your training at a glance</p><h1>Overview</h1></div><a href="/program">Program</a></header>
+<section class="card muscle-recency" data-muscle-recency="{{ muscle_coverage|tojson|forceescape }}" aria-labelledby="muscle-recency-title">
+    <header class="muscle-recency-header"><h2 id="muscle-recency-title">Volumetric Coverage</h2></header>
+    <div class="muscle-recency-toggle" role="group" aria-label="Anatomy view">
+        <button type="button" data-muscle-view="front" aria-pressed="true">Front</button>
+        <button type="button" data-muscle-view="back" aria-pressed="false">Back</button>
+    </div>
+    <div class="muscle-recency-figures">
+        <figure class="muscle-recency-view" data-muscle-figure="front" data-active="true">
+            <div class="muscle-recency-art">
+                <img class="muscle-base-art" src="/static/muscles-front.png?v={{ asset_version }}" alt="">
+                {% include 'muscle-overlay-front.html' %}
+            </div>
+            <figcaption>Front</figcaption>
+        </figure>
+        <figure class="muscle-recency-view" data-muscle-figure="back" data-active="false">
+            <div class="muscle-recency-art">
+                <img class="muscle-base-art" src="/static/muscles-back.png?v={{ asset_version }}" alt="">
+                {% include 'muscle-overlay-back.html' %}
+            </div>
+            <figcaption>Back</figcaption>
+        </figure>
+    </div>
+    <div class="muscle-recency-detail" data-muscle-detail aria-live="polite" aria-atomic="true"></div>
+    <ul class="muscle-recency-legend" aria-label="Training recency legend">
+        <li><span class="recency-swatch recency-today" aria-hidden="true"></span><span>Trained today</span></li>
+        <li><span class="recency-swatch recency-three-days" aria-hidden="true"></span><span>3 days</span></li>
+        <li><span class="recency-swatch recency-seven-days" aria-hidden="true"></span><span>7+ days</span></li>
+        <li><span class="recency-swatch recency-no-history" aria-hidden="true"></span><span>No history</span></li>
+    </ul>
+</section>
 {% if snapshot.active %}<a class="button-link primary overview-workout" href="/?session_id={{ snapshot.active.id }}#log-set">Resume {{ snapshot.active.name }}</a>{% else %}<a class="button-link primary overview-workout" href="/">Choose today's workout</a>{% endif %}
 <section class="card overview-deck" id="overview-stats" data-overview-deck aria-label="Visual training statistics" aria-roledescription="carousel">
     <header class="overview-deck-header"><h2>Visual training stats</h2></header>

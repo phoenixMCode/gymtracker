@@ -115,6 +115,52 @@ def exercise_group_roles(db):
     return result
 
 
+RECENCY_GREEN = (46, 174, 104)
+RECENCY_YELLOW = (242, 201, 76)
+RECENCY_RED = (217, 72, 72)
+RECENCY_GREY = '#7b8088'
+
+
+def recency_color(days_ago):
+    if days_ago is None:
+        return RECENCY_GREY
+    if days_ago <= 3:
+        start, end, progress = RECENCY_GREEN, RECENCY_YELLOW, days_ago / 3
+    elif days_ago <= 7:
+        start, end, progress = RECENCY_YELLOW, RECENCY_RED, (days_ago - 3) / 4
+    else:
+        return '#' + ''.join(f'{channel:02x}' for channel in RECENCY_RED)
+    channels = [round(first + (last - first) * progress) for first, last in zip(start, end)]
+    return '#' + ''.join(f'{channel:02x}' for channel in channels)
+
+
+def muscle_recency(rows, roles, today=None):
+    today = today or local_today()
+    latest = {}
+    for row in rows:
+        if (row['status'] != 'completed' or row['set_kind'] != 'work'
+                or row['deleted_at'] is not None):
+            continue
+        trained_on = date.fromisoformat(row['date'])
+        if trained_on > today:
+            continue
+        ordering = (trained_on, row['completed_at'], row['id'])
+        for group in roles.get(row['exercise_id'], {}).get('primary', ()):
+            if group not in MUSCLE_GROUPS:
+                continue
+            if group not in latest or ordering > latest[group][0]:
+                latest[group] = (ordering, row)
+    return {
+        group: {
+            'last_trained': latest[group][1]['date'] if group in latest else None,
+            'days_ago': (today - latest[group][0][0]).days if group in latest else None,
+            'exercise': latest[group][1]['display_name'] if group in latest else None,
+            'color': recency_color((today - latest[group][0][0]).days) if group in latest else RECENCY_GREY,
+        }
+        for group in MUSCLE_GROUPS
+    }
+
+
 def exercise_groups(db):
     return {eid:roles['primary'] for eid,roles in exercise_group_roles(db).items()}
 

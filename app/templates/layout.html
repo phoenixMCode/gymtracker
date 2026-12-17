@@ -6,11 +6,12 @@
     {% include 'theme_meta.html' %}
     <title>{{ page_title }} — Workout</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    {% if page_title == 'Overview' %}<link rel="stylesheet" href="/static/muscle-monochrome.css?v={{ asset_version }}">{% endif %}
     <script src="/static/charts.js?v={{ asset_version }}" defer></script>
     <script src="/static/calendar.js?v={{ asset_version }}" defer></script>
 </head>
 <body>
     {% include 'nav.html' %}
-    <main class="shell">{% block content %}{% endblock %}</main>
+    <main class="shell{% if page_title == 'Overview' %} shell-overview{% endif %}">{% block content %}{% endblock %}</main>
 </body>
 </html>
