@@ -136,7 +136,7 @@ def test_account_includes_refresh_action_and_app_version():
         response = client.get('/account')
     assert response.status_code == 200
     assert 'data-refresh-app' in response.text
-    assert 'Gym Tracker &#183; v3.1' in response.text
+    assert f'Gym Tracker &#183; v{main.APP_VERSION}' in response.text
 
 
 def test_progress_search_omits_blank_and_placeholder_exercises():

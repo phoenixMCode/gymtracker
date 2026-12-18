@@ -6,6 +6,7 @@ import logging
 import math
 import os
 import secrets
+import subprocess
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
@@ -118,7 +119,22 @@ def static_asset_version():
 
 
 ASSET_VERSION = static_asset_version()
-APP_VERSION = '3.1'
+def commit_version():
+    commit = os.getenv('RENDER_GIT_COMMIT') or os.getenv('GIT_COMMIT')
+    if not commit:
+        try:
+            commit = subprocess.check_output(
+                ['git', 'rev-parse', '--short=7', 'HEAD'],
+                cwd=APP_DIRECTORY.parent,
+                stderr=subprocess.DEVNULL,
+                text=True,
+            ).strip()
+        except (OSError, subprocess.CalledProcessError):
+            commit = ''
+    return commit[:7] or 'dev'
+
+
+APP_VERSION = commit_version()
 
 
 @asynccontextmanager

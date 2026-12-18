@@ -25,9 +25,26 @@
       const say = message => { if (status) status.textContent = message; };
       const insertRelative = (slot, target, after) => {
         if (!target || slot === target) return;
+        const before = new Map(slots().map(item => [item, item.getBoundingClientRect()]));
         if (after) list.insertBefore(slot, target.nextSibling);
         else list.insertBefore(slot, target);
         refresh();
+        slots().forEach(item => {
+          const previous = before.get(item);
+          if (!previous) return;
+          const current = item.getBoundingClientRect();
+          const dx = previous.left - current.left;
+          const dy = previous.top - current.top;
+          if (!dx && !dy) return;
+          item.style.transition = 'none';
+          item.style.transform = `translate(${dx}px,${dy}px)`;
+          item.classList.add('is-shifting');
+          requestAnimationFrame(() => {
+            item.style.transition = '';
+            item.style.transform = '';
+            window.setTimeout(() => item.classList.remove('is-shifting'), 260);
+          });
+        });
       };
 
       let drag = null;
@@ -59,13 +76,14 @@
         drag.slot.classList.add('is-dragging');
         const edge = 64;
         if (event.clientY < edge) window.scrollBy(0, -Math.ceil(4 + (edge - event.clientY) * .18));
-        else if (event.clientY > window.innerHeight - edge) {
-          window.scrollBy(0, Math.ceil(4 + (event.clientY - (window.innerHeight - edge)) * .18));
-        }
+        else if (event.clientY > window.innerHeight - edge) window.scrollBy(0, Math.ceil(4 + (event.clientY - (window.innerHeight - edge)) * .18));
+        const rect = list.getBoundingClientRect();
+        if (event.clientX < rect.left + edge) list.scrollBy({left:-Math.ceil(4 + (rect.left + edge - event.clientX) * .18),behavior:'auto'});
+        else if (event.clientX > rect.right - edge) list.scrollBy({left:Math.ceil(4 + (event.clientX - (rect.right - edge)) * .18),behavior:'auto'});
         const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-split-slot]');
         if (target && list.contains(target) && target !== drag.slot) {
           const rect = target.getBoundingClientRect();
-          insertRelative(drag.slot, target, event.clientY > rect.top + rect.height / 2);
+          insertRelative(drag.slot, target, event.clientX > rect.left + rect.width / 2);
         }
       }, {passive:false});
       document.addEventListener('pointerup', event => {

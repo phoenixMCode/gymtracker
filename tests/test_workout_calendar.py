@@ -161,7 +161,8 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert response.text.count('data-calendar-day') == 7
         assert response.text.count('class="calendar-day') == 7
         assert 'class="card calendar-split-overview"' in response.text
-        assert 'View exercises and reorder days' in response.text
+        assert '<div class="calendar-pattern-details">' in response.text
+        assert '<details class="calendar-pattern-details">' not in response.text
         assert 'calendar-split-edit-list' in response.text
         assert 'calendar-slot-exercises' in response.text
         assert 'data-calendar-zoom' not in response.text

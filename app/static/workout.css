@@ -412,3 +412,15 @@
 .workout-focus .effort-controls { padding-inline: 0; }
 .set-save-status[data-state="saved"] { color: #3d654b; }
 .workout-segments button[data-complete][aria-current="true"] { color: #fff; }
+.set-checkmark-area { position:relative; }
+.set-checkmark { position:relative; transition:background-color .24s ease,color .24s ease,border-color .24s ease,transform .24s ease,box-shadow .24s ease; }
+.set-checkmark.just-saved { z-index:1; animation:set-saved-pop .58s cubic-bezier(.2,.85,.25,1.25); }
+.set-checkmark.just-saved::after { position:absolute; inset:-.35rem; border:2px solid var(--gum); border-radius:50%; content:""; animation:set-saved-ring .62s ease-out forwards; pointer-events:none; }
+.workout-celebration { position:absolute; z-index:3; top:50%; left:50%; width:0; height:0; pointer-events:none; }
+.workout-celebration.is-celebrating::before,.workout-celebration.is-celebrating::after { position:absolute; inset:-2.2rem; border:2px solid var(--gum); border-radius:50%; content:""; animation:workout-celebration-ring .72s ease-out forwards; }
+.workout-celebration.is-celebrating::after { border-color:var(--accent); animation-delay:.12s; }
+.workout-celebration.is-celebrating { animation:workout-celebration-flash .5s ease-out; }
+@keyframes set-saved-pop { 0% { transform:scale(.55); box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent); } 55% { transform:scale(1.35); box-shadow:0 0 0 .5rem color-mix(in srgb,var(--accent) 55%,transparent); } 100% { transform:scale(1); box-shadow:0 0 0 0 transparent; } }
+@keyframes set-saved-ring { 0% { transform:scale(.55); opacity:.9; } 100% { transform:scale(1.65); opacity:0; } }
+@keyframes workout-celebration-ring { from { transform:scale(.2); opacity:.9; } to { transform:scale(1.25); opacity:0; } }
+@keyframes workout-celebration-flash { 0% { filter:drop-shadow(0 0 0 transparent); } 45% { filter:drop-shadow(0 0 .8rem color-mix(in srgb,var(--accent) 85%,transparent)); } 100% { filter:drop-shadow(0 0 0 transparent); } }

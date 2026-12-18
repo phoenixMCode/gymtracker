@@ -117,8 +117,7 @@
     <div class="calendar-split-actions">
     <button class="button-link secondary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}"><span data-calendar-editor-toggle-label>{{ 'Close exercise editor' if exercise_notice else 'Manage exercises' }}</span></button>
     {% if request.query_params.get('pattern_saved') %}<p class="notice" role="status">Split order and rest days saved.</p>{% endif %}
-    {% if split_pattern %}<details class="calendar-pattern-details">
-    <summary>View exercises and reorder days</summary>
+    {% if split_pattern %}<div class="calendar-pattern-details">
     <form class="split-pattern-editor" method="post" action="/calendar/split-pattern" data-split-pattern-editor>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="pattern" value="{{ split_pattern|map(attribute='token')|join(',') }}" data-split-pattern-value>
@@ -132,7 +131,7 @@
         <div class="split-pattern-actions"><button class="secondary" type="button" data-split-add-rest>Add rest day</button><button class="primary" type="submit">Save split order</button></div>
         <p class="muted split-pattern-status" data-split-pattern-status aria-live="polite">Hold and drag a day to reorder it. Add or remove rest days as needed, then save the split order.</p>
     </form>
-    </details>
+    </div>
     {% else %}<p class="muted">Create a workout split to edit its order and rest days.</p>{% endif %}
     {% if entries %}<details class="calendar-controls">
         <summary class="calendar-plan-summary" draggable="true" data-calendar-drag="all" data-origin-date="{{ entries[0].planned_date }}">Move the whole plan</summary>

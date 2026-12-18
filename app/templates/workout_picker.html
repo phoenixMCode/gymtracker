@@ -52,6 +52,11 @@
                 <strong class="cardio-week-total">{{ cardio_minutes }} / {{ cardio_goal }} min</strong>
             </header>
             <p class="muted cardio-reminder">{% if cardio_minutes >= cardio_goal %}Weekly cardio goal complete. Nice work!{% elif cardio_minutes == 0 %}Aim for 20 minutes a day. Add a little cardio when it fits.{% else %}{{ cardio_goal - cardio_minutes }} minutes to go this week. Try 20 minutes today.{% endif %}</p>
+            <div class="cardio-visual{% if cardio_minutes >= cardio_goal %} is-goal-reached{% endif %}" aria-hidden="true">
+                <span class="cardio-visual-orbit cardio-visual-orbit-one"></span><span class="cardio-visual-orbit cardio-visual-orbit-two"></span>
+                <span class="cardio-visual-core"><svg viewBox="0 0 48 48"><path d="M7 27h8l5-13 8 23 5-13h8"/></svg></span>
+                <span class="cardio-visual-spark cardio-spark-one">✦</span><span class="cardio-visual-spark cardio-spark-two">✦</span>
+            </div>
             <div class="cardio-progress-track" role="progressbar" aria-label="Weekly cardio goal" aria-valuemin="0" aria-valuemax="{{ cardio_goal }}" aria-valuenow="{{ [cardio_minutes, cardio_goal]|min }}"><span style="width:{{ [cardio_percent, 100]|min }}%"></span></div>
             {% if cardio_entries %}<ul class="cardio-entry-list" aria-label="Cardio logged this week">
                 {% for entry in cardio_entries %}<li><time datetime="{{ entry.cardio_date }}">{{ entry.cardio_date[5:] }}</time><span>{{ entry.minutes }} min{% if entry.activity %} · {{ entry.activity }}{% endif %}</span></li>{% endfor %}

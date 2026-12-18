@@ -95,6 +95,7 @@
     const progressSummary = page.querySelector('[data-workout-progress-summary]');
     const progressSegments = Array.from(page.querySelectorAll('[data-progress-exercise]'));
     const checkmarks = page.querySelector('[data-set-checkmarks]');
+    const celebration = page.querySelector('[data-workout-celebration]');
     const activeComparables = page.querySelector('[data-active-comparables]');
     const noComparables = page.querySelector('[data-no-comparables]');
     const targetCopy = page.querySelector('[data-current-target]');
@@ -260,6 +261,26 @@
       }
     }
 
+    function animateSavedSet(exerciseId) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const exerciseSets = sets.filter(set => set.exercise_id === String(exerciseId) && set.set_kind === 'work');
+      const mark = checkmarks.children[exerciseSets.length - 1];
+      if (!mark) return;
+      mark.classList.remove('just-saved');
+      void mark.offsetWidth;
+      mark.classList.add('just-saved');
+      window.setTimeout(() => mark.classList.remove('just-saved'), 700);
+      const exercise = exercises.find(item => item.id === String(exerciseId));
+      if (exercise?.targetSets !== null && exercise && exerciseSets.length >= exercise.targetSets) {
+        celebration?.classList.remove('is-celebrating');
+        if (celebration) {
+          void celebration.offsetWidth;
+          celebration.classList.add('is-celebrating');
+          window.setTimeout(() => celebration.classList.remove('is-celebrating'), 850);
+        }
+      }
+    }
+
     function renderExercise(exerciseId, direction = 0) {
       const exercise = exercises.find(item => item.id === exerciseId);
       if (!exercise) return false;
@@ -333,6 +354,14 @@
       persistExerciseCompletion(exercise.id, state.completed.includes(exercise.id));
       updateProgress();
       if (state.completed.includes(exercise.id)) {
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          celebration?.classList.remove('is-celebrating');
+          if (celebration) {
+            void celebration.offsetWidth;
+            celebration.classList.add('is-celebrating');
+            window.setTimeout(() => celebration.classList.remove('is-celebrating'), 850);
+          }
+        }
         setSaveStatus('Exercise marked complete.', 'saved');
         const index = exercises.findIndex(item => item.id === exercise.id);
         if (index < exercises.length - 1) {
@@ -487,6 +516,7 @@
         }
         appendSavedSet(result.set);
         const savedExercise = pending.exerciseId;
+        const savedWorkSet = result.created === true && result.set.set_kind === 'work';
         pending = null;
         state.pending = null;
         delete state.drafts[savedExercise];
@@ -500,6 +530,7 @@
         setSaveStatus(result.created ? 'Set saved.' : 'Set was already saved; confirmed with the server.', 'saved');
         persistState();
         updateProgress();
+        if (savedWorkSet) animateSavedSet(savedExercise);
         const exercise = exercises.find(item => item.id === savedExercise);
         const editing = form.querySelector('input:focus,select:focus,textarea:focus');
         if (exercise?.targetSets !== null && exercise && loggedWorkSets(exercise.id) >= exercise.targetSets && !editing) {

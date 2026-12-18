@@ -441,6 +441,8 @@ def test_cardio_logs_and_weekly_progress(monkeypatch):
         assert '0 / 140 min' in page.text
         assert 'Add cardio' in page.text
         assert 'Aim for 20 minutes a day' in page.text
+        assert 'class="cardio-visual' in page.text
+        assert 'cardio-visual-core' in page.text
         response = client.post('/cardio', data={
             'csrf_token': client.cookies['csrf_token'],
             'minutes': 20,
