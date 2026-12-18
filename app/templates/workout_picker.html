@@ -45,6 +45,25 @@
             {% endif %}
             </div>
         </section>
+        {% set cardio_percent = (cardio_minutes * 100 // cardio_goal) if cardio_goal else 0 %}
+        <section class="card cardio-tracker" id="cardio-tracker" aria-labelledby="cardio-heading">
+            <header class="cardio-heading-row">
+                <div><p class="eyebrow">Weekly movement</p><h2 id="cardio-heading">Cardio</h2></div>
+                <strong class="cardio-week-total">{{ cardio_minutes }} / {{ cardio_goal }} min</strong>
+            </header>
+            <p class="muted cardio-reminder">{% if cardio_minutes >= cardio_goal %}Weekly cardio goal complete. Nice work!{% elif cardio_minutes == 0 %}Aim for 20 minutes a day. Add a little cardio when it fits.{% else %}{{ cardio_goal - cardio_minutes }} minutes to go this week. Try 20 minutes today.{% endif %}</p>
+            <div class="cardio-progress-track" role="progressbar" aria-label="Weekly cardio goal" aria-valuemin="0" aria-valuemax="{{ cardio_goal }}" aria-valuenow="{{ [cardio_minutes, cardio_goal]|min }}"><span style="width:{{ [cardio_percent, 100]|min }}%"></span></div>
+            {% if cardio_entries %}<ul class="cardio-entry-list" aria-label="Cardio logged this week">
+                {% for entry in cardio_entries %}<li><time datetime="{{ entry.cardio_date }}">{{ entry.cardio_date[5:] }}</time><span>{{ entry.minutes }} min{% if entry.activity %} · {{ entry.activity }}{% endif %}</span></li>{% endfor %}
+            </ul>{% endif %}
+            <form method="post" action="/cardio" class="cardio-log-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label>Minutes<input type="number" name="minutes" value="20" min="1" max="1440" required inputmode="numeric"></label>
+                <label>Activity (optional)<input type="text" name="activity" maxlength="80" placeholder="Walk, bike…"></label>
+                <label class="cardio-date-field">Date<input type="date" name="cardio_date" value="{{ cardio_today }}" min="{{ week_start }}" max="{{ cardio_today }}" required></label>
+                <button class="secondary" type="submit">Add cardio</button>
+            </form>
+        </section>
         <details class="card">
             <summary>Log an individual set</summary>
             <p class="muted">Save one set directly to History without opening a workout. It will appear as a completed one-set entry.</p>

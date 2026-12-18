@@ -505,6 +505,15 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                         'exercise_count': summary['exercise_count'],
                         'exercise_names': [row['display_name'] for row in names],
                     }
+            today_date = local_today()
+            week_start = today_date - timedelta(days=today_date.weekday())
+            week_end = week_start + timedelta(days=6)
+            cardio_entries = database.execute(
+                'SELECT id,cardio_date,minutes,activity FROM cardio_entries '
+                'WHERE cardio_date BETWEEN ? AND ? ORDER BY cardio_date DESC,id DESC',
+                (week_start.isoformat(), week_end.isoformat()),
+            ).fetchall()
+            cardio_minutes = sum(row['minutes'] for row in cardio_entries)
             token = csrf_token(request)
             response = templates.TemplateResponse(request, 'workout_picker.html', {
                 'page_title': 'Workout', 'splits': splits, 'ongoing': ongoing,
@@ -512,6 +521,9 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 'quick_set_key': secrets.token_urlsafe(24), 'ongoing_empty': ongoing_empty,
                 'today_plan': today_plan, 'next_workout': next_workout,
                 'today_plan_completed': today_plan_completed,
+                'cardio_entries': cardio_entries, 'cardio_minutes': cardio_minutes,
+                'cardio_goal': 140, 'week_start': week_start.isoformat(), 'week_end': week_end.isoformat(),
+                'cardio_today': today_date.isoformat(),
                 'yesterday_summary': yesterday_summary,
                 'active_session': dict(active_session) if active_session else None,
                 'local_date_short': local_today().strftime('%a, %b %d').replace(' 0', ' '),
@@ -623,6 +635,31 @@ def start_empty_workout(request: Request, csrf_token_value: str = Form(alias='cs
         if not session:
             session = create_session(database, name='Empty workout')
     return RedirectResponse(f'/?session_id={session["id"]}#log-set', status_code=303)
+
+
+@app.post('/cardio', response_class=RedirectResponse)
+def log_cardio(
+    request: Request,
+    csrf_token_value: str = Form(alias='csrf_token'),
+    minutes: int = Form(),
+    cardio_date: str = Form(),
+    activity: str = Form(default=''),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    if not 1 <= minutes <= 1440:
+        raise HTTPException(status_code=422, detail='Enter cardio minutes between 1 and 1440')
+    try:
+        selected_day = date.fromisoformat(cardio_date)
+    except ValueError:
+        raise HTTPException(status_code=422, detail='Choose a valid cardio date') from None
+    if selected_day > local_today():
+        raise HTTPException(status_code=422, detail='Cardio date cannot be in the future')
+    with connect(settings.database_target) as database, transaction(database):
+        database.execute(
+            'INSERT INTO cardio_entries(stable_id,cardio_date,minutes,activity) VALUES(?,?,?,?)',
+            (secrets.token_urlsafe(24), selected_day.isoformat(), minutes, activity.strip()[:80]),
+        )
+    return RedirectResponse('/workout#cardio-tracker', status_code=303)
 
 
 @app.post('/workouts/start', response_class=RedirectResponse)

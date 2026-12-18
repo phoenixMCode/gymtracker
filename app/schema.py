@@ -159,3 +159,7 @@ MIGRATIONS[13] = (
 MIGRATIONS[14] = (
     "CREATE TABLE session_exercise_completions (session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, exercise_id INTEGER NOT NULL REFERENCES exercises(id), completed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY(session_id,exercise_id))",
 )
+
+MIGRATIONS[15] = (
+    "CREATE TABLE cardio_entries (id INTEGER PRIMARY KEY, stable_id TEXT NOT NULL UNIQUE, cardio_date TEXT NOT NULL, minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 1440), activity TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))) ",
+)

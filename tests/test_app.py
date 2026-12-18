@@ -48,6 +48,14 @@ def test_static_asset_urls_are_content_versioned():
     assert f"/static/calendar.js?v={ASSET_VERSION}" in response.text
 
 
+def test_calendar_tiles_are_square_and_touch_drag_waits_for_hold():
+    css = (Path(__file__).resolve().parent.parent / 'app' / 'static' / 'app.css').read_text()
+    js = (Path(__file__).resolve().parent.parent / 'app' / 'static' / 'calendar.js').read_text()
+    assert '.calendar-grid#calendar-week > .calendar-day { flex:0 0 60vw; width:60vw; aspect-ratio:1' in css
+    assert 'setTimeout(startDragListeners, 220)' in js
+    assert 'continuePointerAutoScroll();' in js
+
+
 def test_strict_script_policy_and_external_coach_chat_asset():
     response = client.get('/coaching/chat')
     assert response.status_code == 200

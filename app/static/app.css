@@ -823,8 +823,9 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .workout-plan-hero.is-rest-day .workout-rest-action { width:100%; min-height:4.25rem; font-size:1.1rem; letter-spacing:.01em; box-shadow:0 .4rem 1rem color-mix(in srgb,var(--accent) 20%,transparent); transition:transform .16s ease,box-shadow .16s ease; }
 .workout-plan-hero.is-rest-day .workout-rest-action:active { transform:scale(.985); box-shadow:0 .15rem .4rem color-mix(in srgb,var(--accent) 18%,transparent); }
 .calendar-grid#calendar-week { display:flex; flex-wrap:nowrap; align-items:stretch; width:calc(100% + 2rem); gap:.65rem; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; padding:.35rem 1rem 1rem; margin:0 -1rem 1rem; scrollbar-width:thin; scrollbar-color:var(--gum) transparent; }
-.calendar-grid#calendar-week > .calendar-day { flex:0 0 60vw; min-width:0; min-height:0; padding:.45rem; scroll-snap-align:start; }
-.calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:60vw; padding:.45rem; }
+.calendar-grid#calendar-week > .calendar-day { flex:0 0 60vw; width:60vw; aspect-ratio:1; min-width:0; min-height:0; height:auto; padding:.45rem; scroll-snap-align:start; }
+.calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:60vw; width:60vw; aspect-ratio:1; height:auto; padding:.45rem; border-width:2px; }
+.calendar-grid#calendar-week > .calendar-day { max-height:none; }
 .calendar-grid#calendar-week > .calendar-day .calendar-workout-card,
 .calendar-grid#calendar-week > .calendar-day.is-today .calendar-workout-card { min-height:0; padding:.55rem 1.3rem .55rem .55rem; }
 .calendar-grid#calendar-week > .calendar-day .calendar-rest { min-height:0; padding:.4rem; }
@@ -848,8 +849,23 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 @media(max-width:390px) {
   .calendar-grid#calendar-week { gap:.45rem; }
   .calendar-grid#calendar-week > .calendar-day,
-  .calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:60vw; padding:.35rem; }
+  .calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:60vw; width:60vw; aspect-ratio:1; height:auto; padding:.35rem; }
 }
+.cardio-tracker { display:grid; gap:.65rem; margin:.85rem 0; }
+.cardio-heading-row { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+.cardio-heading-row h2 { margin:0; font-size:1.2rem; }
+.cardio-heading-row .eyebrow { margin:0 0 .15rem; }
+.cardio-week-total { white-space:nowrap; font-size:.95rem; font-variant-numeric:tabular-nums; }
+.cardio-reminder { margin:0; font-size:.85rem; }
+.cardio-progress-track { height:.75rem; overflow:hidden; border-radius:999px; background:var(--canvas); }
+.cardio-progress-track > span { display:block; height:100%; border-radius:inherit; background:var(--gum); transition:width .2s ease; }
+.cardio-entry-list { display:flex; flex-wrap:wrap; gap:.35rem; margin:0; padding:0; list-style:none; }
+.cardio-entry-list li { display:flex; gap:.35rem; align-items:center; padding:.25rem .5rem; border-radius:999px; background:var(--canvas); color:var(--muted); font-size:.74rem; }
+.cardio-log-form { display:grid; grid-template-columns:minmax(4rem,.45fr) minmax(0,1.2fr) minmax(8.5rem,.9fr) auto; align-items:end; gap:.5rem; margin:0; }
+.cardio-log-form label { margin:0; font-size:.78rem; }
+.cardio-log-form input { min-height:2.6rem; margin-top:.2rem; }
+.cardio-log-form button { min-height:2.6rem; margin:0; white-space:nowrap; }
+@media(max-width:480px) { .cardio-log-form { grid-template-columns:minmax(4.5rem,.6fr) minmax(0,1.4fr); } .cardio-log-form button { grid-column:1/-1; } }
 @media(max-width:699px) {
   .calendar-day > header { grid-template-columns:minmax(0,1fr) auto; }
   .calendar-weekday { white-space:normal; overflow-wrap:anywhere; line-height:1.15; }

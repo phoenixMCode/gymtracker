@@ -19,22 +19,18 @@ function initCalendarEditor() {
 document.addEventListener('DOMContentLoaded', initCalendarEditor);
 document.addEventListener('app:navigated', initCalendarEditor);
 
+const boundCalendarForms = new WeakSet();
+const boundCalendarCards = new WeakSet();
+const boundCalendarRails = new WeakSet();
+
 function initCalendarDrag() {
   document.querySelectorAll('#calendar-week').forEach(grid => {
+    if (boundCalendarRails.has(grid)) return;
+    boundCalendarRails.add(grid);
     grid.addEventListener('touchstart', event => {
       if (event.touches.length === 2) document.dispatchEvent(new Event('calendar:pinchstart'));
     }, {passive:true});
   });
-}
-
-document.addEventListener('DOMContentLoaded', initCalendarDrag);
-document.addEventListener('app:navigated', initCalendarDrag);
-
-
-const boundCalendarForms = new WeakSet();
-const boundCalendarCards = new WeakSet();
-
-function initCalendarDrag() {
   const dropForm = document.getElementById('calendar-drop-form');
   if (!dropForm) return;
 
@@ -190,6 +186,8 @@ function initCalendarDrag() {
       const pointerId = event.pointerId;
       let dragging = false;
       let pinchCancelled = false;
+      let holdReady = event.pointerType !== 'touch';
+      let holdTimer = holdReady ? null : window.setTimeout(() => { holdReady = true; }, 220);
       const cancelForPinch = () => {
         pinchCancelled = true;
         ghost?.remove();
@@ -198,6 +196,10 @@ function initCalendarDrag() {
       document.addEventListener('calendar:pinchstart', cancelForPinch);
       const move = moveEvent => {
         if (moveEvent.pointerId !== pointerId) return;
+        if (!holdReady) {
+          if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 8) cancel(moveEvent);
+          return;
+        }
         if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 8) return;
         dragging = true;
         if (!ghost) {
@@ -220,6 +222,7 @@ function initCalendarDrag() {
       };
       const finish = endEvent => {
         if (endEvent.pointerId !== pointerId) return;
+        if (holdTimer) window.clearTimeout(holdTimer);
         stopPointerAutoScroll();
         document.removeEventListener('pointermove', move);
         document.removeEventListener('pointerup', finish);
@@ -242,9 +245,16 @@ function initCalendarDrag() {
         else setStatus('Workout unchanged. Select a calendar date.');
       };
       const cancel = endEvent => finish(endEvent);
-      document.addEventListener('pointermove', move, {passive: false});
-      document.addEventListener('pointerup', finish);
-      document.addEventListener('pointercancel', cancel);
+      const startDragListeners = () => {
+        if (holdTimer) window.clearTimeout(holdTimer);
+        holdTimer = null;
+        holdReady = true;
+        document.addEventListener('pointermove', move, {passive:false});
+        document.addEventListener('pointerup', finish);
+        document.addEventListener('pointercancel', cancel);
+      };
+      if (holdReady) startDragListeners();
+      else holdTimer = window.setTimeout(startDragListeners, 220);
     });
   });
 

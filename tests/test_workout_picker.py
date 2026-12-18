@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from html import escape
 
 from fastapi.testclient import TestClient
@@ -431,3 +431,32 @@ def test_workout_picker_rest_day_and_scheduled_day_actions(monkeypatch):
         completed_page = client.get('/workout').text
         assert "Today's workout is complete." in completed_page
         assert 'Start workout</button>' not in completed_page
+
+
+def test_cardio_logs_and_weekly_progress(monkeypatch):
+    today = date(2026, 12, 17)
+    monkeypatch.setattr(main, 'local_today', lambda: today)
+    with TestClient(main.app) as client:
+        page = client.get('/workout')
+        assert '0 / 140 min' in page.text
+        assert 'Add cardio' in page.text
+        assert 'Aim for 20 minutes a day' in page.text
+        response = client.post('/cardio', data={
+            'csrf_token': client.cookies['csrf_token'],
+            'minutes': 20,
+            'cardio_date': today.isoformat(),
+            'activity': 'Walk',
+        }, follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers['location'] == '/workout#cardio-tracker'
+        updated = client.get('/workout').text
+        assert '20 / 140 min' in updated
+        assert '120 minutes to go this week' in updated
+        assert '20 min · Walk' in updated
+        response = client.post('/cardio', data={
+            'csrf_token': client.cookies['csrf_token'],
+            'minutes': 20,
+            'cardio_date': (today + timedelta(days=1)).isoformat(),
+            'activity': '',
+        }, follow_redirects=False)
+        assert response.status_code == 422
