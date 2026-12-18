@@ -130,3 +130,6 @@
 - [x] Commit and push `96e77ee` to `main`; Render auto-deployed that commit to live, and the `/health` check returned HTTP 200.
 - [x] Security follow-up: ensure early auth/origin/worker responses also carry frame, content-type, referrer and cloud HSTS headers; regression check redirects.
 - [x] Push `6c4c9d9` to `main`; Render deployed it live and the unauthenticated `/calendar` redirect now returns `no-store`, HSTS, frame, content-type and referrer headers.
+### 2026-12-18 loading plate branding
+- [x] Restyle the shared loading spinner as a powerlifting plate using the app red token, with white PHNX marks on opposite sides.
+- [ ] Commit and push to `main`, then verify the auto-deploy.
