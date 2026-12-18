@@ -136,4 +136,4 @@
 - [x] Stop and reset the plate when the loading veil clears so PHNX is readable after loading.
 - [x] Pushed `c26c657` to `main`; Render deployed it live.
 - [x] Use a single shared overlay opacity for neutral and recency-colored muscle regions.
-- [ ] Push and verify the recency brightness fix.
+- [x] Pushed `b35f446` to `main`; Render auto-deployed it live.
