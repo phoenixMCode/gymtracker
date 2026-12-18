@@ -1,0 +1,15 @@
+<details class="saved-set-editor">
+    <summary>Edit set</summary>
+    <form method="post" action="/sets/edit" data-edit-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="session_id" value="{{ session.id }}">
+        <input type="hidden" name="set_id" value="{{ set.id }}">
+        <div class="field-grid">
+            <label>Reps<input name="reps" type="number" inputmode="decimal" min="0" step="0.5" required value="{{ set.reps }}"></label>
+            <label>Weight<input name="load" type="number" inputmode="decimal" min="0" step="0.5" value="{{ set.load if set.load is not none else '' }}"></label>
+        </div>
+        <label>Recorded units<select name="units"><option value="kg"{% if set.units == 'kg' %} selected{% endif %}>kg</option><option value="lb"{% if set.units == 'lb' %} selected{% endif %}>lb</option></select></label>
+        <p class="muted">Leave weight blank for bodyweight. Values use this set’s recorded units.</p>
+        <div class="saved-set-actions"><button type="submit" class="primary">Save changes</button><button type="button" data-cancel-set-edit>Cancel</button></div>
+    </form>
+</details>

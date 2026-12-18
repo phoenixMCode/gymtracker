@@ -16,7 +16,7 @@
     <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
     {% include 'nav.html' %}
     {% if resume_workout %}{% include 'resume_workout_bar.html' %}{% endif %}
-    <main class="shell workout-shell" data-workout-session-id="{{ session.id }}"
+    <main class="shell workout-shell{{ ' has-save-dock' if exercises else '' }}" data-workout-session-id="{{ session.id }}"
         data-selected-exercise-id="{{ selected_exercise_id or '' }}"
         data-last-exercise-id="{{ sets[-1].exercise_id if sets else '' }}"
         aria-label="Active workout">
@@ -118,10 +118,13 @@
                         </div>
                     </div>
                 </details>
-                <button type="submit" class="primary save-set-button" data-save-button>Save set</button>
-                <p class="set-save-status" data-set-status role="status" aria-live="polite">Ready to log your set.</p>
+                <div class="workout-save-dock" aria-label="Save current set">
+                    <button type="submit" class="primary save-set-button" data-save-button>Save set</button>
+                    <p class="set-save-status" data-set-status role="status" aria-live="polite">Ready to log your set.</p>
+                </div>
             </form>
 
+            <a class="saved-sets-link" href="#saved-sets">View &amp; edit saved sets</a>
             <div class="exercise-complete-row">
                 <button type="button" class="secondary" data-complete-exercise hidden>Mark exercise complete</button>
                 <span class="muted" data-exercise-complete-status aria-live="polite"></span>
@@ -135,14 +138,6 @@
             {% if session.split_day_id is none %}<button type="button" class="primary empty-workout-add-first" data-open-first-exercise>Add your first exercise</button>{% endif %}
         </section>
         {% endif %}
-
-        <form method="post" action="/sessions/{{ session.id }}/complete" class="finish-workout-form"
-            data-finish-form>
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <p class="finish-warning" data-finish-warning role="alert" hidden></p>
-            <button type="submit" class="primary finish-workout-button">Finish workout</button>
-            <button type="button" class="secondary" data-discard-draft hidden>Discard unsaved draft</button>
-        </form>
 
         <div class="workout-exercise-data" hidden aria-hidden="true">
             {% for exercise in exercises %}
@@ -202,8 +197,8 @@
         </details>
         {% endif %}
 
-        <details class="card workout-history" data-session-history>
-            <summary><span>Logged sets</span><span data-logged-set-count>{{ sets|length }}</span></summary>
+        <details class="card workout-history" id="saved-sets" data-session-history open>
+            <summary><span>Saved sets</span><span data-logged-set-count>{{ sets|length }}</span></summary>
             {% if not sets %}<p class="muted workout-no-sets">No sets logged yet. Your sets will appear here after you add an exercise and save a set.</p>{% endif %}
             <div class="set-list" data-set-list>
                 {% for set in sets %}
@@ -213,21 +208,14 @@
                     <strong>{{ set.display_name }}</strong>
                     <span>{{ set.reps }} reps{% if set.load is not none %} × {{ set.load }} {{ set.units }}{% endif %}</span>
                     <small>Set {{ set.set_order }} · {{ set.set_kind|capitalize }}</small>
+                    {% include 'saved_set_editor.html' %}
                     <div class="set-attachments"><a href="/videos?set_id={{ set.id }}">Attach video</a>{% if set_videos.get(set.id) %}<a href="/videos?set_id={{ set.id }}#clips">View {{ set_videos[set.id]|length }} clip(s)</a>{% endif %}</div>
                 </article>
                 {% endfor %}
             </div>
+            <template data-set-editor-template>{% with set={'id': '', 'reps': '', 'load': none, 'units': 'kg'} %}{% include 'saved_set_editor.html' %}{% endwith %}</template>
             <div data-set-management{% if not sets %} hidden{% endif %}>
-                <form method="post" action="/sets/edit" data-edit-form>
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="session_id" value="{{ session.id }}">
-                    <div class="field-grid">
-                        <div><label for="edit_reps">Last set reps</label><input id="edit_reps" name="reps" type="number" min="0" step="0.5" value="{{ sets[-1].reps if sets else '' }}" required></div>
-                        <div><label for="edit_load">Last set weight</label><input id="edit_load" name="load" type="number" min="0" step="0.5" value="{% if sets and sets[-1].load is not none %}{{ sets[-1].load }}{% endif %}" data-weight-input></div>
-                    </div>
-                    <input type="hidden" name="units" value="{{ sets[-1].units if sets else request.cookies.get('display_units','lb') }}" data-display-unit>
-                    <button type="submit" class="secondary">Edit last set</button>
-                </form>
+
                 <form method="post" action="/sets/undo" data-undo-form>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="session_id" value="{{ session.id }}">
@@ -248,8 +236,24 @@
             {% if not sets %}<form method="post" action="/sessions/{{ session.id }}/date"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Workout date<input name="workout_date" type="date" required value="{{ session.workout_date or calendar.today }}"></label><button type="submit">Set workout date</button></form>{% endif %}
         </details>
 
-        {% include 'delete_workout.html' %}
+        <details class="workout-notification" data-session-id="{{ session.id }}" data-session-name="{{ session.name }}">
+            <summary>Lock-screen shortcut</summary>
+            <p>Show your current lift in a notification on this device. Tap it to return. Updates happen while this page is open; your phone controls how long it stays visible.</p>
+            <p class="muted">On iPhone, use Safari's Share menu to Add to Home Screen, then open Workout from that icon. This is a regular notification, not an iPhone Live Activity.</p>
+            <button type="button" id="workout-notification-toggle">Enable workout notification</button>
+            <p id="workout-notification-status" role="status"></p>
+        </details>
         <p><a href="/history">Workout history</a></p>
+        <section class="workout-end-actions" aria-label="Finish or discard workout">
+        <form method="post" action="/sessions/{{ session.id }}/complete" class="finish-workout-form"
+            data-finish-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <p class="finish-warning" data-finish-warning role="alert" hidden></p>
+            <button type="submit" class="primary finish-workout-button">Finish workout</button>
+            <button type="button" class="secondary" data-discard-draft hidden>Discard unsaved draft</button>
+        </form>
+        {% with delete_workout_label='Discard workout' %}{% include 'delete_workout.html' %}{% endwith %}
+        </section>
     </main>
     {% include 'app_footer.html' %}
 </body>

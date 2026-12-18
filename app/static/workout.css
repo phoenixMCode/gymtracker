@@ -264,6 +264,39 @@
   opacity: .65;
 }
 
+.workout-shell.has-save-dock {
+  padding-bottom: calc(16rem + env(safe-area-inset-bottom));
+}
+
+.workout-save-dock {
+  position: fixed;
+  z-index: 9;
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 40rem);
+  padding: .5rem 1rem .65rem;
+  border-top: 1px solid var(--control);
+  background: var(--canvas);
+  box-shadow: 0 -.3rem 1rem var(--shadow);
+}
+
+.workout-save-dock .save-set-button { margin-top: 0; }
+.workout-save-dock .set-save-status { text-align: center; }
+
+.workout-end-actions {
+  margin-top: 1.5rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--control);
+}
+
+.saved-sets-link { margin-top: .75rem; }
+.saved-set-editor { grid-column: 1 / -1; width: 100%; }
+.saved-set-editor > summary { min-height: 44px; align-content: center; color: var(--accent-text); }
+.saved-set-editor form { padding: .75rem 0; }
+.saved-set-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.workout-history .set-row { scroll-margin-top: 1rem; scroll-margin-bottom: 16rem; }
+
 .set-save-status {
   min-height: 1.4rem;
   margin: .45rem 0 0;
@@ -293,14 +326,10 @@
 }
 
 .finish-workout-form {
-  position: sticky;
-  z-index: 5;
-  bottom: calc(4.55rem + env(safe-area-inset-bottom));
   display: grid;
   gap: .45rem;
   margin: .8rem 0 1rem;
   padding: .55rem 0;
-  background: linear-gradient(180deg, transparent, var(--canvas) 22%);
 }
 
 .finish-workout-button {

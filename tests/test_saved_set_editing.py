@@ -1,0 +1,51 @@
+from fastapi.testclient import TestClient
+
+from app import main
+from app.database import connect, transaction
+from app.training import create_session, log_set, record_set_effort
+
+
+def test_edit_selected_set_preserves_other_sets_and_completed_history():
+    with TestClient(main.app) as client:
+        client.get('/workout')
+        token = client.cookies['csrf_token']
+        with connect(main.settings.database_path) as db, transaction(db):
+            exercise = db.execute('SELECT id FROM exercises LIMIT 1').fetchone()[0]
+            session = create_session(db, name='Editable workout')
+            first, _ = log_set(db, session['id'], exercise, 5, 40, 'kg', 'first')
+            second, _ = log_set(db, session['id'], exercise, 8, 50, 'kg', 'second')
+            record_set_effort(db, first['id'], 8, 2)
+            other = create_session(db, name='Other workout')
+            foreign, _ = log_set(db, other['id'], exercise, 6, 30, 'kg', 'foreign')
+            original = dict(first)
+            untouched = dict(second)
+        payload = dict(csrf_token=token, session_id=session['id'], set_id=first['id'],
+                       reps=7, load=45, units='kg')
+        assert client.post('/sets/edit', data={**payload, 'csrf_token': 'bad'}).status_code == 403
+        assert client.post('/sets/edit', data={**payload, 'set_id': foreign['id']}).status_code == 404
+        assert client.post('/sets/edit', data={**payload, 'set_id': 999999}).status_code == 404
+        for invalid in ({'reps': 'nan'}, {'load': 'inf'}, {'load': -1}, {'units': 'stone'}):
+            assert client.post('/sets/edit', data={**payload, **invalid}).status_code == 422
+        response = client.post('/sets/edit', data=payload, follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers['location'].endswith(f"#set-{first['id']}")
+        page = client.get(response.headers['location']).text
+        assert 'View &amp; edit saved sets' in page
+        assert f'name="set_id" value="{first["id"]}"' in page
+        assert f'name="set_id" value="{second["id"]}"' in page
+        with connect(main.settings.database_path) as db:
+            edited = dict(db.execute('SELECT * FROM performed_sets WHERE id=?', (first['id'],)).fetchone())
+            assert edited == {**original, 'reps': 7, 'load': 45, 'units': 'kg'}
+            assert dict(db.execute('SELECT * FROM performed_sets WHERE id=?', (second['id'],)).fetchone()) == untouched
+            effort = db.execute('SELECT rpe,rir FROM set_effort WHERE performed_set_id=?', (first['id'],)).fetchone()
+            assert tuple(effort) == (8, 2)
+        client.post(f'/sessions/{session["id"]}/complete', data={'csrf_token': token})
+        assert client.post('/sets/edit', data=payload).status_code == 404
+        with connect(main.settings.database_path) as db:
+            totals = db.execute('SELECT * FROM session_totals WHERE session_id=?', (session['id'],)).fetchone()
+            assert totals['total_reps'] == 15
+            assert totals['total_volume'] == 715
+        client.post(f'/sessions/{session["id"]}/reopen', data={'csrf_token': token})
+        assert client.post('/sets/edit', data={**payload, 'load': ''}, follow_redirects=False).status_code == 303
+        client.post('/sets/undo', data={'csrf_token': token, 'session_id': session['id']})
+        assert client.post('/sets/edit', data={**payload, 'set_id': second['id']}).status_code == 404

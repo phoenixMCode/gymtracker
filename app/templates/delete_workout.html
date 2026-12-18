@@ -1,5 +1,5 @@
 ﻿<details class="card delete-workout">
-    <summary>Delete workout</summary>
+    <summary>{{ delete_workout_label|default('Delete workout') }}</summary>
     <form method="post" action="/sessions/{{ session.id }}/delete">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <p>This permanently removes this workout and its logged sets from history and progress. Uploaded videos are kept.</p>

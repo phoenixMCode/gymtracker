@@ -7,8 +7,10 @@
     <article class="card metric"><small>Muscle groups covered</small><strong>{{ snapshot.muscles|selectattr('total','gt',0)|list|length }}</strong><span>From your exercise tags</span></article>
 </section>
 <section class="card next-workout-card"><h2>Next workout</h2>{% if next_workout %}<p><strong>{{ next_workout.day_name }}</strong> · {{ next_workout.planned_date }}</p><a href="/?split_day_id={{ next_workout.split_day_id }}#log-set">Open recommended workout</a>{% elif calendar_warning %}<p class="muted">{{ calendar_warning }}</p>{% endif %}<p><a href="/calendar">Open workout calendar</a></p></section>
-<details class="card" id="weekly-review"><summary><span class="eyebrow">Weekly coach review &middot; {{ review.week }}</span><strong>{{ review.headline }}</strong></summary><ul class="focus-list">{% for focus in review.focuses %}<li>{{ focus }}</li>{% endfor %}</ul><p class="muted chart-note">Based on logged workouts from {{ review.start }} to {{ review.end }}. Your next review appears when you open Overview on or after {{ review.next_due }}. This is a data-based review, not a change to your program.</p></details>
-<details class="card" id="muscle-volume"><summary>Muscle coverage details</summary><p class="muted">Primary-target sets over the last two weeks. Supporting work is listed separately.</p>
+<details class="card training-tools"><summary>Training tools <span class="muted">Review, split &amp; tracking</span></summary>
+<div class="training-tools-content">
+<details class="tool-row" id="weekly-review"><summary><span class="eyebrow">Weekly coach review &middot; {{ review.week }}</span><strong>{{ review.headline }}</strong></summary><ul class="focus-list">{% for focus in review.focuses %}<li>{{ focus }}</li>{% endfor %}</ul><p class="muted chart-note">Based on logged workouts from {{ review.start }} to {{ review.end }}. Your next review appears when you open Overview on or after {{ review.next_due }}. This is a data-based review, not a change to your program.</p></details>
+<details class="tool-row" id="muscle-volume"><summary>Muscle coverage details</summary><p class="muted">Primary-target sets over the last two weeks. Supporting work is listed separately.</p>
 {% if snapshot.muscles %}
 <div class="volume-legend"><span>Previous 7 days</span><span>Recent 7 days</span></div>
 {% set maximum = snapshot.muscles|map(attribute='total')|max %}
@@ -18,9 +20,9 @@
 {% if snapshot.unreviewed_roles %}<p class="muted chart-note">{{ snapshot.unreviewed_roles }} logged exercise(s) still use tags without reviewed primary/supporting roles.</p>{% endif %}
 {% if snapshot.untagged or snapshot.untagged_plan %}<details><summary>Coverage gaps</summary><p>{{ snapshot.untagged_plan }} exercises in your active split have no recognized muscle tags.</p>{% if snapshot.untagged %}<p>Recent untagged exercises: {{ snapshot.untagged|join(', ') }}.</p>{% endif %}<a href="/program#library">Review exercise tags</a></details>{% endif %}
 </details>
-<details class="card" id="training-split"><summary>Your training split</summary>
+<details class="tool-row" id="training-split"><summary>Your training split</summary>
 {% for plan in split_plan %}<details class="split-reference"><summary>{{ plan.day.day_name }}</summary><ol class="exercise-order">{% for item in plan.exercises %}<li><strong>{{ item.label or item.display_name }}</strong><p>{{ item.classification }} &middot; {% if item.target_sets is not none %}{{ item.target_sets }} sets{% if item.fixed_sets %} &middot; Fixed{% endif %}{% else %}Sets adjustable{% endif %}{% if item.target_reps_min %} &middot; {{ item.target_reps_min }}&ndash;{{ item.target_reps_max }} reps{% endif %}</p></li>{% endfor %}</ol><a href="/?split_day_id={{ plan.day.day_id }}#log-set">Open {{ plan.day.day_name }}</a></details>{% endfor %}<a class="button-link" href="/program#edit-split">Edit split</a></details>
-<details class="card"><summary>Goals</summary>
+<details class="tool-row"><summary>Goals</summary>
     <form method="post" action="/goals">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="goal_title">Goal</label><input id="goal_title" name="title" maxlength="120" required placeholder="Bench press 100 kg">
@@ -36,7 +38,7 @@
         <button class="primary" type="submit">Add goal</button>
     </form>
 </details>
-<details class="card"><summary>Log body weight</summary>
+<details class="tool-row"><summary>Log body weight</summary>
     <form method="post" action="/body-weight">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="field-grid">
@@ -48,6 +50,7 @@
     </form>
     {% if weight_history %}<div class="weight-list">{% for entry in weight_history[:8] %}<div><strong data-weight-value data-weight-original="{{ entry.weight }}" data-weight-original-units="{{ entry.units }}"><span data-weight-number>{{ entry.weight }}</span> <span data-weight-unit-label>{{ entry.units }}</span></strong><span>{{ entry.measured_at[:10] }}</span></div>{% endfor %}</div>{% endif %}
 </details>
-<p><a href="/history">Workout history</a></p>
+<div class="tool-links"><a href="/history">Workout history</a><a href="/program">Edit program</a></div>
+</div></details>
 <p class="muted chart-note">Only workouts logged in this app are included. Unreviewed imported history remains separate.</p>
 </div>

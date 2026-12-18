@@ -107,7 +107,6 @@
     const finishWarning = page.querySelector('[data-finish-warning]');
     const discardButton = page.querySelector('[data-discard-draft]');
     const setManagement = page.querySelector('[data-set-management]');
-    const editForm = page.querySelector('[data-edit-form]');
     const keyInput = form.elements.idempotency_key;
 
     let state = {version: 1, selected: '', drafts: {}, completed: [], pending: null};
@@ -260,6 +259,7 @@
       exerciseInput.value = exercise.id;
       state.selected = exercise.id;
       exerciseTitle.textContent = exercise.name;
+      document.dispatchEvent(new CustomEvent('workout:lift-changed'));
       const targetParts = [];
       if (exercise.targetSets === null) targetParts.push('Sets adjustable');
       else targetParts.push(`${exercise.targetSets} ${exercise.targetSets === 1 ? 'set' : 'sets'}${exercise.fixedSets ? ' · fixed count' : ''}`);
@@ -347,12 +347,17 @@
       videoLink.href = `/videos?set_id=${saved.id}`;
       videoLink.textContent = 'Attach video';
       attachments.append(videoLink);
-      row.append(name, description, metadata, attachments);
+      const editor = page.querySelector('[data-set-editor-template]').content.cloneNode(true);
+      const editorForm = editor.querySelector('form');
+      editorForm.elements.set_id.defaultValue = String(saved.id);
+      editorForm.elements.reps.defaultValue = String(saved.reps);
+      editorForm.elements.load.defaultValue = saved.load === null ? '' : String(saved.load);
+      Array.from(editorForm.elements.units.options).forEach(option => { option.defaultSelected = option.value === saved.units; });
+      editorForm.elements.units.value = saved.units;
+      row.append(name, description, metadata, editor, attachments);
       page.querySelector('[data-set-list]').append(row);
+      page.querySelector('.workout-no-sets')?.remove();
       setManagement.hidden = false;
-      editForm.elements.reps.value = String(saved.reps);
-      editForm.elements.load.value = saved.load === null ? '' : String(saved.load);
-      editForm.elements.units.value = saved.units;
       sets.push({
         id: saved.id,
         exercise_id: String(saved.exercise_id),
@@ -632,13 +637,24 @@
     }
 
     const undoForm = page.querySelector('[data-undo-form]');
-    [undoForm, editForm].filter(Boolean).forEach(managementForm => {
-      managementForm.addEventListener('submit', event => {
-        if (pending || submitting) {
-          event.preventDefault();
-          setSaveStatus('Resolve the pending save before changing logged sets.', 'failed');
-        }
-      });
+    page.addEventListener('submit', event => {
+      if (!event.target.matches('[data-edit-form], [data-undo-form]')) return;
+      if (pending || submitting) {
+        event.preventDefault();
+        setSaveStatus('Resolve the pending save before changing logged sets.', 'failed');
+      } else {
+        saveCurrentDraft();
+      }
+    });
+    page.addEventListener('click', event => {
+      if (event.target.closest('.saved-sets-link')) {
+        page.querySelector('[data-session-history]').open = true;
+      }
+      const cancel = event.target.closest('[data-cancel-set-edit]');
+      if (!cancel) return;
+      const editor = cancel.closest('details');
+      editor.querySelector('form').reset();
+      editor.open = false;
     });
     if (undoForm) {
       undoForm.addEventListener('submit', event => {

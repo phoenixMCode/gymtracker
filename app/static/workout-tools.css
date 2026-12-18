@@ -1,0 +1,12 @@
+.training-tools > summary { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; }
+.training-tools > summary::before { content: '+'; color: var(--accent); }
+.training-tools[open] > summary::before { content: '−'; }
+.training-tools > summary span { font-size: .8rem; font-weight: 400; }
+.training-tools-content { margin-top: .5rem; }
+.tool-row { border-top: 1px solid var(--control); padding: .5rem 0; }
+.tool-row > summary { min-height: 44px; display: flex; align-items: center; }
+.tool-row > summary::before { content: '›'; margin-right: .75rem; color: var(--accent); }
+.tool-row[open] > summary::before { content: '⌄'; }
+.tool-links { display: flex; flex-wrap: wrap; gap: .5rem; border-top: 1px solid var(--control); padding-top: .75rem; }
+.workout-notification { margin: .75rem 0; font-size: .875rem; }
+.workout-notification summary { min-height: 44px; align-content: center; }

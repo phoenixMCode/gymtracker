@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import logging
+import math
 import os
 import secrets
 from contextlib import asynccontextmanager
@@ -778,9 +779,10 @@ def edit_set(
     reps: float = Form(),
     load: float | None = Form(default=None),
     units: str = Form(default="kg"),
+    set_id: int | None = Form(default=None),
 ) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    if reps < 0 or (load is not None and load < 0):
+    if not math.isfinite(reps) or reps < 0 or (load is not None and (not math.isfinite(load) or load < 0)):
         raise HTTPException(status_code=422, detail="Reps and load must be non-negative")
     if units not in {"kg", "lb"}:
         raise HTTPException(status_code=422, detail="Choose valid units")
@@ -791,10 +793,23 @@ def edit_set(
         ).fetchone():
             raise HTTPException(status_code=404, detail="Active workout not found")
         try:
-            if not edit_last_set(database, session_id, reps, load, units):
+            if set_id is not None:
+                saved = database.execute(
+                    "SELECT id FROM performed_sets WHERE id=? AND session_id=? AND deleted_at IS NULL",
+                    (set_id, session_id),
+                ).fetchone()
+                if not saved:
+                    raise HTTPException(status_code=404, detail="Saved set not found in this workout")
+                database.execute(
+                    "UPDATE performed_sets SET reps=?,load=?,units=? WHERE id=? AND session_id=?",
+                    (reps, load, units, set_id, session_id),
+                )
+            elif not edit_last_set(database, session_id, reps, load, units):
                 raise HTTPException(status_code=422, detail="There is no set to edit")
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
+    if set_id is not None:
+        return RedirectResponse(f"/?session_id={session_id}#set-{set_id}", status_code=303)
     return workout_redirect(session_id)
 
 
