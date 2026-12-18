@@ -369,6 +369,7 @@ def test_workout_picker_shows_one_resume_for_planned_and_unplanned_sessions():
         assert 'class="resume-workout-bar"' in picker
         assert 'Today&#39;s plan' in picker or "Today's plan" in picker
         assert 'data-elapsed-timer' in picker
+        assert 'class="workout-header-chip" data-elapsed-timer' in picker
         assert 'aria-live="off"' in picker
         active_url = started.headers['location']
         active = client.get(active_url).text

@@ -122,15 +122,19 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="pattern" value="{{ split_pattern|map(attribute='token')|join(',') }}" data-split-pattern-value>
         <ol class="split-pattern-list calendar-split-edit-list" data-split-pattern-list aria-label="Workout cycle order">
-            {% for slot in split_pattern %}<li class="split-pattern-slot{% if slot.token == 'rest' %} is-rest{% endif %}" data-split-slot data-token="{{ slot.token }}">
+            {% for slot in split_pattern %}<li class="split-pattern-slot{% if slot.token == 'rest' %} is-rest{% endif %}" data-split-slot data-token="{{ slot.token }}" tabindex="0" aria-label="Day {{ loop.index }}: {{ slot.name }}">
                 <span class="split-slot-index">{{ loop.index }}</span><strong>{{ slot.name }}</strong>
-                {% if slot.token != 'rest' %}<small>{{ slot.exercise_count }} exercises</small>{% if slot.exercise_names %}<ul class="calendar-slot-exercises">{% for name in slot.exercise_names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}{% else %}<small>Recovery</small><button class="split-slot-remove" type="button" data-split-remove-rest aria-label="Remove rest day">&times;</button>{% endif %}
-                <div class="split-slot-keyboard"><button type="button" data-split-move="up" aria-label="Move {{ slot.name }} earlier"{% if loop.first %} disabled{% endif %}>&#8593;</button><button type="button" data-split-move="down" aria-label="Move {{ slot.name }} later"{% if loop.last %} disabled{% endif %}>&#8595;</button></div>
+                {% if slot.token != 'rest' %}<small>{{ slot.exercise_count }} exercises</small>{% if slot.exercise_names %}<ul class="calendar-slot-exercises">{% for name in slot.exercise_names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}{% else %}<small>Recovery</small>{% endif %}
+                <div class="split-slot-options" aria-label="Options for {{ slot.name }}">
+                    {% if slot.token == 'rest' %}<button class="split-slot-remove" type="button" data-split-remove-rest>Remove rest day</button>
+                    {% else %}<button class="danger" type="submit" form="delete-split-day-{{ slot.token }}">Delete day</button>{% endif %}
+                </div>
             </li>{% endfor %}
         </ol>
         <div class="split-pattern-actions"><button class="secondary" type="button" data-split-add-rest>Add rest day</button><button class="primary" type="submit">Save split order</button></div>
-        <p class="muted split-pattern-status" data-split-pattern-status aria-live="polite">Hold and drag a day to reorder it. Add or remove rest days as needed, then save the split order.</p>
+        <p class="muted split-pattern-status" data-split-pattern-status aria-live="polite">Hold and drag days to reorder them. Swipe a day up to reveal its options. Add or remove rest days, then save the split order.</p>
     </form>
+    {% for slot in split_pattern if slot.token != 'rest' %}<form id="delete-split-day-{{ slot.token }}" method="post" action="/program/days/{{ slot.token }}/delete" class="split-day-delete-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>{% endfor %}
     </div>
     {% else %}<p class="muted">Create a workout split to edit its order and rest days.</p>{% endif %}
     {% if entries %}<details class="calendar-controls">

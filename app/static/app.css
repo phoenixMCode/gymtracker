@@ -493,10 +493,12 @@ input[type=file] { font-size:.85rem; padding:.65rem; }
 
 .shell-overview { width: min(100%, 58rem); }
 .shell-overview > .page-header { margin-bottom:1rem; }
-.shell-overview > .muscle-recency { margin-top:0; }
+.shell-overview > .muscle-recency { margin-top:0; padding-top:.4rem; }
 .muscle-recency { padding: clamp(.85rem, 3vw, 1.4rem); }
 .muscle-recency-header h2 { margin: 0 0 .45rem; text-align: center; font-size: clamp(1.2rem, 4vw, 1.65rem); }
 .muscle-recency-toggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; width: min(100%, 18rem); margin: 0 auto .35rem; }
+.muscle-recency-header p { margin-bottom:.25rem; }
+.muscle-recency-toggle { margin-bottom:.1rem; }
 .muscle-recency-toggle button { min-height: 2.75rem; margin: 0; padding: .4rem .8rem; }
 .muscle-recency-toggle button[aria-pressed="true"] { background: var(--action); color: var(--on-action); }
 .muscle-recency-figures { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
@@ -889,15 +891,21 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .calendar-grid#calendar-week.is-calendar-dragging { scroll-snap-type:none; scroll-behavior:auto; }
 @keyframes workout-card-wiggle { from { rotate:-1deg; } to { rotate:1deg; } }
 .calendar-workout-card.is-dragging,.calendar-drag-ghost { transform-origin:center; animation:workout-card-wiggle .16s ease-in-out infinite alternate; }
-.calendar-split-edit-list { display:flex; gap:.55rem; overflow-x:auto; overscroll-behavior-inline:contain; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; margin:.35rem -1rem .55rem; padding:.35rem 1rem .65rem; list-style:none; touch-action:pan-x pan-y; }
-.calendar-split-edit-list .split-pattern-slot { position:relative; flex:0 0 min(15rem,76vw); display:grid; grid-template-columns:2rem minmax(0,1fr) auto 2rem; align-content:start; align-items:start; min-height:7.25rem; padding:.65rem; scroll-snap-align:start; touch-action:pan-x pan-y; transition:transform .22s cubic-bezier(.2,.75,.25,1),box-shadow .2s ease,opacity .2s ease; }
+.calendar-split-edit-list { display:flex; gap:.55rem; overflow-x:auto; overscroll-behavior-inline:contain; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; margin:.35rem -1rem .55rem; padding:.35rem 1rem .65rem; list-style:none; touch-action:none; }
+.calendar-split-edit-list .split-pattern-slot { position:relative; flex:0 0 min(15rem,76vw); display:grid; grid-template-columns:2rem minmax(0,1fr) auto; align-content:start; align-items:start; min-height:7.25rem; padding:.65rem; overflow:hidden; scroll-snap-align:start; touch-action:none; transition:transform .22s cubic-bezier(.2,.75,.25,1),box-shadow .2s ease,opacity .2s ease,min-height .22s ease; }
 .calendar-split-edit-list .split-slot-index { grid-column:1; grid-row:1; }
 .calendar-split-edit-list .split-pattern-slot > strong { grid-column:2; grid-row:1; }
 .calendar-split-edit-list .split-pattern-slot > small { grid-column:2; grid-row:2; }
+.calendar-split-edit-list .split-slot-options { position:absolute; right:.65rem; bottom:.45rem; left:.65rem; display:flex; justify-content:flex-end; min-height:2.2rem; opacity:0; transform:translateY(.7rem); transition:opacity .18s ease,transform .22s ease; pointer-events:none; }
+.calendar-split-edit-list .split-slot-options button { min-height:2rem; margin:0; padding:.3rem .65rem; }
+.calendar-split-edit-list .split-pattern-slot.is-options-open { min-height:9.5rem; }
+.calendar-split-edit-list .split-pattern-slot.is-options-open .split-slot-options { opacity:1; transform:translateY(0); pointer-events:auto; }
+.calendar-split-edit-list .split-pattern-slot.is-options-open > .split-slot-index,.calendar-split-edit-list .split-pattern-slot.is-options-open > strong,.calendar-split-edit-list .split-pattern-slot.is-options-open > small,.calendar-split-edit-list .split-pattern-slot.is-options-open > .calendar-slot-exercises { transform:translateY(-.75rem); }
+.calendar-split-edit-list .split-pattern-slot > .split-slot-index,.calendar-split-edit-list .split-pattern-slot > strong,.calendar-split-edit-list .split-pattern-slot > small,.calendar-split-edit-list .split-pattern-slot > .calendar-slot-exercises { transition:transform .2s ease; }
 .calendar-slot-exercises { grid-column:2; grid-row:3; margin:.25rem 0 0; padding-left:1rem; color:var(--muted); font-size:.78rem; }
 .calendar-slot-exercises li { margin:.12rem 0; }
 .calendar-split-edit-list .split-slot-remove { grid-column:3; grid-row:1; }
-.calendar-split-edit-list .split-slot-keyboard { grid-column:4; grid-row:1/4; flex-direction:column; }
+.calendar-split-edit-list .split-slot-remove { width:auto; min-width:0; min-height:2rem; padding:.3rem .65rem; border-radius:.5rem; background:var(--canvas); }
 .calendar-split-edit-list .split-pattern-slot.is-holding,.calendar-split-edit-list .split-pattern-slot.is-dragging { animation:workout-card-wiggle .16s ease-in-out infinite alternate; }
 .calendar-split-edit-list .split-pattern-slot.is-dragging { z-index:2; opacity:.85; box-shadow:0 .65rem 1.5rem color-mix(in srgb,var(--accent) 26%,transparent); }
 .calendar-split-edit-list .split-pattern-slot.is-shifting { z-index:1; }
@@ -917,6 +925,7 @@ nav.tabs a.active::before { content:none; }
 .progress-page .progress-chart-action { display:inline-flex; align-items:center; min-height:2rem; color:var(--subtle); font-size:inherit; }
 .progress-page .progress-link:focus-visible .progress-chart-action,.progress-page .progress-link:hover .progress-chart-action { text-decoration:underline; }
 .workout-landing-page .workout-page-header { min-height:0; margin:0 0 .45rem; }
+.workout-landing-page .shell { padding-top:max(.65rem,env(safe-area-inset-top)); }
 .workout-landing-page .resume-workout-timer { display:none; }
 .workout-landing-page .workout-plan-hero,
 .workout-landing-page .workout-plan-hero.is-rest-day { min-height:0; height:auto; align-content:start; gap:.4rem; padding:.8rem; }

@@ -164,6 +164,10 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert '<div class="calendar-pattern-details">' in response.text
         assert '<details class="calendar-pattern-details">' not in response.text
         assert 'calendar-split-edit-list' in response.text
+        assert 'data-split-move="up"' not in response.text
+        assert 'data-split-move="down"' not in response.text
+        assert 'Delete day' in response.text
+        assert 'Swipe a day up to reveal its options.' in response.text
         assert 'calendar-slot-exercises' in response.text
         assert 'data-calendar-zoom' not in response.text
         assert 'Day size' not in response.text

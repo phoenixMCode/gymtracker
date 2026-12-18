@@ -11,13 +11,13 @@
     <script src="/static/calendar.js?v={{ asset_version }}" defer></script>
     <script src="/static/workout.js?v={{ asset_version }}" defer></script>
 </head>
-<body>
+<body class="workout-landing-page">
     <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
     {% include 'nav.html' %}
     {% if resume_workout %}{% include 'resume_workout_bar.html' %}{% endif %}
     <main class="shell">
         <header class="workout-page-header workout-landing-header{% if active_session %} is-live{% endif %}"><div><p class="eyebrow">Workout</p><h1>Today's plan</h1></div>
-            {% if active_session and not resume_workout %}<time class="workout-header-chip" data-elapsed-timer data-started-at="{{ active_session.started_at }}" datetime="{{ active_session.started_at }}" aria-label="Workout elapsed time" aria-live="off">--:--:--</time>{% elif not active_session %}<time class="workout-header-chip">{{ local_date_short }}</time>{% endif %}
+            {% if active_session %}<time class="workout-header-chip" data-elapsed-timer data-started-at="{{ active_session.started_at }}" datetime="{{ active_session.started_at }}" aria-label="Workout elapsed time" aria-live="off">--:--:--</time>{% else %}<time class="workout-header-chip">{{ local_date_short }}</time>{% endif %}
         </header>
         {% if set_logged %}<p class="notice" role="status">Set saved to History.</p>{% endif %}
         <section class="card workout-plan-card workout-plan-hero{% if not today_plan %} is-rest-day{% endif %}" aria-labelledby="today-plan-heading">
