@@ -80,7 +80,7 @@
 <section class="card"><p class="empty-state">{{ warning }}</p><a href="/program#edit-split">Review your active split</a></section>
 {% elif entries %}
 <section class="calendar-grid" id="calendar-week" aria-label="Upcoming workout schedule" tabindex="0">
-    {% for day in days[:3] %}
+    {% for day in days %}
     <article class="calendar-day{% if day.is_today %} is-today{% endif %}" data-calendar-day data-date="{{ day.date }}">
         <header>
             <span class="calendar-weekday">{{ day.weekday }}</span>

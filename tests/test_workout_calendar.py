@@ -154,7 +154,9 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert '<time datetime="2026-12-16" title="2026-12-16">12-16</time>' in response.text
         assert '<time datetime="2026-12-17" title="2026-12-17">12-17</time>' in response.text
         assert '<span class="calendar-today-label">Today</span>' in response.text
-        assert response.text.count('data-calendar-day') == 3
+        assert response.text.count('data-calendar-day') == 7
+        assert response.text.count('class="calendar-day') == 7
+        assert 'class="calendar-split-overview"' in response.text
         assert '<a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit split</a>' in response.text
         assert '<span data-calendar-editor-toggle-label>Manage exercises</span>' in response.text
         assert 'aria-expanded="false"' in response.text

@@ -44,6 +44,11 @@
         drag.active = true;
         event.preventDefault();
         drag.slot.classList.add('is-dragging');
+        const edge = 64;
+        if (event.clientY < edge) window.scrollBy(0, -Math.ceil(4 + (edge - event.clientY) * .18));
+        else if (event.clientY > window.innerHeight - edge) {
+          window.scrollBy(0, Math.ceil(4 + (event.clientY - (window.innerHeight - edge)) * .18));
+        }
         const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-split-slot]');
         if (target && list.contains(target) && target !== drag.slot) {
           const rect = target.getBoundingClientRect();

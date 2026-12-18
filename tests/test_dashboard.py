@@ -74,7 +74,7 @@ def test_new_screens_and_set_attachment_validation():
         client.get('/')
         token=client.cookies['csrf_token']
         with connect(main.settings.database_path) as db, transaction(db):
-            eid,set_id,sid=add_logged(db,'Bench','2026-11-25')
+            eid,set_id,sid=add_logged(db,'Bench',main.local_today().isoformat())
             set_muscles(db, eid, ['Chest'], [])
         for url in ['/overview','/progress',f'/progress?exercise_id={eid}','/videos','/coaching','/history']:
             response=client.get(url)
@@ -88,6 +88,7 @@ def test_new_screens_and_set_attachment_validation():
         heavy=client.get('/overview/heavy').text
         assert 'id="overview-heavy-content"' in heavy
         assert 'data-muscle-recency=' in heavy
+        assert '&#34;color&#34;: &#34;#2eae68&#34;' in heavy
         assert 'id="overview-stats"' not in heavy
         progress_stats=client.get('/progress/stats')
         assert progress_stats.status_code == 200

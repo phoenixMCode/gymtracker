@@ -117,3 +117,14 @@
 - [x] Use gum backgrounds on the active workout header and elapsed timer.
 - [x] Blend the compressed grayscale muscle art into the page canvas so its JPEG white matte is not visible.
 - [ ] Check these visual changes in a browser; the browser host is still unavailable.
+# 2026-12-18 calendar and Overview polish
+- [x] Render the full seven-day calendar rail and restore horizontal touch/mouse scrolling.
+- [x] Add edge auto-scroll while dragging a scheduled workout or reordering split days.
+- [x] Make recency colors paint SVG path geometry directly and apply them immediately when deferred Overview data arrives.
+- [x] Warm deferred Overview data during startup page preloading; keep request deduplication and retry behavior.
+- [x] Increase Workout landing hero height to use mobile viewport space.
+- [x] Keep Render blueprint auto-deploy configuration aligned with the live service (`main`, commit deploys).
+- [x] Extend calendar and Overview response regression checks.
+- [x] Run security review and test suite; auth, CSRF, database permissions and secrets are unchanged. Live Render confirms owner-only app routes remain behind server-side authentication.
+- [x] Validation: 127 tests passed, 3 PostgreSQL checks skipped, JavaScript syntax checks and `git diff --check` passed. One existing Starlette/httpx deprecation warning remains.
+- [ ] Commit and push to `main`, then verify the auto-deploy and health check.

@@ -40,6 +40,23 @@ function initCalendarDrag() {
       day.classList.remove('is-drop-target');
     });
   };
+  const autoScrollWhileDragging = (x, y) => {
+    const rail = document.getElementById('calendar-week');
+    if (rail) {
+      const rect = rail.getBoundingClientRect();
+      const edge = Math.min(72, rect.width * .22);
+      if (x < rect.left + edge && rail.scrollLeft > 0) {
+        rail.scrollLeft -= Math.ceil(5 + (rect.left + edge - x) * .22);
+      } else if (x > rect.right - edge && rail.scrollLeft < rail.scrollWidth - rail.clientWidth) {
+        rail.scrollLeft += Math.ceil(5 + (x - (rect.right - edge)) * .22);
+      }
+    }
+    const verticalEdge = 64;
+    if (y < verticalEdge) window.scrollBy(0, -Math.ceil(4 + (verticalEdge - y) * .18));
+    else if (y > window.innerHeight - verticalEdge) {
+      window.scrollBy(0, Math.ceil(4 + (y - (window.innerHeight - verticalEdge)) * .18));
+    }
+  };
   const submitMove = async (mode, position, targetDate, originDate = '') => {
     if (!targetDate) {
       setStatus('Workout unchanged. Select a calendar date.');
@@ -156,6 +173,7 @@ function initCalendarDrag() {
         ghost.style.transform = `translate3d(${moveEvent.clientX + 12}px, ${moveEvent.clientY + 12}px, 0)`;
         suppressClickUntil.set(card, Date.now() + 500);
         moveEvent.preventDefault();
+        autoScrollWhileDragging(moveEvent.clientX, moveEvent.clientY);
         clearDropTargets();
         const target = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
           ?.closest('[data-calendar-day]');

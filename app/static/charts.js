@@ -278,7 +278,13 @@ function initMuscleRecency() {
       section.querySelectorAll('[data-muscle][data-group]').forEach(region => {
         const entry = recency[region.dataset.group];
         if (!entry) return;
-        region.style.fill = entry.color || 'var(--muscle-neutral)';
+        const color = entry.color || 'var(--muscle-neutral)';
+        region.style.fill = color;
+        // Set paint on the paths as well as their group so recency colors stay
+        // visible across browsers when SVG nodes come back from the page cache.
+        region.querySelectorAll(':scope > path:not(.muscle-hit-target)').forEach(path => {
+          path.style.fill = color;
+        });
         region.style.fillOpacity = entry.days_ago === null ? '.28' : '.62';
         region.setAttribute('aria-label', entry.days_ago === null
           ? `${region.dataset.group}: no logged history in this app`
@@ -392,11 +398,11 @@ const loadOverviewHeavy = () => {
       const coverage = document.querySelector('.muscle-recency');
       if (coverage && fragment.dataset.muscleRecency) {
         coverage.dataset.muscleRecency = fragment.dataset.muscleRecency;
-        coverage.setAttribute('aria-busy', 'false');
+        initMuscleRecency();
         overviewCoverageMarkup = fragment.dataset.muscleRecency;
       } else if (coverage && overviewCoverageMarkup) {
         coverage.dataset.muscleRecency = overviewCoverageMarkup;
-        coverage.setAttribute('aria-busy', 'false');
+        initMuscleRecency();
       }
       target.replaceChildren(...Array.from(fragment.childNodes).map(node => document.importNode(node, true)));
       target.dataset.loaded = 'true';
@@ -725,6 +731,9 @@ document.addEventListener('app:navigated', initExerciseSearch);
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+    // Warm the data behind Overview as well as its shell, so muscle colors and
+    // training details are ready when the user switches to that tab.
+    try { await fetchOverviewDetails(); } catch (_) { /* Overview retries when opened. */ }
   }
   window.addEventListener('load', () => {
     window.setTimeout(preloadPages, 0);

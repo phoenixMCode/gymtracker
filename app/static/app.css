@@ -802,6 +802,22 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .muscle-recency-detail { min-height:2.2rem; margin:.2rem auto 0; }
 .overview-program-link { color:var(--muted)!important; font-size:.9rem; }
 .app-footer { padding:1rem 1rem calc(var(--nav-height,5.5rem) + env(safe-area-inset-bottom) + 1rem); color:var(--muted); text-align:center; font-size:.72rem; }
+.workout-plan-hero { min-height:clamp(22rem,calc(100svh - 20rem),36rem); }
+.workout-plan-hero.is-rest-day { min-height:clamp(20rem,calc(100svh - 22rem),32rem); align-content:space-between; }
+.calendar-grid#calendar-week { display:flex; flex-wrap:nowrap; align-items:stretch; width:calc(100% + 2rem); gap:.65rem; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; padding:.35rem 1rem 1rem; margin:0 -1rem 1rem; scrollbar-width:thin; scrollbar-color:var(--gum) transparent; }
+.calendar-grid#calendar-week > .calendar-day { flex:0 0 clamp(10rem,38vw,14rem); min-width:0; min-height:11rem; scroll-snap-align:start; }
+.calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:clamp(13rem,48vw,18rem); }
+.calendar-grid#calendar-week > .calendar-day.is-today .calendar-workout-card { min-height:5.5rem; }
+.calendar-split-rail { scrollbar-width:thin; scrollbar-color:var(--gum) transparent; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; }
+@media(min-width:900px) {
+  .calendar-grid#calendar-week > .calendar-day { flex-basis:clamp(15rem,25vw,21rem); min-height:13rem; }
+  .calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:clamp(20rem,34vw,27rem); }
+}
+@media(max-width:390px) {
+  .calendar-grid#calendar-week { gap:.45rem; }
+  .calendar-grid#calendar-week > .calendar-day { flex-basis:clamp(9.5rem,70vw,12rem); }
+  .calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:clamp(12rem,82vw,15rem); }
+}
 @media(max-width:390px) {
   .calendar-grid { grid-template-columns:minmax(0,1.2fr) repeat(2,minmax(0,1fr)); gap:.3rem; }
   .calendar-day { padding:.35rem; }
