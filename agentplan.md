@@ -134,4 +134,4 @@
 - [x] Restyle the shared loading spinner as a powerlifting plate using the app red token, with white PHNX marks on opposite sides.
 - [x] Pushed `1fe8a39` to `main`; Render auto-deployed it live.
 - [x] Stop and reset the plate when the loading veil clears so PHNX is readable after loading.
-- [ ] Push the stop-state polish to `main` and verify deployment.
+- [x] Pushed `c26c657` to `main`; Render deployed it live.
