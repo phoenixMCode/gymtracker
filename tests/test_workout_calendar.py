@@ -139,7 +139,7 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
     monkeypatch.setattr(main, 'local_today', lambda: today)
     monkeypatch.setattr(workout_calendar, 'local_today', lambda: today)
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         with connect(main.settings.database_path) as database, transaction(database):
             split_id = database.execute(
                 'SELECT id FROM split_templates WHERE is_active=1'
@@ -175,7 +175,7 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert 'Drag workouts' not in response.text
         assert 'name="csrf_token"' in response.text
         calendar_nav = response.text.split('<nav class="tabs"', 1)[1].split('</nav>', 1)[0]
-        assert calendar_nav.index('href="/"') < calendar_nav.index('href="/calendar"') < calendar_nav.index('href="/account"')
+        assert calendar_nav.index('href="/workout"') < calendar_nav.index('href="/calendar"') < calendar_nav.index('href="/account"')
         assert client.post('/calendar/move', data={
             'csrf_token': 'wrong', 'mode': 'all', 'target_date': '2026-12-18',
         }).status_code == 403
@@ -183,7 +183,7 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
 
 def test_split_pattern_can_save_reordered_days_and_rest_slots():
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         token = client.cookies['csrf_token']
         with connect(main.settings.database_path) as database:
             split_id = database.execute(
@@ -203,10 +203,21 @@ def test_split_pattern_can_save_reordered_days_and_rest_slots():
             stored = database.execute(
                 'SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?', (split_id,)
             ).fetchone()['pattern_json']
+            names = {
+                row['id']: row['day_name'] for row in database.execute(
+                    'SELECT id,day_name FROM split_days WHERE split_id=?', (split_id,)
+                ).fetchall()
+            }
         assert json.loads(stored) == new_pattern
         page = client.get('/calendar?pattern_saved=1')
         assert 'Split order and rest days saved.' in page.text
         assert 'data-split-pattern-editor' in page.text
+        split_rail = page.text.split('class="calendar-split-rail"', 1)[1].split('</ol>', 1)[0]
+        expected_names = ['Rest day' if day_id is None else names[day_id] for day_id in new_pattern]
+        cursor = 0
+        for name in expected_names:
+            position = split_rail.index(f'<h3>{name}</h3>', cursor)
+            cursor = position + len(name)
 
 
 def test_calendar_editor_can_add_existing_and_create_new_exercises(monkeypatch):
@@ -214,7 +225,7 @@ def test_calendar_editor_can_add_existing_and_create_new_exercises(monkeypatch):
     monkeypatch.setattr(main, 'local_today', lambda: today)
     monkeypatch.setattr(workout_calendar, 'local_today', lambda: today)
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         token = client.cookies['csrf_token']
         with connect(main.settings.database_path) as database:
             split_id = _calendar_split(database)

@@ -71,7 +71,7 @@ def test_weekly_review_cached_rollover_and_correction():
 
 def test_new_screens_and_set_attachment_validation():
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         token=client.cookies['csrf_token']
         with connect(main.settings.database_path) as db, transaction(db):
             eid,set_id,sid=add_logged(db,'Bench',main.local_today().isoformat())
@@ -111,7 +111,7 @@ def test_new_screens_and_set_attachment_validation():
         assert 'automatic slide rotation' not in progress_stats.text.lower()
         assert 'id="weekly-review"' in heavy
         overview_nav=overview.split('<nav class="tabs"',1)[1].split('</nav>',1)[0]
-        assert overview_nav.index('href="/overview"') < overview_nav.index('href="/progress"') < overview_nav.index('href="/"') < overview_nav.index('href="/calendar"') < overview_nav.index('href="/account"')
+        assert overview_nav.index('href="/overview"') < overview_nav.index('href="/progress"') < overview_nav.index('href="/workout"') < overview_nav.index('href="/calendar"') < overview_nav.index('href="/account"')
         assert 'Open workout calendar' in heavy
         assert client.get(f'/progress?exercise_id={eid}&metric=bad').status_code==422
         files={'file':('clip.mp4',b'fake-video','video/mp4')}
@@ -135,12 +135,12 @@ def test_account_includes_refresh_action_and_app_version():
         response = client.get('/account')
     assert response.status_code == 200
     assert 'data-refresh-app' in response.text
-    assert 'Gym Tracker &#183; v2.7' in response.text
+    assert 'Gym Tracker &#183; v2.8' in response.text
 
 
 def test_progress_search_omits_blank_and_placeholder_exercises():
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         with connect(main.settings.database_path) as db, transaction(db):
             named_id, _, _ = add_logged(db, 'Searchable bench row', '2026-11-25')
             blank_id, _, _ = add_logged(db, '', '2026-11-26')
@@ -164,7 +164,7 @@ def test_progress_search_omits_blank_and_placeholder_exercises():
 
 def test_exercise_search_controls_cover_workout_program_and_coaching_pickers():
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         with connect(main.settings.database_path) as db:
             day_id = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()['id']
 
@@ -185,7 +185,7 @@ def test_exercise_search_controls_cover_workout_program_and_coaching_pickers():
 
 def test_proposals_show_readable_targets_and_save_does_not_apply_changes():
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         token=client.cookies['csrf_token']
         with connect(main.settings.database_path) as db, transaction(db):
             eid,_,_=add_logged(db,'Bench','2026-11-25')

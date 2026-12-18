@@ -140,3 +140,12 @@
 - [x] Continue horizontal calendar auto-scroll while a workout day remains held near either edge; update the drop target as the rail moves.
 - [x] Verify JavaScript syntax, `git diff --check`, and 127 tests (3 PostgreSQL checks skipped).
 - [x] Pushed `4d12f64` to `main`; Render auto-deployed it live.
+
+### Initial landing and calendar split order (2026-12-18)
+- [x] Make Overview the initial page on a bare app open; preserve the existing picker at `/workout` and workout session deep links.
+- [x] Update Workout navigation and in-app workout entry links to use the dedicated picker route.
+- [x] Render the saved calendar split in its exact order, including rest slots, in a horizontally scrollable overview.
+- [x] Add regression coverage for the root landing, picker route, and persisted split order.
+- [x] Validation: 127 passed, 3 PostgreSQL checks skipped; `git diff --check` passed.
+- [x] Increment app footer version from 2.7 to 2.8 for this deployment.
+- [ ] Commit, push to `main`, and verify auto-deploy and live health.

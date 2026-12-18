@@ -1,9 +1,9 @@
 {% set path = request.url.path %}
-{% set is_workout = path == '/' %}
+{% set is_workout = path in ['/', '/workout'] %}
 <nav class="tabs" aria-label="Primary navigation">
     <a href="/overview" class="{{ 'active' if path == '/overview' else '' }}" aria-label="Overview" {% if path == '/overview' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z"/></svg><span>Overview</span></a>
     <a href="/progress" class="{{ 'active' if path == '/progress' else '' }}" aria-label="Progress" {% if path == '/progress' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 4 2 5-7"/></svg><span>Progress</span></a>
-    <a href="{{ resume_workout.url if resume_workout else '/' }}" class="workout-tab {{ 'active' if is_workout else '' }}" aria-label="Workout" {% if is_workout %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10h10v4H7zM4 6h3v12H4zM17 6h3v12h-3zM2 9v6M22 9v6"/></svg><span>Workout</span></a>
+    <a href="{{ resume_workout.url if resume_workout else '/workout' }}" class="workout-tab {{ 'active' if is_workout else '' }}" aria-label="Workout" {% if is_workout %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10h10v4H7zM4 6h3v12H4zM17 6h3v12h-3zM2 9v6M22 9v6"/></svg><span>Workout</span></a>
     <a href="/calendar" class="{{ 'active' if path == '/calendar' else '' }}" aria-label="Calendar" {% if path == '/calendar' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7 3v4M17 3v4M4 10h16M8 14h2M14 14h2M8 17h2"/></svg><span>Calendar</span></a>
     <a href="/account" class="{{ 'active' if path == '/account' else '' }}" aria-label="Account" {% if path == '/account' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 2.8-6 7-6s7 2.5 7 6"/></svg><span>Account</span></a>
 </nav>

@@ -12,7 +12,7 @@ from app.analytics import training_snapshot
 
 def test_extra_exercise_is_session_only_and_survives_resume():
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         token=client.cookies['csrf_token']
         with connect(main.settings.database_path) as db, transaction(db):
             extra=add_exercise(db,'Cable Crunch','lb')['id']
@@ -53,7 +53,7 @@ def test_extra_exercise_is_session_only_and_survives_resume():
 
 def test_extra_rejects_archived_unknown_and_unnamed_exercises():
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         with connect(main.settings.database_path) as db, transaction(db):
             session=get_or_create_session(db,None)
             archived=add_exercise(db,'Torture Row')['id']
@@ -103,7 +103,7 @@ def test_primary_counts_do_not_double_credit_secondary_muscles():
 
 def test_substitutions_use_primary_targets_and_role_edits_refresh_tags():
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         with connect(main.settings.database_path) as db, transaction(db):
             bench=add_exercise(db,'Test bench')['id']
             triceps=add_exercise(db,'Test triceps')['id']

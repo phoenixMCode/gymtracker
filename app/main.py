@@ -62,7 +62,7 @@ def static_asset_version():
 
 
 ASSET_VERSION = static_asset_version()
-APP_VERSION = '2.7'
+APP_VERSION = '2.8'
 
 
 @asynccontextmanager
@@ -361,7 +361,11 @@ def worker_result(job_id: str, payload: WorkerResult):
 
 
 @app.get("/", response_class=HTMLResponse)
+@app.get("/workout", response_class=HTMLResponse)
 def today(request: Request, split_day_id: int | None = None, session_id: int | None = None, exercise_id: int | None = None, set_logged: bool = False) -> HTMLResponse:
+    if (request.url.path == '/' and session_id is None and split_day_id is None
+            and exercise_id is None and not set_logged):
+        return RedirectResponse('/overview', status_code=303)
     with connect(settings.database_target) as database:
         if session_id is None:
             selected_day = None
@@ -1401,6 +1405,7 @@ def workout_calendar(
                     split_pattern.append({
                         'token': str(day_id), 'name': day['day_name'], 'slot': index,
                         'exercise_count': day['exercise_count'],
+                        'exercise_names': day['exercise_names'],
                     })
         entries = [
             {**dict(entry), 'exercise_count': exercise_counts.get(entry['split_day_id'], 0)}

@@ -7,7 +7,7 @@
 <label for="video-set">Logged set</label><select id="video-set" name="set_id" required><option value="" disabled {{ 'selected' if not selected_set else '' }}>Choose a set</option>{% for s in sets %}<option value="{{ s.id }}" {{ 'selected' if selected_set and selected_set.id == s.id else '' }}>{{ s.workout_date or 'Undated' }} &middot; {{ s.display_name }} &middot; Set {{ s.set_order }} &middot; {{ s.reps }} reps{% if s.load is not none %} &middot; {{ s.load }} {{ s.units }}{% endif %}</option>{% endfor %}</select>
 {% if selected_set %}<p>{{ selected_set.display_name }} &middot; Set {{ selected_set.set_order }} &middot; {{ selected_set.reps }} reps{% if selected_set.load is not none %} &middot; {{ selected_set.load }} {{ selected_set.units }}{% endif %}</p>{% endif %}
 <label for="video-file">Video file</label><input id="video-file" type="file" name="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" required><button class="primary">Attach video</button></form>
-{% else %}<p>Log a set before attaching your first clip.</p><a href="/">Open workout</a>{% endif %}</section>
+{% else %}<p>Log a set before attaching your first clip.</p><a href="/workout">Open workout</a>{% endif %}</section>
 <section id="clips"><h2>Your clips</h2>
 {% for video in videos %}<article class="card">
 {% if video.attachment %}<p class="eyebrow">{{ video.attachment.workout_date or 'Undated workout' }}</p><h2>{{ video.attachment.display_name }}</h2><p>Set {{ video.attachment.set_order }} &middot; {{ video.attachment.reps }} reps{% if video.attachment.load is not none %} &middot; {{ video.attachment.load }} {{ video.attachment.units }}{% endif %}</p>{% if video.set_unavailable %}<p class="muted">Original set removed. The attachment details have been kept.</p>{% endif %}

@@ -36,7 +36,7 @@ def test_edit_split_links_and_save_return_to_open_day():
 
     import app.main as main
     client = TestClient(main.app)
-    picker = client.get("/")
+    picker = client.get("/workout")
     overview = client.get("/overview")
     overview_details = client.get("/overview/heavy")
     assert picker.status_code == 200

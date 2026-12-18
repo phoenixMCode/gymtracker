@@ -730,9 +730,11 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .calendar-split-overview { margin:1.5rem 0; }
 .calendar-split-overview > .section-heading { align-items:center; margin-bottom:.65rem; }
 .calendar-split-overview h2 { margin:0; }
-.calendar-split-rail { display:flex; gap:.6rem; overflow-x:auto; overscroll-behavior-inline:contain; scroll-snap-type:x proximity; padding:.2rem 0 .7rem; }
+.calendar-split-rail { display:flex; gap:.6rem; overflow-x:auto; overscroll-behavior-inline:contain; scroll-snap-type:x proximity; margin:0; padding:.2rem 0 .7rem; list-style:none; }
 .calendar-split-day { flex:0 0 clamp(9rem,42vw,13rem); min-width:0; padding:.8rem; border-left:3px solid var(--gum); border-radius:.3rem .8rem .8rem .3rem; background:color-mix(in srgb,var(--gum) 15%,var(--panel)); scroll-snap-align:start; }
 .calendar-split-day h3 { margin:0; font-size:.95rem; }
+.calendar-split-order { display:block; margin-bottom:.25rem; color:var(--subtle); font-size:.68rem; font-weight:750; text-transform:uppercase; letter-spacing:.05em; }
+.calendar-split-day.is-rest { border-left-color:var(--border); background:var(--panel); }
 .calendar-split-day p { margin:.25rem 0; color:var(--muted); font-size:.78rem; }
 .calendar-split-day ul { margin:.45rem 0 0; padding-left:1rem; font-size:.78rem; }
 .calendar-split-day li { margin:.2rem 0; }

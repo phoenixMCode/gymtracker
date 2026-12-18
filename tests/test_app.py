@@ -12,10 +12,16 @@ def test_health() -> None:
     assert response.json() == {"status": "ok"}
 
 
-def test_today_page() -> None:
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "Today" in response.text
+def test_overview_is_the_initial_page_and_workout_picker_remains_available() -> None:
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/overview"
+    overview = client.get("/overview")
+    assert overview.status_code == 200
+    assert "Overview" in overview.text
+    workout = client.get("/workout")
+    assert workout.status_code == 200
+    assert "Today's plan" in workout.text
 
 
 def test_primary_navigation_replaces_video_and_coach_tabs_with_account():

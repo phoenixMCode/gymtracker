@@ -114,6 +114,16 @@
     <header class="section-heading"><div><p class="eyebrow">Your routine</p><h2 id="calendar-split-heading">Split overview</h2></div>
         <a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit split</a>
     </header>
+    {% if split_pattern %}<ol class="calendar-split-rail" aria-label="Saved workout split order">
+        {% for slot in split_pattern %}<li class="calendar-split-day{% if slot.token == 'rest' %} is-rest{% endif %}">
+            <span class="calendar-split-order">Day {{ slot.slot }}</span>
+            <h3>{{ slot.name }}</h3>
+            {% if slot.token == 'rest' %}<p>Recovery</p>
+            {% else %}<p>{{ slot.exercise_count }} exercises</p>
+                {% if slot.exercise_names %}<ul>{% for name in slot.exercise_names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+            {% endif %}
+        </li>{% endfor %}
+    </ol>{% endif %}
     <button class="button-link secondary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}"><span data-calendar-editor-toggle-label>{{ 'Close exercise editor' if exercise_notice else 'Manage exercises' }}</span></button>
     {% if request.query_params.get('pattern_saved') %}<p class="notice" role="status">Split order and rest days saved.</p>{% endif %}
     {% if split_pattern %}<details class="calendar-pattern-details">

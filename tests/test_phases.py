@@ -27,7 +27,7 @@ def test_phase_targets_preserve_fixed_sets_and_manual_custom():
 
 def test_scheduled_phase_updates_live_targets_without_changing_template():
     with TestClient(main.app) as client:
-        client.get('/')
+        client.get('/workout')
         with connect(main.settings.database_path) as db:
             # Startup installs the baseline; use its first day and exercise.
             day = db.execute('SELECT d.id FROM split_days d JOIN split_templates t ON t.id=d.split_id WHERE t.is_active=1 ORDER BY d.day_order').fetchone()
