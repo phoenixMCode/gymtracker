@@ -47,6 +47,16 @@
     if (boundWorkouts.has(page)) return;
     boundWorkouts.add(page);
 
+    const firstExerciseButton = page.querySelector('[data-open-first-exercise]');
+    const firstExercisePanel = page.querySelector('[data-first-exercise-panel]');
+    if (firstExerciseButton && firstExercisePanel) {
+      firstExerciseButton.addEventListener('click', () => {
+        firstExercisePanel.open = true;
+        firstExercisePanel.scrollIntoView({behavior:'smooth', block:'center'});
+        window.setTimeout(() => firstExercisePanel.querySelector('select[name="exercise_id"]')?.focus(), 120);
+      });
+    }
+
     const sessionId = page.dataset.workoutSessionId;
     const storageKey = `workout-state-${sessionId}`;
     const form = page.querySelector('[data-set-form]');
@@ -149,8 +159,13 @@
 
     function writeValues(values) {
       reps.value = values.reps || '';
-      load.value = values.load || '';
-      units.value = values.units || 'kg';
+      const targetUnits = window.appDisplayUnits?.() || 'lb';
+      const sourceUnits = values.units || targetUnits;
+      const rawLoad = values.load || '';
+      load.value = rawLoad && sourceUnits !== targetUnits && window.convertWorkoutWeight
+        ? String(Math.round(window.convertWorkoutWeight(rawLoad, sourceUnits, targetUnits) * 10) / 10)
+        : rawLoad;
+      units.value = targetUnits;
       setKind.value = values.set_kind || 'work';
       rpe.value = values.rpe || '';
       rir.value = values.rir || '';

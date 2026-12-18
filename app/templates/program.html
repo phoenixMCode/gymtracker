@@ -47,7 +47,7 @@
                 <label for="exercise_name">Exercise name</label>
                 <input id="exercise_name" name="name" required maxlength="120" placeholder="Back squat">
                 <label for="exercise_units">Preferred units</label>
-                <select id="exercise_units" name="units">
+                <select id="exercise_units" name="units" data-display-unit>
                     <option>lb</option>
                     <option>kg</option>
                 </select>
@@ -124,7 +124,7 @@
                             </label>
                             <label>Equipment<input name="equipment" maxlength="120" placeholder="e.g. Cable"></label>
                             <div class="field-grid">
-                                <label>Load units<select name="units"><option>lb</option><option>kg</option></select></label>
+                                <label>Load units<select name="units" data-display-unit><option>lb</option><option>kg</option></select></label>
                                 <label>Sets<input name="target_sets" type="number" inputmode="numeric" min="1" max="100" value="3" required></label>
                                 <label>Min reps<input name="target_reps_min" type="number" inputmode="numeric" min="1" max="1000" value="6" required></label>
                                 <label>Max reps<input name="target_reps_max" type="number" inputmode="numeric" min="1" max="1000" value="10" required></label>

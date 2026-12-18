@@ -682,7 +682,8 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .workout-landing-header .eyebrow { margin-bottom:.15rem; }
 .workout-landing-header h1 { font-size:clamp(1.8rem,7vw,2.4rem); }
 .workout-plan-hero { position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; min-height:min(52vh,24rem); align-content:center; overflow:hidden; padding:clamp(1.25rem,5vw,2.25rem); border:1px solid var(--border); border-radius:1.25rem; background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--gum) 32%,var(--canvas)),transparent 54%),linear-gradient(135deg,var(--panel),var(--canvas)); }
-.workout-plan-hero::after { content:""; position:absolute; width:12rem; aspect-ratio:1; right:-5rem; bottom:-7rem; border:.9rem solid color-mix(in srgb,var(--gum) 35%,transparent); border-radius:50%; pointer-events:none; }
+.workout-plan-hero { width:100%; max-width:54rem; min-height:clamp(20rem,54svh,34rem); }
+.workout-plan-hero::after { content:none; }
 .workout-plan-copy,.workout-plan-actions { position:relative; z-index:1; }
 .workout-plan-actions { display:grid; align-content:end; gap:.55rem; }
 .workout-plan-copy .eyebrow { letter-spacing:.06em; }
@@ -692,8 +693,10 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .workout-plan-hero .workout-primary-action { width:min(100%,24rem); min-height:3.5rem; font-size:1.05rem; }
 .workout-plan-hero .workout-empty-action button { min-height:2.75rem; }
 .calendar-grid { display:flex; align-items:stretch; gap:.65rem; overflow-x:auto; overscroll-behavior-inline:contain; scroll-snap-type:x mandatory; padding:.25rem .25rem 1rem; margin:0 -.25rem 1rem; scrollbar-color:var(--gum) transparent; }
+.calendar-grid { display:grid; grid-template-columns:minmax(0,1.2fr) repeat(2,minmax(0,1fr)); gap:.55rem; overflow:visible; padding:.25rem 0 .6rem; margin:0 0 1rem; }
 .calendar-day { flex:0 0 clamp(8.75rem,33vw,11rem); min-height:10rem; scroll-snap-align:center; transition:flex-basis .2s ease,background .2s ease,border-color .2s ease; }
-.calendar-day.is-today { flex-basis:clamp(14rem,64vw,19rem); border-width:2px; background:linear-gradient(145deg,color-mix(in srgb,var(--gum) 34%,var(--panel)),var(--panel)); box-shadow:0 .45rem 1.2rem var(--shadow); }
+.calendar-day { min-height:11rem; padding:.6rem; }
+.calendar-day.is-today { flex-basis:auto; border-width:2px; background:linear-gradient(145deg,color-mix(in srgb,var(--gum) 34%,var(--panel)),var(--panel)); box-shadow:0 .45rem 1.2rem var(--shadow); }
 .calendar-day.is-today > header { align-items:center; font-size:.9rem; }
 .calendar-day.is-today > header time { font-size:1rem; }
 .calendar-day.is-today .calendar-workout-card { min-height:6.5rem; padding:1rem 1.9rem 1rem 1rem; }
@@ -703,22 +706,32 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .calendar-workout-meta { color:var(--muted); font-size:.74rem; line-height:1.3; }
 .calendar-day.is-today .calendar-workout-meta { font-size:.85rem; }
 .calendar-workout-details[open] { height:auto; }
-.calendar-day:has(.calendar-workout-details[open]) { flex-basis:clamp(15rem,70vw,20rem); }
+.calendar-day:has(.calendar-workout-details[open]) { z-index:8; }
 .calendar-workout-actions { position:static; width:100%; max-width:none; margin-top:.5rem; padding:.55rem; box-shadow:none; }
 .calendar-workout-actions .calendar-move-form label { display:grid; gap:.2rem; }
 .calendar-day.is-drop-target { outline-offset:-3px; }
 @media(min-width:900px) {
-  .workout-plan-hero { grid-template-columns:minmax(0,1fr) minmax(14rem,.55fr); min-height:18rem; }
+  .workout-plan-hero { grid-template-columns:minmax(0,1fr) minmax(14rem,.55fr); min-height:clamp(24rem,52vh,34rem); }
   .workout-plan-actions { align-self:end; justify-self:end; }
-  .calendar-day { flex-basis:10rem; }
-  .calendar-day.is-today { flex-basis:18rem; }
+  .calendar-day { min-height:13rem; }
 }
 @media(max-width:390px) {
   .progress-search-panel { padding:.75rem; }
   .progress-search-form { grid-template-columns:minmax(0,1fr) 6.5rem; }
   .progress-search-form button { min-width:0; padding-inline:.45rem; font-size:.82rem; }
-  .calendar-day { flex-basis:8rem; }
-  .calendar-day.is-today { flex-basis:14rem; }
-  .calendar-day:has(.calendar-workout-details[open]) { flex-basis:min(82vw,18rem); }
+  .calendar-grid { gap:.35rem; }
+  .calendar-day { min-height:9.5rem; padding:.4rem; }
+  .calendar-day.is-today .calendar-workout-card { padding:.65rem 1.25rem .65rem .55rem; }
 }
+.calendar-split-overview { margin:1.5rem 0; }
+.calendar-split-overview > .section-heading { align-items:center; margin-bottom:.65rem; }
+.calendar-split-overview h2 { margin:0; }
+.calendar-split-rail { display:flex; gap:.6rem; overflow-x:auto; overscroll-behavior-inline:contain; scroll-snap-type:x proximity; padding:.2rem 0 .7rem; }
+.calendar-split-day { flex:0 0 clamp(9rem,42vw,13rem); min-width:0; padding:.8rem; border-left:3px solid var(--gum); border-radius:.3rem .8rem .8rem .3rem; background:color-mix(in srgb,var(--gum) 15%,var(--panel)); scroll-snap-align:start; }
+.calendar-split-day h3 { margin:0; font-size:.95rem; }
+.calendar-split-day p { margin:.25rem 0; color:var(--muted); font-size:.78rem; }
+.calendar-split-day ul { margin:.45rem 0 0; padding-left:1rem; font-size:.78rem; }
+.calendar-split-day li { margin:.2rem 0; }
+.delete-workout { margin-top:.5rem; }
+.empty-workout-add-first { display:block; width:min(100%,22rem); min-height:3.5rem; margin:1.25rem auto .5rem; }
 @media(prefers-reduced-motion:reduce) { .calendar-day { transition:none; } }

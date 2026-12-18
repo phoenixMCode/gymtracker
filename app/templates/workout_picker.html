@@ -6,6 +6,7 @@
     {% include 'theme_meta.html' %}
     <title>Workout - Gym Tracker</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    <script src="/static/units.js?v={{ asset_version }}" defer></script>
     <script src="/static/charts.js?v={{ asset_version }}" defer></script>
     <script src="/static/calendar.js?v={{ asset_version }}" defer></script>
     <script src="/static/workout.js?v={{ asset_version }}" defer></script>
@@ -57,7 +58,7 @@
                     <div><label for="quick-load">Load</label><input id="quick-load" name="load" type="number" inputmode="decimal" min="0" step="0.5"></div>
                 </div>
                 <div class="field-grid">
-                    <div><label for="quick-units">Units</label><select id="quick-units" name="units"><option>kg</option><option>lb</option></select></div>
+                    <div><label for="quick-units">Units</label><select id="quick-units" name="units" data-display-unit><option>kg</option><option>lb</option></select></div>
                     <div><label for="quick-kind">Set type</label><select id="quick-kind" name="set_kind"><option value="work">Work</option><option value="warmup">Warm-up</option><option value="drop">Drop</option><option value="failure">Failure</option></select></div>
                 </div>
                 <button class="primary" type="submit">Save individual set</button>

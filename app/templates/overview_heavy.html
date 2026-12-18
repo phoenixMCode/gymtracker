@@ -3,7 +3,7 @@
 <section class="metric-grid" aria-label="Last 14 days summary">
     <article class="card metric"><small>Workouts logged</small><strong>{{ snapshot.sessions }}</strong><span>With working sets</span></article>
     <article class="card metric"><small>Working sets</small><strong>{{ snapshot.sets }}</strong><span>Excludes warm-ups</span></article>
-    <article class="card metric"><small>Logged volume</small><strong>{{ '{:,}'.format(snapshot.volume) }}</strong><span>lb &times; reps{% if snapshot.unknown_load %} &middot; {{ snapshot.unknown_load }} sets without comparable load excluded{% endif %}</span></article>
+    <article class="card metric"><small>Logged volume</small><strong>{{ display_weight(snapshot.volume, 'lb', display_units) }}</strong><span>{{ display_units }} &times; reps{% if snapshot.unknown_load %} &middot; {{ snapshot.unknown_load }} sets without comparable load excluded{% endif %}</span></article>
     <article class="card metric"><small>Muscle groups covered</small><strong>{{ snapshot.muscles|selectattr('total','gt',0)|list|length }}</strong><span>From your exercise tags</span></article>
 </section>
 <section class="card next-workout-card"><h2>Next workout</h2>{% if next_workout %}<p><strong>{{ next_workout.day_name }}</strong> · {{ next_workout.planned_date }}</p><a href="/?split_day_id={{ next_workout.split_day_id }}#log-set">Open recommended workout</a>{% elif calendar_warning %}<p class="muted">{{ calendar_warning }}</p>{% endif %}<p><a href="/calendar">Open workout calendar</a></p></section>
@@ -40,13 +40,13 @@
     <form method="post" action="/body-weight">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="field-grid">
-            <div><label for="weight">Weight</label><input id="weight" name="weight" type="number" inputmode="decimal" min="1" step="0.1" required></div>
-            <div><label for="weight_units">Units</label><select id="weight_units" name="units"><option>kg</option><option>lb</option></select></div>
+            <div><label for="weight">Weight</label><input id="weight" name="weight" type="number" inputmode="decimal" min="1" step="0.1" data-weight-input required></div>
+            <div><label for="weight_units">Units</label><select id="weight_units" name="units" data-display-unit><option>kg</option><option>lb</option></select></div>
         </div>
         <label for="measured_at">Date</label><input id="measured_at" name="measured_at" type="date" required>
         <button class="primary" type="submit">Save body weight</button>
     </form>
-    {% if weight_history %}<div class="weight-list">{% for entry in weight_history[:8] %}<div><strong>{{ entry.weight }} {{ entry.units }}</strong><span>{{ entry.measured_at[:10] }}</span></div>{% endfor %}</div>{% endif %}
+    {% if weight_history %}<div class="weight-list">{% for entry in weight_history[:8] %}<div><strong data-weight-value data-weight-original="{{ entry.weight }}" data-weight-original-units="{{ entry.units }}"><span data-weight-number>{{ entry.weight }}</span> <span data-weight-unit-label>{{ entry.units }}</span></strong><span>{{ entry.measured_at[:10] }}</span></div>{% endfor %}</div>{% endif %}
 </details>
 <p><a href="/history">Workout history</a></p>
 <p class="muted chart-note">Only workouts logged in this app are included. Unreviewed imported history remains separate.</p>

@@ -1,10 +1,7 @@
 {% extends 'layout.html' %}
 {% block content %}
 <header class="page-header calendar-page-header">
-    <div><p class="eyebrow">Your next seven days</p><h1>Calendar</h1></div>
-    <button class="button-link secondary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}">
-        <span data-calendar-editor-toggle-label>{{ 'Close split editor' if exercise_notice else 'Edit split' }}</span>
-    </button>
+    <div><p class="eyebrow">Today and what’s next</p><h1>Calendar</h1></div>
 </header>
 <section class="card calendar-exercise-editor" id="calendar-exercise-editor"{% if not exercise_notice %} hidden{% endif %}>
     {% if exercise_notice %}<p role="status" aria-live="polite">{{ exercise_notice }}</p>{% endif %}
@@ -62,7 +59,7 @@
                         <input id="calendar-equipment-{{ day.id }}" name="equipment" maxlength="120" placeholder="e.g. Cable">
                     </details>
                     <div class="field-grid">
-                        <label>Load units<select name="units" required><option>lb</option><option>kg</option></select></label>
+                        <label>Load units<select name="units" data-display-unit required><option>lb</option><option>kg</option></select></label>
                         <label>Sets<input name="target_sets" type="number" inputmode="numeric" min="1" max="100" value="3" required></label>
                         <label>Min reps<input name="target_reps_min" type="number" inputmode="numeric" min="1" max="1000" value="6" required></label>
                         <label>Max reps<input name="target_reps_max" type="number" inputmode="numeric" min="1" max="1000" value="10" required></label>
@@ -83,7 +80,7 @@
 <section class="card"><p class="empty-state">{{ warning }}</p><a href="/program#edit-split">Review your active split</a></section>
 {% elif entries %}
 <section class="calendar-grid" id="calendar-week" aria-label="Upcoming workout schedule" tabindex="0">
-    {% for day in days %}
+    {% for day in days[:3] %}
     <article class="calendar-day{% if day.is_today %} is-today{% endif %}" data-calendar-day data-date="{{ day.date }}">
         <header>
             <span class="calendar-weekday">{{ day.weekday }}</span>
@@ -112,6 +109,12 @@
         {% else %}<p class="calendar-rest">Rest</p>{% endif %}
     </article>
     {% endfor %}
+</section>
+<section class="calendar-split-overview" aria-labelledby="calendar-split-heading">
+    <header class="section-heading"><div><p class="eyebrow">Your routine</p><h2 id="calendar-split-heading">Split overview</h2></div>
+        <button class="button-link secondary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}"><span data-calendar-editor-toggle-label>{{ 'Close split editor' if exercise_notice else 'Edit split' }}</span></button>
+    </header>
+    {% if split_days %}<div class="calendar-split-rail">{% for day in split_days %}<article class="calendar-split-day"><h3>{{ day.day_name }}</h3><p>{{ day.exercise_count }} exercises</p>{% if day.exercise_names %}<ul>{% for name in day.exercise_names[:3] %}<li>{{ name }}</li>{% endfor %}{% if day.exercise_names|length > 3 %}<li class="muted">+{{ day.exercise_names|length - 3 }} more</li>{% endif %}</ul>{% endif %}</article>{% endfor %}</div>{% else %}<p class="muted">Create a workout split to see its weekly overview.</p>{% endif %}
 </section>
 <details class="card calendar-controls">
     <summary class="calendar-plan-summary" draggable="true" data-calendar-drag="all" data-origin-date="{{ entries[0].planned_date }}">Move the whole plan</summary>

@@ -1,5 +1,15 @@
 # Workout Tracker polish
 
+## Calendar, caching, workout controls and global weight units (2026-12-17)
+- [x] Show today and the next two days in Calendar; add a compact active-split overview below, with Edit split beside it.
+- [x] Diagnose and fix the apparent extra rest days after Shoulders & Arms without changing the intended workout order or rewriting planned dates.
+- [x] Improve Workout landing space use and remove the clipped decorative circle.
+- [x] Diagnose and fix Progress training-stat loading; retain Progress and Overview data in the in-memory page cache across tabs and invalidate analytics after writes.
+- [x] Add a centered first-exercise action only for a blank empty workout; keep Logged sets as a useful disclosure summary.
+- [x] Remove the nested interaction from Delete Workout so the delete action is reachable with one disclosure.
+- [x] Add a saved global display unit preference (lb/kg) in Account, default to pounds, and convert displayed/input values while preserving stored values and their units.
+- [x] Run syntax, template and whitespace checks, plus a read-only Progress stats route check. No automated test suite or browser viewport checks run.
+
 ## Approved horizontal landing page and speed pass (2026-12-17)
 - [x] Move Visual training stats into Progress and place an exercise search directly below; keep detailed charts available when an exercise is chosen.
 - [x] Rework Workout landing around a prominent Today's plan, a clearer primary action, and balanced mobile spacing.

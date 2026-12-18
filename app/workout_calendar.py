@@ -65,7 +65,10 @@ def _fill_horizon(database, split_id, day_ids):
     while count < HORIZON:
         role = ROTATION[sequence_index]
         if role is None:
-            planned_date += timedelta(days=1)
+            # Keep the legacy cursor slot at index 4 for stored schedules, but
+            # don't consume a calendar day for the rest that used to follow SA.
+            if sequence_index != 4:
+                planned_date += timedelta(days=1)
             sequence_index = (sequence_index + 1) % len(ROTATION)
             continue
         database.execute(

@@ -179,7 +179,22 @@ templates = Jinja2Templates(
     context_processors=[resume_workout_context],
 )
 templates.env.filters['phase_details'] = json.loads
+def display_weight(value, source_units, target_units):
+    if value is None or source_units not in {'kg', 'lb'} or target_units not in {'kg', 'lb'}:
+        return value
+    converted = float(value)
+    if source_units != target_units:
+        converted = converted * 2.2046226218 if target_units == 'lb' else converted / 2.2046226218
+    return f"{converted:,.1f}".rstrip('0').rstrip('.') if converted % 1 else f"{converted:,.0f}"
+
+
+templates.env.filters['display_weight'] = display_weight
 templates.env.globals['asset_version'] = ASSET_VERSION
+
+
+def preferred_display_units(request: Request) -> str:
+    value = request.cookies.get('display_units', 'lb')
+    return value if value in {'lb', 'kg'} else 'lb'
 
 
 def csrf_token(request: Request) -> str:
@@ -248,9 +263,28 @@ def account(request: Request):
         'account_email': getattr(request.state, 'account_email', None),
         'cloud_mode': settings.cloud_mode,
         'timezone': settings.display_timezone,
+        'display_units': preferred_display_units(request),
+        'units_saved': request.query_params.get('units_saved') == '1',
     })
     if not request.cookies.get('csrf_token'):
         response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
+    return response
+
+
+@app.post('/account/preferences', response_class=RedirectResponse)
+def save_account_preferences(
+    request: Request,
+    csrf_token_value: str = Form(alias='csrf_token'),
+    display_units: str = Form(),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    if display_units not in {'lb', 'kg'}:
+        raise HTTPException(status_code=422, detail='Choose pounds or kilograms')
+    response = RedirectResponse('/account?units_saved=1', status_code=303)
+    response.set_cookie(
+        'display_units', display_units, max_age=60 * 60 * 24 * 365,
+        path='/', secure=settings.cloud_mode, httponly=False, samesite='lax',
+    )
     return response
 
 
@@ -914,7 +948,8 @@ def delete_program_template(template_id: int, request: Request, csrf_token_value
 
 
 @app.get("/progress", response_class=HTMLResponse)
-def progress(request: Request, exercise_id: int | None = None, metric: str = 'e1rm', units: str = 'lb', days: int = 84) -> HTMLResponse:
+def progress(request: Request, exercise_id: int | None = None, metric: str = 'e1rm', units: str | None = None, days: int = 84) -> HTMLResponse:
+    units = units or preferred_display_units(request)
     with connect(settings.database_target) as database:
         exercises = named_exercises(database)
         selected = database.execute('SELECT * FROM exercises WHERE id=?',(exercise_id,)).fetchone() if exercise_id is not None else None
@@ -939,7 +974,7 @@ def progress(request: Request, exercise_id: int | None = None, metric: str = 'e1
     })
 
 
-def progress_visual_stats(database):
+def progress_visual_stats(database, units='lb'):
     source_rows = logged_sets(database, include_cancelled=True)
     logged = [row for row in source_rows if row['status'] in {'completed', 'in_progress'}]
     roles = exercise_group_roles(database)
@@ -951,7 +986,7 @@ def progress_visual_stats(database):
     if recent_win:
         featured = {
             'id': recent_win['exercise_id'],
-            'chart': exercise_chart(database, recent_win['exercise_id'], rows=logged),
+            'chart': exercise_chart(database, recent_win['exercise_id'], units=units, rows=logged),
         }
     return {'snapshot': snapshot, 'volume_wheel': volume_wheel, 'summary': summary, 'featured': featured}
 
@@ -959,7 +994,7 @@ def progress_visual_stats(database):
 @app.get('/progress/stats', response_class=HTMLResponse)
 def progress_stats(request: Request) -> HTMLResponse:
     with connect(settings.database_target) as database:
-        context = progress_visual_stats(database)
+        context = progress_visual_stats(database, units=preferred_display_units(request))
     response = templates.TemplateResponse(request, 'training_stats.html', context)
     response.headers['Cache-Control'] = 'private, no-store'
     return response
@@ -1251,7 +1286,7 @@ def overview_heavy(request: Request) -> HTMLResponse:
             (row for row in reversed(source_rows) if row['set_kind'] == 'work'),
             None,
         )
-        featured = {'id':latest['exercise_id'], 'name':latest['display_name'], 'chart':exercise_chart(database,latest['exercise_id'], rows=logged)} if latest else None
+        featured = {'id':latest['exercise_id'], 'name':latest['display_name'], 'chart':exercise_chart(database,latest['exercise_id'], units=preferred_display_units(request), rows=logged)} if latest else None
         weight_history = body_weight_history(database)
         current_phase = phase_context(database)["current"]
         split_plan = [
@@ -1278,6 +1313,7 @@ def overview_heavy(request: Request) -> HTMLResponse:
         "muscle_coverage": muscle_coverage,
         "next_workout": next_workout,
         "calendar_warning": calendar_warning, "csrf_token": token,
+        "display_units": preferred_display_units(request),
     })
     if not request.cookies.get("csrf_token"):
         response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
@@ -1314,6 +1350,19 @@ def workout_calendar(
                 (split['id'],),
             ).fetchall()
         } if split else {}
+        exercise_names = {day['id']: [] for day in split_days}
+        if split:
+            for row in database.execute(
+                'SELECT t.split_day_id,e.display_name FROM template_exercises t '
+                'JOIN exercises e ON e.id=t.exercise_id JOIN split_days d ON d.id=t.split_day_id '
+                'WHERE d.split_id=? ORDER BY t.split_day_id,t.exercise_order', (split['id'],)
+            ).fetchall():
+                exercise_names[row['split_day_id']].append(row['display_name'])
+        split_days = [
+            {**dict(day), 'exercise_count': exercise_counts.get(day['id'], 0),
+             'exercise_names': exercise_names.get(day['id'], [])}
+            for day in split_days
+        ]
         entries = [
             {**dict(entry), 'exercise_count': exercise_counts.get(entry['split_day_id'], 0)}
             for entry in entries

@@ -274,6 +274,10 @@ document.addEventListener('DOMContentLoaded', initMuscleRecency);
 document.addEventListener('app:navigated', initMuscleRecency);
 
 let overviewDetailsRequest;
+let overviewDetailsMarkup;
+let overviewCoverageMarkup;
+let progressStatsMarkup;
+let progressStatsResponse;
 const loading = (() => {
   let timer;
   let pending = 0;
@@ -352,7 +356,7 @@ const loadOverviewHeavy = () => {
 
   const request = () => loading.wrap(async () => {
     try {
-      const html = await fetchOverviewDetails();
+      const html = overviewDetailsMarkup || await fetchOverviewDetails();
       if (location.pathname !== '/overview' || !target.isConnected) return;
       const parsed = new DOMParser().parseFromString(html, 'text/html');
       const fragment = parsed.getElementById('overview-heavy-content');
@@ -362,10 +366,15 @@ const loadOverviewHeavy = () => {
       if (coverage && fragment.dataset.muscleRecency) {
         coverage.dataset.muscleRecency = fragment.dataset.muscleRecency;
         coverage.setAttribute('aria-busy', 'false');
+        overviewCoverageMarkup = fragment.dataset.muscleRecency;
+      } else if (coverage && overviewCoverageMarkup) {
+        coverage.dataset.muscleRecency = overviewCoverageMarkup;
+        coverage.setAttribute('aria-busy', 'false');
       }
       target.replaceChildren(...Array.from(fragment.childNodes).map(node => document.importNode(node, true)));
       target.dataset.loaded = 'true';
       target.removeAttribute('aria-busy');
+      overviewDetailsMarkup = html;
       document.dispatchEvent(new CustomEvent('app:navigated'));
     } catch (error) {
       if (error.message === 'Login required') return;
@@ -391,19 +400,25 @@ function loadProgressStats() {
   target.setAttribute('aria-busy', 'true');
   loading.wrap(async () => {
     try {
-      const response = await fetch('/progress/stats', {
-        credentials: 'same-origin', cache: 'no-store', headers: {'X-App-Navigation': '1'}
-      });
-      if (!response.ok || new URL(response.url, location.origin).pathname === '/login') throw new Error('Progress stats unavailable');
-      const html = await response.text();
+      if (!progressStatsMarkup && !progressStatsResponse) {
+        progressStatsResponse = fetch('/progress/stats', {
+          credentials: 'same-origin', cache: 'no-store', headers: {'X-App-Navigation': '1'}
+        }).then(async response => {
+          if (!response.ok || new URL(response.url, location.origin).pathname === '/login') throw new Error(`Progress stats unavailable (${response.status})`);
+          return response.text();
+        }).catch(error => { progressStatsResponse = null; throw error; });
+      }
+      const html = progressStatsMarkup || await progressStatsResponse;
       if (!target.isConnected || location.pathname !== '/progress') return;
       const parsed = new DOMParser().parseFromString(html, 'text/html');
       await loading.beforeUpdate();
       target.replaceChildren(...Array.from(parsed.body.childNodes).map(node => document.importNode(node, true)));
       target.dataset.loaded = 'true';
       target.setAttribute('aria-busy', 'false');
+      progressStatsMarkup = target.innerHTML;
       document.dispatchEvent(new CustomEvent('app:navigated'));
     } catch (error) {
+      console.error('Unable to load Progress training stats.', error);
       target.innerHTML = '<p class="muted">Training stats could not be loaded. Reopen Progress to try again.</p>';
       target.setAttribute('aria-busy', 'false');
     }
@@ -652,6 +667,11 @@ document.addEventListener('app:navigated', initExerciseSearch);
   document.addEventListener('submit', event => {
     if (event.target.matches('form[method="post"], form[method="POST"]')) {
       shellCache.clear();
+      overviewDetailsRequest = null;
+      overviewDetailsMarkup = null;
+      overviewCoverageMarkup = null;
+      progressStatsMarkup = null;
+      progressStatsResponse = null;
     }
   }, true);
 

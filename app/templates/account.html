@@ -9,6 +9,22 @@
         <div><dt>Workout time zone</dt><dd>{{ timezone }}</dd></div>
     </dl>
 </section>
+<section class="card account-units" aria-labelledby="display-units-heading">
+    <h2 id="display-units-heading">Weight units</h2>
+    <p class="muted">Choose how weights are shown throughout the app. Saved workout values keep their original unit.</p>
+    <form method="post" action="/account/preferences">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="display-units">Display weights as</label>
+        <div class="field-grid account-unit-choice">
+            <select id="display-units" name="display_units">
+                <option value="lb" {{ 'selected' if display_units == 'lb' else '' }}>Pounds (lb) · Imperial</option>
+                <option value="kg" {{ 'selected' if display_units == 'kg' else '' }}>Kilograms (kg) · Metric</option>
+            </select>
+            <button type="submit" class="primary">Save preference</button>
+        </div>
+        {% if units_saved %}<p class="notice" role="status">Weight display preference saved.</p>{% endif %}
+    </form>
+</section>
 {% if cloud_mode %}<section class="card"><h2>Sign out</h2><p class="muted">End this account session on this device.</p><form method="post" action="/logout">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Sign out</button>
 </form></section>{% endif %}

@@ -7,6 +7,7 @@
     <title>{{ page_title }} — Workout</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
     <link rel="stylesheet" href="/static/workout.css?v={{ asset_version }}">
+    <script src="/static/units.js?v={{ asset_version }}" defer></script>
     <script src="/static/charts.js?v={{ asset_version }}" defer></script>
     <script src="/static/workout.js?v={{ asset_version }}" defer></script>
     <script src="/static/calendar.js?v={{ asset_version }}" defer></script>
@@ -81,13 +82,13 @@
                     <div>
                         <label for="load">Weight</label>
                         <input id="load" name="load" type="number" inputmode="decimal" min="0" step="0.5"
-                            data-draft-field autocomplete="off">
+                            data-weight-input data-draft-field autocomplete="off">
                     </div>
                 </div>
                 <div class="field-grid workout-input-grid">
                     <div>
                         <label for="units">Units</label>
-                        <select id="units" name="units" data-draft-field>
+                        <select id="units" name="units" data-display-unit data-draft-field>
                             <option value="kg">kg</option>
                             <option value="lb">lb</option>
                         </select>
@@ -131,6 +132,7 @@
             <p class="eyebrow">Blank workout</p>
             <h2 id="empty-workout-title">No exercises yet</h2>
             <p>Add your first exercise below to begin logging this workout.</p>
+            {% if session.split_day_id is none %}<button type="button" class="primary empty-workout-add-first" data-open-first-exercise>Add your first exercise</button>{% endif %}
         </section>
         {% endif %}
 
@@ -165,8 +167,8 @@
         </div>
 
         <section class="workout-tools-grid" aria-label="Workout tools">
-        <details class="card workout-tools" id="extra-exercise-panel">
-            <summary>Add an extra exercise</summary>
+        <details class="card workout-tools" id="extra-exercise-panel"{% if not exercises and session.split_day_id is none %} data-first-exercise-panel{% endif %}>
+            <summary>{% if not exercises and session.split_day_id is none %}Add your first exercise{% else %}Add an extra exercise{% endif %}</summary>
             <p class="muted">Just for this workout. Your split and future workouts stay unchanged.</p>
             {% if extra_choices %}
             <form method="post" action="/sessions/{{ session.id }}/exercises">
@@ -201,7 +203,8 @@
         {% endif %}
 
         <details class="card workout-history" data-session-history>
-            <summary>Logged sets <span data-logged-set-count>{{ sets|length }}</span></summary>
+            <summary><span>Logged sets</span><span data-logged-set-count>{{ sets|length }}</span></summary>
+            {% if not sets %}<p class="muted workout-no-sets">No sets logged yet. Your sets will appear here after you add an exercise and save a set.</p>{% endif %}
             <div class="set-list" data-set-list>
                 {% for set in sets %}
                 <article class="set-row" id="set-{{ set.id }}" data-set-id="{{ set.id }}"
@@ -220,9 +223,9 @@
                     <input type="hidden" name="session_id" value="{{ session.id }}">
                     <div class="field-grid">
                         <div><label for="edit_reps">Last set reps</label><input id="edit_reps" name="reps" type="number" min="0" step="0.5" value="{{ sets[-1].reps if sets else '' }}" required></div>
-                        <div><label for="edit_load">Last set weight</label><input id="edit_load" name="load" type="number" min="0" step="0.5" value="{% if sets and sets[-1].load is not none %}{{ sets[-1].load }}{% endif %}"></div>
+                        <div><label for="edit_load">Last set weight</label><input id="edit_load" name="load" type="number" min="0" step="0.5" value="{% if sets and sets[-1].load is not none %}{{ sets[-1].load }}{% endif %}" data-weight-input></div>
                     </div>
-                    <input type="hidden" name="units" value="{{ sets[-1].units if sets else 'kg' }}">
+                    <input type="hidden" name="units" value="{{ sets[-1].units if sets else request.cookies.get('display_units','lb') }}" data-display-unit>
                     <button type="submit" class="secondary">Edit last set</button>
                 </form>
                 <form method="post" action="/sets/undo" data-undo-form>
@@ -245,10 +248,7 @@
             {% if not sets %}<form method="post" action="/sessions/{{ session.id }}/date"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Workout date<input name="workout_date" type="date" required value="{{ session.workout_date or calendar.today }}"></label><button type="submit">Set workout date</button></form>{% endif %}
         </details>
 
-        <details class="card workout-tools">
-            <summary>Delete workout</summary>
-            {% include 'delete_workout.html' %}
-        </details>
+        {% include 'delete_workout.html' %}
         <p><a href="/history">Workout history</a></p>
     </main>
 </body>

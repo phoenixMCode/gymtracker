@@ -29,7 +29,7 @@
                 </article>
                 <article class="overview-slide" data-overview-slide="Recent win" aria-roledescription="slide" hidden>
                     <div class="overview-slide-main"><h3>Recent win</h3>
-                        {% if summary.recent_win %}<div class="recent-win-spotlight"><p class="recent-win-exercise">{{ summary.recent_win.display_name }}</p><div class="recent-win-metrics"><div><strong>{{ summary.recent_win.reps|int }}</strong><span>reps</span></div><div><strong>{{ '%g'|format(summary.recent_win.load) }}</strong><span>{{ summary.recent_win.units }}</span></div></div></div>
+                        {% if summary.recent_win %}<div class="recent-win-spotlight"><p class="recent-win-exercise">{{ summary.recent_win.display_name }}</p><div class="recent-win-metrics"><div><strong>{{ summary.recent_win.reps|int }}</strong><span>reps</span></div><div data-weight-value data-weight-original="{{ '%g'|format(summary.recent_win.load) }}" data-weight-original-units="{{ summary.recent_win.units }}"><strong data-weight-number>{{ '%g'|format(summary.recent_win.load) }}</strong><span data-weight-unit-label>{{ summary.recent_win.units }}</span></div></div></div>
                             {% if featured and featured.id == summary.recent_win.exercise_id and featured.chart.points %}<div class="line-chart" data-label="Estimated 1RM" data-units="{{ featured.chart.units }}" data-collapse-readout="true" data-points="{{ featured.chart.points|tojson|forceescape }}"></div>{% endif %}
                         {% else %}<p class="empty-state">Log a working set to see your most recent lift here.</p>{% endif %}
                     </div>
