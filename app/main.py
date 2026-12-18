@@ -117,7 +117,7 @@ def static_asset_version():
 
 
 ASSET_VERSION = static_asset_version()
-APP_VERSION = '2.9'
+APP_VERSION = '3.0'
 
 
 @asynccontextmanager
