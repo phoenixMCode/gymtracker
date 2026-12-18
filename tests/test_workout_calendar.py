@@ -161,7 +161,9 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert response.text.count('data-calendar-day') == 7
         assert response.text.count('class="calendar-day') == 7
         assert 'class="card calendar-split-overview"' in response.text
-        assert 'Visual overview of the saved workout split order' in response.text
+        assert 'View exercises and reorder days' in response.text
+        assert 'calendar-split-edit-list' in response.text
+        assert 'calendar-slot-exercises' in response.text
         assert 'data-calendar-zoom' not in response.text
         assert 'Day size' not in response.text
         assert '<a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit workout days</a>' in response.text
@@ -183,6 +185,9 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert 'name="csrf_token"' in response.text
         calendar_nav = response.text.split('<nav class="tabs"', 1)[1].split('</nav>', 1)[0]
         assert calendar_nav.index('href="/workout"') < calendar_nav.index('href="/calendar"') < calendar_nav.index('href="/account"')
+        program_link = calendar_nav.split('href="/calendar"', 1)[1].split('</a>', 1)[0]
+        assert 'aria-label="Program"' in program_link
+        assert '<span>Program</span>' in program_link
         assert client.post('/calendar/move', data={
             'csrf_token': 'wrong', 'mode': 'all', 'target_date': '2026-12-18',
         }).status_code == 403
@@ -219,11 +224,12 @@ def test_split_pattern_can_save_reordered_days_and_rest_slots():
         page = client.get('/calendar?pattern_saved=1')
         assert 'Split order and rest days saved.' in page.text
         assert 'data-split-pattern-editor' in page.text
-        split_rail = page.text.split('class="calendar-split-rail"', 1)[1].split('</ol>', 1)[0]
+        split_rail = page.text.split('class="split-pattern-list calendar-split-edit-list"', 1)[1].split('</ol>', 1)[0]
         expected_names = ['Rest day' if day_id is None else names[day_id] for day_id in new_pattern]
         cursor = 0
         for name in expected_names:
-            position = split_rail.index(f'<h3>{name}</h3>', cursor)
+            rendered_name = 'Rest day' if name == 'Rest day' else f'<strong>{name}</strong>'
+            position = split_rail.index(rendered_name, cursor)
             cursor = position + len(name)
 
 

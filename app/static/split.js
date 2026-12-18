@@ -32,17 +32,30 @@
 
       let drag = null;
       form.addEventListener('pointerdown', event => {
-        const handle = event.target.closest('[data-split-drag-handle]');
-        if (!handle || event.button !== 0) return;
-        const slot = handle.closest('[data-split-slot]');
+        if (event.button !== 0 || event.target.closest('[data-split-move],[data-split-remove-rest],[data-split-add-rest]')) return;
+        const slot = event.target.closest('[data-split-slot]');
         if (!slot) return;
-        drag = {slot, pointerId:event.pointerId, x:event.clientX, y:event.clientY, active:false};
+        drag = {slot, pointerId:event.pointerId, x:event.clientX, y:event.clientY, active:false, held:event.pointerType !== 'touch', timer:null};
+        if (!drag.held) drag.timer = window.setTimeout(() => {
+          if (drag?.slot === slot) {
+            drag.held = true;
+            slot.classList.add('is-holding');
+          }
+        }, 220);
       });
       document.addEventListener('pointermove', event => {
         if (!drag || event.pointerId !== drag.pointerId) return;
+        if (!drag.active && !drag.held) {
+          if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 8) {
+            window.clearTimeout(drag.timer);
+            drag = null;
+          }
+          return;
+        }
         if (!drag.active && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
         drag.active = true;
         event.preventDefault();
+        drag.slot.classList.remove('is-holding');
         drag.slot.classList.add('is-dragging');
         const edge = 64;
         if (event.clientY < edge) window.scrollBy(0, -Math.ceil(4 + (edge - event.clientY) * .18));
@@ -58,6 +71,8 @@
       document.addEventListener('pointerup', event => {
         if (!drag || event.pointerId !== drag.pointerId) return;
         const moved = drag.active;
+        window.clearTimeout(drag.timer);
+        drag.slot.classList.remove('is-holding');
         drag.slot.classList.remove('is-dragging');
         drag = null;
         if (moved) {
@@ -67,6 +82,8 @@
       });
       document.addEventListener('pointercancel', event => {
         if (!drag || event.pointerId !== drag.pointerId) return;
+        window.clearTimeout(drag.timer);
+        drag.slot.classList.remove('is-holding');
         drag.slot.classList.remove('is-dragging');
         drag = null;
       });
@@ -106,7 +123,10 @@
           say('Rest day added. Drag it to the desired place and save split order.');
         }
       });
-      form.addEventListener('submit', refresh);
+      form.addEventListener('submit', () => {
+        refresh();
+        window.dispatchEvent(new CustomEvent('app:loading-start'));
+      });
       refresh();
     });
   }

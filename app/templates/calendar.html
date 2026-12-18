@@ -114,34 +114,23 @@
     <header class="section-heading"><div><p class="eyebrow">Repeating training cycle</p><h2 id="calendar-split-heading">Split overview</h2><p class="calendar-split-caption">Workouts and recovery days in saved order.</p></div>
         <a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit workout days</a>
     </header>
-    {% if split_pattern %}<ol class="calendar-split-rail" aria-label="Visual overview of the saved workout split order">
-        {% for slot in split_pattern %}<li class="calendar-split-day{% if slot.token == 'rest' %} is-rest{% endif %}">
-            <span class="calendar-split-order">Day {{ slot.slot }}</span>
-            <h3>{{ slot.name }}</h3>
-            {% if slot.token == 'rest' %}<p>Recovery</p>
-            {% else %}<p>{{ slot.exercise_count }} exercises</p>
-                {% if slot.exercise_names %}<ul>{% for name in slot.exercise_names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
-            {% endif %}
-        </li>{% endfor %}
-    </ol>{% endif %}
     <div class="calendar-split-actions">
     <button class="button-link secondary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}"><span data-calendar-editor-toggle-label>{{ 'Close exercise editor' if exercise_notice else 'Manage exercises' }}</span></button>
     {% if request.query_params.get('pattern_saved') %}<p class="notice" role="status">Split order and rest days saved.</p>{% endif %}
     {% if split_pattern %}<details class="calendar-pattern-details">
-    <summary>Edit split order and rest days</summary>
+    <summary>View exercises and reorder days</summary>
     <form class="split-pattern-editor" method="post" action="/calendar/split-pattern" data-split-pattern-editor>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="pattern" value="{{ split_pattern|map(attribute='token')|join(',') }}" data-split-pattern-value>
-        <ol class="split-pattern-list" data-split-pattern-list aria-label="Workout cycle order">
+        <ol class="split-pattern-list calendar-split-edit-list" data-split-pattern-list aria-label="Workout cycle order">
             {% for slot in split_pattern %}<li class="split-pattern-slot{% if slot.token == 'rest' %} is-rest{% endif %}" data-split-slot data-token="{{ slot.token }}">
-                <button class="split-drag-handle" type="button" data-split-drag-handle aria-label="Drag or reorder {{ slot.name }}" title="Drag to reorder">&#8597;</button>
                 <span class="split-slot-index">{{ loop.index }}</span><strong>{{ slot.name }}</strong>
-                {% if slot.token != 'rest' %}<small>{{ slot.exercise_count }} exercises</small>{% else %}<small>Recovery</small><button class="split-slot-remove" type="button" data-split-remove-rest aria-label="Remove rest day">&times;</button>{% endif %}
+                {% if slot.token != 'rest' %}<small>{{ slot.exercise_count }} exercises</small>{% if slot.exercise_names %}<ul class="calendar-slot-exercises">{% for name in slot.exercise_names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}{% else %}<small>Recovery</small><button class="split-slot-remove" type="button" data-split-remove-rest aria-label="Remove rest day">&times;</button>{% endif %}
                 <div class="split-slot-keyboard"><button type="button" data-split-move="up" aria-label="Move {{ slot.name }} earlier"{% if loop.first %} disabled{% endif %}>&#8593;</button><button type="button" data-split-move="down" aria-label="Move {{ slot.name }} later"{% if loop.last %} disabled{% endif %}>&#8595;</button></div>
             </li>{% endfor %}
         </ol>
         <div class="split-pattern-actions"><button class="secondary" type="button" data-split-add-rest>Add rest day</button><button class="primary" type="submit">Save split order</button></div>
-        <p class="muted split-pattern-status" data-split-pattern-status aria-live="polite">Drag the grip to reorder workouts; add or remove rest days as needed. Keep each workout day in the cycle.</p>
+        <p class="muted split-pattern-status" data-split-pattern-status aria-live="polite">Hold and drag a day to reorder it. Add or remove rest days as needed, then save the split order.</p>
     </form>
     </details>
     {% else %}<p class="muted">Create a workout split to edit its order and rest days.</p>{% endif %}

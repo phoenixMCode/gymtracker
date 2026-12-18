@@ -170,10 +170,16 @@ function initCalendarDrag() {
       event.dataTransfer.setData(dragType, JSON.stringify(payload));
       event.dataTransfer.setData('text/plain', 'Move workout');
       event.dataTransfer.effectAllowed = 'move';
+      const bounds = card.getBoundingClientRect();
+      event.dataTransfer.setDragImage(card, bounds.width / 2, bounds.height / 2);
+      card.classList.add('is-dragging');
+      document.getElementById('calendar-week')?.classList.add('is-calendar-dragging');
       setStatus('');
     });
     card.addEventListener('dragend', () => {
       clearDropTargets();
+      card.classList.remove('is-dragging');
+      document.getElementById('calendar-week')?.classList.remove('is-calendar-dragging');
       suppressClickUntil.set(card, Date.now() + 500);
     });
     card.addEventListener('pointerdown', event => {
@@ -187,7 +193,8 @@ function initCalendarDrag() {
       let dragging = false;
       let pinchCancelled = false;
       let holdReady = event.pointerType !== 'touch';
-      let holdTimer = holdReady ? null : window.setTimeout(() => { holdReady = true; }, 220);
+      let holdTimer = null;
+      const rail = document.getElementById('calendar-week');
       const cancelForPinch = () => {
         pinchCancelled = true;
         ghost?.remove();
@@ -203,10 +210,16 @@ function initCalendarDrag() {
         if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 8) return;
         dragging = true;
         if (!ghost) {
+          card.classList.add('is-dragging');
+          rail?.classList.add('is-calendar-dragging');
           ghost = card.cloneNode(true);
           ghost.classList.add('calendar-drag-ghost');
+          ghost.style.boxSizing = 'border-box';
           ghost.style.width = `${originRect.width}px`;
           ghost.style.height = `${originRect.height}px`;
+          ghost.style.borderRadius = getComputedStyle(card).borderRadius;
+          ghost.style.border = getComputedStyle(card).border;
+          ghost.style.background = getComputedStyle(card).background;
           ghost.style.left = '0';
           ghost.style.top = '0';
           ghost.removeAttribute('draggable');
@@ -225,11 +238,14 @@ function initCalendarDrag() {
         if (holdTimer) window.clearTimeout(holdTimer);
         stopPointerAutoScroll();
         document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointermove', watchHold);
         document.removeEventListener('pointerup', finish);
         document.removeEventListener('pointercancel', cancel);
         document.removeEventListener('calendar:pinchstart', cancelForPinch);
         if (!dragging || pinchCancelled || endEvent.type === 'pointercancel') {
           clearDropTargets();
+          card.classList.remove('is-dragging');
+          rail?.classList.remove('is-calendar-dragging');
           ghost?.remove();
           activePointerDrag = null;
           return;
@@ -239,22 +255,32 @@ function initCalendarDrag() {
           ?.closest('[data-calendar-day]');
         const target = ghostTarget;
         clearDropTargets();
+        card.classList.remove('is-dragging');
+        rail?.classList.remove('is-calendar-dragging');
         ghost?.remove();
         activePointerDrag = null;
         if (target) submitMove(card.dataset.calendarDrag, card.dataset.position || '', target.dataset.date, originDate);
         else setStatus('Workout unchanged. Select a calendar date.');
       };
       const cancel = endEvent => finish(endEvent);
+      const watchHold = moveEvent => {
+        if (moveEvent.pointerId !== pointerId || holdReady) return;
+        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 8) cancel(moveEvent);
+      };
       const startDragListeners = () => {
         if (holdTimer) window.clearTimeout(holdTimer);
         holdTimer = null;
         holdReady = true;
+        document.removeEventListener('pointermove', watchHold);
         document.addEventListener('pointermove', move, {passive:false});
-        document.addEventListener('pointerup', finish);
-        document.addEventListener('pointercancel', cancel);
       };
+      document.addEventListener('pointerup', finish);
+      document.addEventListener('pointercancel', cancel);
       if (holdReady) startDragListeners();
-      else holdTimer = window.setTimeout(startDragListeners, 220);
+      else {
+        document.addEventListener('pointermove', watchHold, {passive:true});
+        holdTimer = window.setTimeout(startDragListeners, 220);
+      }
     });
   });
 

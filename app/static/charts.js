@@ -557,6 +557,47 @@ document.addEventListener('app:navigated', initExerciseSearch);
 (() => {
   const shellCache = new Map();
   const boundTabLinks = new WeakSet();
+  const tabIndicatorClass = 'tab-selection-indicator';
+  function tabIndicatorTarget(nav, link) {
+    const navRect = nav.getBoundingClientRect();
+    const linkRect = link.getBoundingClientRect();
+    const maxWidth = parseFloat(getComputedStyle(document.documentElement).fontSize) * 6.5;
+    const width = Math.min(linkRect.width - 6, maxWidth);
+    const height = Math.max(24, linkRect.height - 16);
+    return {
+      x: linkRect.left - navRect.left + (linkRect.width - width) / 2,
+      y: linkRect.top - navRect.top + (linkRect.height - height) / 2,
+      width,
+      height,
+    };
+  }
+  function positionTabIndicator(nav, link, animate) {
+    if (!nav || !link) return;
+    let indicator = nav.querySelector(`.${tabIndicatorClass}`);
+    if (!indicator) {
+      indicator = document.createElement('span');
+      indicator.className = tabIndicatorClass;
+      indicator.setAttribute('aria-hidden', 'true');
+      nav.append(indicator);
+    }
+    const target = tabIndicatorTarget(nav, link);
+    if (!animate) indicator.style.transition = 'none';
+    indicator.style.width = `${target.width}px`;
+    indicator.style.height = `${target.height}px`;
+    indicator.style.transform = `translate3d(${target.x}px,${target.y}px,0)`;
+    if (!animate) requestAnimationFrame(() => { indicator.style.transition = ''; });
+  }
+  function initTabIndicator() {
+    const nav = document.querySelector('nav.tabs');
+    positionTabIndicator(nav, nav?.querySelector('a.active'), false);
+  }
+  function slideTabIndicator(link) {
+    const nav = link.closest('nav.tabs');
+    positionTabIndicator(nav, link, true);
+  }
+  document.addEventListener('DOMContentLoaded', initTabIndicator);
+  document.addEventListener('app:navigated', initTabIndicator);
+
   const pageKey = url => {
     const parsed = new URL(url, location.origin);
     const sessionId = parsed.searchParams.get('session_id');
@@ -689,6 +730,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         if (pageKey(link.href) === pageKey(location.href)) return;
+        if (link.closest('nav.tabs')) slideTabIndicator(link);
         navigate(link.href);
       });
     });
