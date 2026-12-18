@@ -573,7 +573,7 @@ input, textarea { -webkit-touch-callout: default; }
 .muscle-recency-view[data-active="false"] { opacity:0; }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
 
-:root { --canvas:#eee9dc; --panel:#f3f0e8; --control:#dfd9cc; --border:#8c8274; --ink:#302c28; --subtle:#484039; --muted:#5b534b; --action:#bd252d; --accent:#bd252d; --accent-text:#8f171e; --focus:#8f171e; }
+:root { --canvas:#eee9dc; --panel:#f3f0e8; --control:#dfd9cc; --border:#8c8274; --ink:#302c28; --subtle:#484039; --muted:#5b534b; --action:#bd252d; --accent:#bd252d; --accent-text:#8f171e; --focus:#8f171e; --muscle-overlay-opacity:.62; }
 .card, .calendar-day, .calendar-workout-card, input, select, textarea, button { border-color:var(--border); }
 .card { background:var(--panel); }
 .calendar-day { background:var(--panel); }
@@ -802,7 +802,7 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .muscle-recency-stage { transform-origin:center top; }
 .muscle-recency-stage > img { object-fit:contain; }
 .muscle-recency-stage > svg { overflow:visible; }
-.muscle-recency-art [data-muscle] { fill:var(--muscle-neutral); stroke:var(--canvas); stroke-width:.45px; cursor:pointer; }
+.muscle-recency-art [data-muscle] { fill:var(--muscle-neutral); fill-opacity:var(--muscle-overlay-opacity); stroke:var(--canvas); stroke-width:.45px; cursor:pointer; }
 .muscle-recency-detail { min-height:2.2rem; margin:.2rem auto 0; }
 .overview-program-link { color:var(--muted)!important; font-size:.9rem; }
 .app-footer { padding:1rem 1rem calc(var(--nav-height,5.5rem) + env(safe-area-inset-bottom) + 1rem); color:var(--muted); text-align:center; font-size:.72rem; }

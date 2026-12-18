@@ -238,7 +238,6 @@ function initMuscleRecency() {
           }
           region.dataset.group = name;
           region.style.fill = 'var(--muscle-neutral)';
-          region.style.fillOpacity = '.28';
           region.setAttribute('role', 'button');
           region.setAttribute('tabindex', '0');
           region.setAttribute('aria-pressed', 'false');
@@ -285,7 +284,6 @@ function initMuscleRecency() {
         region.querySelectorAll(':scope > path:not(.muscle-hit-target)').forEach(path => {
           path.style.fill = color;
         });
-        region.style.fillOpacity = entry.days_ago === null ? '.28' : '.62';
         region.setAttribute('aria-label', entry.days_ago === null
           ? `${region.dataset.group}: no logged history in this app`
           : `${region.dataset.group}: last trained ${entry.days_ago} days ago with ${entry.exercise}`);
