@@ -139,4 +139,4 @@
 - [x] Pushed `b35f446` to `main`; Render auto-deployed it live.
 - [x] Continue horizontal calendar auto-scroll while a workout day remains held near either edge; update the drop target as the rail moves.
 - [x] Verify JavaScript syntax, `git diff --check`, and 127 tests (3 PostgreSQL checks skipped).
-- [ ] Push the held-drag auto-scroll fix and verify deployment.
+- [x] Pushed `4d12f64` to `main`; Render auto-deployed it live.
