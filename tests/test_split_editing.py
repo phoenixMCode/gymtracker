@@ -42,7 +42,7 @@ def test_edit_split_links_and_save_return_to_open_day():
     assert picker.status_code == 200
     assert overview.status_code == 200
     assert overview_details.status_code == 200
-    assert 'href="/program#edit-split">Edit split</a>' in picker.text
+    assert '<h1>Workout</h1>' in picker.text
     assert 'href="/program">Program</a>' in overview.text
     assert 'href="/program#edit-split">Edit split</a>' in overview_details.text
 

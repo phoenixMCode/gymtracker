@@ -30,3 +30,12 @@
 
 ## Progress
 - [x] Checklist implemented and full suite passed; see completed items above.
+
+## Workout tab redesign (2026-12-17)
+- [x] Inspect Workout picker/logger, shared bottom navigation, theme variables and stored session timer before changing layout.
+- [x] Build mobile-first Workout header with local date when idle and elapsed HH:MM:SS chip for a stored active session.
+- [x] Show a single Resume action for planned and unplanned sessions; pair it with today's plan/next-up content and reduce competing actions.
+- [x] Apply gum-tan hierarchy and accessible, equal-width Workout navigation styling; preserve focus indicators and safe-area spacing.
+- [x] Verify planned/unplanned active, scheduled and rest-day states with focused picker tests; full suite: 125 passed, 3 skipped; Python compile, JS syntax and diff checks passed.
+- [ ] Capture 320px, modern iPhone width and desktop visual checks for long names, focus, contrast, horizontal overflow, navigation/refresh/background timer. Browser host was unavailable, so live viewport inspection could not run.
+- [x] Review final diff and report changed files/checks.

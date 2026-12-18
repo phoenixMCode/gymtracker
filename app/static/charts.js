@@ -385,7 +385,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
 
   function cacheCurrent() {
     const shell = document.querySelector('main.shell');
-    if (!shell || shell.hasAttribute('data-workout-session-id')) return;
+    if (!shell || shell.hasAttribute('data-workout-session-id') || location.pathname === '/') return;
     shellCache.set(pageKey(location.href), {
       main: shell.outerHTML,
       nav: document.querySelector('nav.tabs')?.outerHTML,
@@ -417,6 +417,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
             document.head.append(document.importNode(link, true));
           }
         });
+        if (new URL(url, location.origin).pathname === '/') throw new Error('Workout page always loads fresh session state');
         const state = {
           main: parsed.querySelector('main.shell')?.outerHTML,
           nav: parsed.querySelector('nav.tabs')?.outerHTML,

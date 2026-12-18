@@ -14,24 +14,13 @@
 <body class="workout-page">
     <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
     {% include 'nav.html' %}
-    {% if resume_workout and resume_workout.session_id != session.id %}
-    {% include 'resume_workout_bar.html' %}
-    {% endif %}
     <main class="shell workout-shell" data-workout-session-id="{{ session.id }}"
         data-selected-exercise-id="{{ selected_exercise_id or '' }}"
         data-last-exercise-id="{{ sets[-1].exercise_id if sets else '' }}"
         aria-label="Active workout">
-        <header class="workout-topbar">
-            <div>
-                <p class="eyebrow">Workout in progress</p>
-                <h1>{{ session.name }}</h1>
-                <p class="workout-date">{{ session.workout_date or calendar.today }}{% if session_phase %} · {{ session_phase.name }}{% endif %}</p>
-            </div>
-            <div class="workout-clock">
-                <span>Elapsed</span>
-                <time id="workout-elapsed" data-elapsed-timer data-started-at="{{ session.started_at }}"
-                    datetime="{{ session.started_at }}" aria-label="Total workout elapsed time" aria-live="off">--:--</time>
-            </div>
+        <header class="workout-topbar workout-page-header">
+            <h1>Workout</h1>
+            <time class="workout-header-chip" data-elapsed-timer data-started-at="{{ session.started_at }}" datetime="{{ session.started_at }}" aria-label="Workout elapsed time" aria-live="off">--:--:--</time>
         </header>
 
         <section class="workout-progress card" aria-label="Workout progress">

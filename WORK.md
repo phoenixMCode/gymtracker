@@ -308,3 +308,8 @@
 - `node --check app/static/workout.js`, `node --check app/static/charts.js`, Python compileall, and `git diff --check` passed. Earlier Copilot mobile visual checks are recorded above; no new cloud performance claim.
 - Release: local Git commit only. No push, merge to main, deployment, user database, media or secrets included. Existing CI provides PostgreSQL checks when the branch is later published; physical iPhone/Safari acceptance remains pending.
 - Rollback: revert the single final active-workout commit with `git revert <commit>` on the branch containing it. This restores the pre-feature source behavior without changing workout data; no database restore or schema rollback is required. Redeploying would be a separate action.
+
+### 2026-12-17 - Workout tab mobile-first refresh
+- Reworked the Workout landing around one header/date-or-elapsed chip, one active-session Resume action, today’s plan/next-up and quiet empty workout action. Added matching timer header to the active logger and kept fresh server state on Workout navigation.
+- Added reusable gum tint/chip tokens, accessible equal-width selected Workout tab, responsive card spacing, and cleared competing calendar shortcuts.
+- Validation: 125 pytest passed, 3 skipped; `node --check` for workout.js/charts.js, Python compileall and `git diff --check` passed. Browser access host was unavailable, so requested viewport screenshots and live browser interactions remain unverified. No production data or deployment touched.

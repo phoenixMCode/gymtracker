@@ -18,6 +18,16 @@
     elapsed.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   }
 
+  function syncElapsedClock() {
+    if (!document.querySelector('[data-elapsed-timer]')) {
+      if (window.workoutClockInterval) window.clearInterval(window.workoutClockInterval);
+      window.workoutClockInterval = null;
+      return;
+    }
+    repaintElapsed();
+    if (!window.workoutClockInterval) window.workoutClockInterval = window.setInterval(repaintElapsed, 1000);
+  }
+
   function makeIdempotencyKey() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
       return window.crypto.randomUUID();
@@ -31,10 +41,7 @@
   }
 
   function initWorkout() {
-    if (window.workoutClockInterval) {
-      window.clearInterval(window.workoutClockInterval);
-      window.workoutClockInterval = null;
-    }
+    syncElapsedClock();
     const page = document.querySelector('[data-workout-session-id]');
     if (!page) return;
     if (boundWorkouts.has(page)) return;
@@ -660,14 +667,10 @@
 
     window.addEventListener('pagehide', saveCurrentDraft, {once: true});
 
-    if (document.querySelector('[data-elapsed-timer]')) {
-      repaintElapsed();
-      window.workoutClockInterval = window.setInterval(repaintElapsed, 1000);
-    }
   }
 
   document.addEventListener('DOMContentLoaded', initWorkout);
   document.addEventListener('app:navigated', initWorkout);
-  document.addEventListener('visibilitychange', repaintElapsed);
-  window.addEventListener('pageshow', repaintElapsed);
+  document.addEventListener('visibilitychange', syncElapsedClock);
+  window.addEventListener('pageshow', syncElapsedClock);
 })();

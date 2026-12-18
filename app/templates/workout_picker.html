@@ -1,77 +1,37 @@
 <!doctype html>
 <html lang="en">
-
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     {% include 'theme_meta.html' %}
-    <title>{{ page_title }} — Workout</title>
+    <title>Workout - Gym Tracker</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
     <script src="/static/charts.js?v={{ asset_version }}" defer></script>
     <script src="/static/calendar.js?v={{ asset_version }}" defer></script>
+    <script src="/static/workout.js?v={{ asset_version }}" defer></script>
 </head>
-
 <body>
     {% include 'nav.html' %}
-    {% if resume_workout %}
-    {% include 'resume_workout_bar.html' %}
-    {% endif %}
     <main class="shell">
-        <header class="page-header">
-            <div><h1>What's today?</h1></div>
-            <a class="button-link" href="/calendar">Calendar</a>
+        <header class="workout-page-header"><h1>Workout</h1>
+            {% if active_session %}<time class="workout-header-chip" data-elapsed-timer data-started-at="{{ active_session.started_at }}" datetime="{{ active_session.started_at }}" aria-label="Workout elapsed time" aria-live="off">--:--:--</time>{% else %}<time class="workout-header-chip">{{ local_date_short }}</time>{% endif %}
         </header>
         {% if set_logged %}<p class="notice" role="status">Set saved to History.</p>{% endif %}
-        {% if selected_day %}
-        <section class="card selected-workout-card" aria-labelledby="selected-workout-heading">
-            <p class="eyebrow">Selected workout</p>
-            <h2 id="selected-workout-heading">{{ selected_day.day_name }}</h2>
-            {% set selected_workout = ongoing.get(selected_day.id) %}
-            {% if selected_workout %}
-            <a class="button-link primary" href="/?session_id={{ selected_workout.id }}#log-set">Resume workout</a>
-            {% else %}
-            <form method="post" action="/workouts/start">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="split_day_id" value="{{ selected_day.id }}">
-                <button class="primary" type="submit">Start Workout</button>
-            </form>
-            {% endif %}
-        </section>
-        {% endif %}
-        <section class="card today-plan-card" aria-labelledby="today-plan-heading">
+        {% if active_session %}<section class="card workout-active-card" aria-labelledby="active-workout-name"><p class="eyebrow">In progress</p><h2 id="active-workout-name">{{ active_session.name if active_session.split_day_id else 'Unplanned workout' }}</h2><a class="button-link primary workout-primary-action" href="/?session_id={{ active_session.id }}#log-set">Resume workout</a></section>{% endif %}
+        <section class="card workout-plan-card" aria-labelledby="today-plan-heading">
             <p class="eyebrow">Today's plan</p>
             {% if today_plan %}
             <h2 id="today-plan-heading">{{ today_plan.day_name }}</h2>
-            {% set scheduled_workout = ongoing.get(today_plan.split_day_id) %}
-            {% if scheduled_workout %}
-            <a class="button-link primary" href="/?session_id={{ scheduled_workout.id }}#log-set">Resume workout</a>
-            {% else %}
-            <form method="post" action="/workouts/start">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="split_day_id" value="{{ today_plan.split_day_id }}">
-                <button class="primary" type="submit">Start Workout</button>
-            </form>
+            {% if not active_session %}
+            <form method="post" action="/workouts/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="split_day_id" value="{{ today_plan.split_day_id }}"><button class="primary workout-primary-action" type="submit">Start workout</button></form>
             {% endif %}
             {% elif next_workout %}
             <h2 id="today-plan-heading">Rest day</h2>
-            <p>Next up: <strong>{{ next_workout.day_name }}</strong> · {{ next_workout.planned_date }}</p>
-            {% elif calendar_warning %}
-            <h2 id="today-plan-heading">No workout scheduled</h2>
-            <p class="muted">{{ calendar_warning }}</p>
-            <a class="button-link" href="/program#edit-split">Edit split</a>
+            <p class="workout-next-up">Next up: <strong>{{ next_workout.day_name }}</strong> &middot; <time datetime="{{ next_workout.planned_date }}">{% if next_workout.planned_date == tomorrow_date %}Tomorrow{% else %}{{ next_workout_date_short }}{% endif %}</time></p>
+            {% else %}<h2 id="today-plan-heading">Rest day</h2>{% endif %}
+            {% if not active_session %}
+            <form method="post" action="/workouts/empty" class="workout-empty-action"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="secondary" type="submit">Start empty workout</button></form>
             {% endif %}
-            <p><a href="/calendar">View your workout calendar</a></p>
-        </section>
-
-        <h2>Other options</h2>
-        <section class="card">
-            <h3>Start an empty workout</h3>
-            <p class="muted">Open the workout logger without choosing a split day.</p>
-            {% if ongoing_empty %}<p><a class="button-link" href="/?session_id={{ ongoing_empty.id }}#log-set">Resume {{ ongoing_empty.name }}</a></p>{% endif %}
-            {% if not ongoing_empty %}<form method="post" action="/workouts/empty">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button class="primary" type="submit">Start empty workout</button>
-            </form>{% endif %}
         </section>
         <details class="card">
             <summary>Log an individual set</summary>
@@ -98,24 +58,7 @@
                 <button class="primary" type="submit">Save individual set</button>
             </form>{% else %}<p>No exercises are available in the library yet.</p>{% endif %}
         </details>
-        <details class="card">
-            <summary>Choose another workout day</summary>
-            {% if splits %}
-            <form method="post" action="/workouts/start">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <label for="split_day_id">Split day</label>
-                <select id="split_day_id" name="split_day_id" required>
-                    <option value="" disabled{% if not selected_day %} selected{% endif %}>Select a split day</option>
-                    {% for day in splits %}
-                    {% set previous = ongoing.get(day.day_id) %}
-                    <option value="{{ day.day_id }}"{% if selected_day and selected_day.id == day.day_id %} selected{% endif %}>{{ day.day_name }}{% if previous %} &middot; Resume workout{% endif %}</option>
-                    {% endfor %}
-                </select>
-                <button class="primary" type="submit">Start Workout</button>
-            </form>
-            {% else %}<p>No split days configured yet. <a href="/program">Set up your program</a>.</p>{% endif %}
-        </details>
-        <p><a href="/history">Workout history &amp; unfinished workouts</a><a href="/program#edit-split">Edit split</a></p>
+
     </main>
 </body>
 </html>

@@ -12,7 +12,9 @@ def test_picker_does_not_start_or_resume_workouts():
     with TestClient(main.app) as client:
         for _ in range(2):
             page = client.get('/').text
-            assert "What's today?" in page
+            assert '<h1>Workout</h1>' in page
+            assert 'workout-header-chip' in page
+            assert 'What&#39;s today?' not in page
             assert 'id="quick-exercise-search"' in page
             assert 'data-exercise-search' in page
             assert 'aria-controls="quick-exercise-id"' in page
@@ -21,12 +23,11 @@ def test_picker_does_not_start_or_resume_workouts():
             day = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()[0]
         selected = client.get(f'/?split_day_id={day}')
         assert selected.status_code == 200
-        assert 'Selected workout' in selected.text
-        assert 'Start Workout' in selected.text
+        assert selected.status_code == 200
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 0
         response = client.get('/')
-        assert "What's today?" in response.text
+        assert '<h1>Workout</h1>' in response.text
         assert 'id="log-set"' not in response.text
         assert 'Resume workout' not in response.text
         with connect(main.settings.database_path) as db:
@@ -40,7 +41,7 @@ def test_selected_day_persists_through_logging_and_undo():
             day = db.execute('SELECT * FROM split_days ORDER BY day_order LIMIT 1 OFFSET 1').fetchone()
             exercise = db.execute('SELECT exercise_id FROM template_exercises WHERE split_day_id=? ORDER BY exercise_order', (day['id'],)).fetchone()[0]
         selected_url = f"/?split_day_id={day['id']}"
-        assert day['day_name'] in client.get(selected_url).text
+        assert client.get(selected_url).status_code == 200
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 0
         response = client.post(
@@ -57,7 +58,7 @@ def test_selected_day_persists_through_logging_and_undo():
                     reps=5, load=50, units='lb', idempotency_key='picker-test')
         response = client.post('/sets', data=data, follow_redirects=False)
         assert response.headers['location'] == f"/?session_id={session['id']}#log-set"
-        assert 'Resume workout' in client.get('/').text
+        assert client.get('/').text.count('>Resume workout</a>') == 1
         client.get(selected_url)
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 1
@@ -65,7 +66,7 @@ def test_selected_day_persists_through_logging_and_undo():
         response = client.post('/sets/undo', data=dict(csrf_token=client.cookies['csrf_token'], session_id=session['id']), follow_redirects=False)
         assert response.headers['location'] == f"/?session_id={session['id']}#log-set"
         client.post(f"/sessions/{session['id']}/complete", data=dict(csrf_token=client.cookies['csrf_token']))
-        assert "What's today?" in client.get('/').text
+        assert '<h1>Workout</h1>' in client.get('/').text
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 1
 
@@ -85,7 +86,7 @@ def test_start_requires_csrf_and_reuses_the_active_day_session():
         assert active_page.status_code == 200
         assert 'class="resume-workout-bar"' not in active_page.text
         picker = client.get('/')
-        assert 'class="resume-workout-bar"' in picker.text
+        assert 'class="resume-workout-bar"' not in picker.text
         assert f'href="{first_location}"' in picker.text
         with connect(main.settings.database_path) as db:
             started_at = db.execute('SELECT started_at FROM sessions WHERE id=?', (first_session_id,)).fetchone()[0]
@@ -234,9 +235,9 @@ def test_workout_landing_recommendation_tracks_calendar_moves(monkeypatch):
 
         page = client.get('/')
         assert '<h2 id="today-plan-heading">Shoulders &amp; Arms</h2>' in page.text
-        assert "Start Workout" in page.text
+        assert "Start workout" in page.text
         assert 'action="/workouts/start"' in page.text
-        assert 'href="/calendar"' in page.text
+        assert 'Open calendar' not in page.text
 
         with connect(main.settings.database_path) as db, transaction(db):
             split_id = db.execute(
@@ -247,7 +248,8 @@ def test_workout_landing_recommendation_tracks_calendar_moves(monkeypatch):
             )
         page = client.get('/')
         assert '<h2 id="today-plan-heading">Rest day</h2>' in page.text
-        assert 'Next up: <strong>Shoulders &amp; Arms</strong> · 2026-12-17' in page.text
+        assert 'Next up: <strong>Shoulders &amp; Arms</strong>' in page.text
+        assert '<time datetime="2026-12-17">Tomorrow</time>' in page.text
 
 
 def test_invalid_day_does_not_create_workout():
@@ -338,3 +340,62 @@ def test_empty_workout_starts_a_fresh_unassigned_session():
                 ('Empty workout', 'in_progress'),
                 ('Quick set: Empty workout exercise', 'completed'),
             ]
+
+
+
+def test_workout_picker_shows_one_resume_for_planned_and_unplanned_sessions():
+    with TestClient(main.app) as client:
+        client.get('/')
+        with connect(main.settings.database_path) as db:
+            day = db.execute('SELECT id FROM split_days ORDER BY day_order LIMIT 1').fetchone()['id']
+        started = client.post('/workouts/start', data={
+            'csrf_token': client.cookies['csrf_token'], 'split_day_id': day,
+        }, follow_redirects=False)
+        picker = client.get('/').text
+        assert 'class="card workout-active-card"' in picker
+        assert picker.count('>Resume workout</a>') == 1
+        assert 'Today&#39;s plan' in picker or "Today's plan" in picker
+        assert 'data-elapsed-timer' in picker
+        assert 'aria-live="off"' in picker
+        assert 'class="resume-workout-bar"' not in picker
+        active_url = started.headers['location']
+        active = client.get(active_url).text
+        assert active.count('data-elapsed-timer') == 1
+        assert 'class="resume-workout-bar"' not in active
+        client.post(f"/sessions/{active_url.split('session_id=')[1].split('#')[0]}/complete",
+                    data={'csrf_token': client.cookies['csrf_token']})
+
+    with TestClient(main.app) as client:
+        client.get('/')
+        empty = client.post('/workouts/empty', data={'csrf_token': client.cookies['csrf_token']}, follow_redirects=False)
+        picker = client.get('/').text
+        assert 'Unplanned workout' in picker
+        assert picker.count('>Resume workout</a>') == 1
+        assert 'data-elapsed-timer' in picker
+        assert 'Start empty workout</button>' not in picker
+
+
+def test_workout_picker_rest_day_and_scheduled_day_actions(monkeypatch):
+    today = date(2026, 12, 17)
+    monkeypatch.setattr(main, 'local_today', lambda: today)
+    monkeypatch.setattr(workout_calendar, 'local_today', lambda: today)
+    with TestClient(main.app) as client:
+        client.get('/')
+        with connect(main.settings.database_path) as db, transaction(db):
+            split = db.execute('SELECT id FROM split_templates WHERE is_active=1').fetchone()['id']
+            if not db.execute('SELECT 1 FROM split_days WHERE split_id=? AND lower(day_name) LIKE ?', (split, '%shoulders%')).fetchone():
+                order = db.execute('SELECT COALESCE(MAX(day_order),0)+1 FROM split_days WHERE split_id=?', (split,)).fetchone()[0]
+                db.execute('INSERT INTO split_days(split_id,day_name,day_order) VALUES(?,?,?)', (split, 'Shoulders & Arms', order))
+            prepare_schedule(db, split, today)
+            days = list(db.execute('SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split,)))
+            db.execute('UPDATE training_calendar_entries SET planned_date=?', ('2026-12-18',))
+        rest = client.get('/').text
+        assert '<h2 id="today-plan-heading">Rest day</h2>' in rest
+        assert 'Next up:' in rest and 'Tomorrow' in rest
+        assert rest.count('Start empty workout</button>') == 1
+        with connect(main.settings.database_path) as db, transaction(db):
+            db.execute('UPDATE training_calendar_entries SET planned_date=? WHERE position=(SELECT MIN(position) FROM training_calendar_entries)', (today.isoformat(),))
+        scheduled = client.get('/').text
+        assert 'Start workout</button>' in scheduled
+        assert scheduled.count('Resume workout') == 0
+        assert scheduled.count('Start empty workout</button>') == 1

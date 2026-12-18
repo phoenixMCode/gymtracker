@@ -330,6 +330,10 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 "SELECT id,name,workout_date FROM sessions "
                 "WHERE split_day_id IS NULL AND status='in_progress' ORDER BY started_at DESC LIMIT 1"
             ).fetchone()
+            active_session = database.execute(
+                "SELECT id,name,split_day_id,started_at,workout_date FROM sessions "
+                "WHERE status='in_progress' ORDER BY started_at DESC LIMIT 1"
+            ).fetchone()
             today_plan = None
             next_workout = None
             calendar_warning = None
@@ -352,10 +356,17 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 calendar_warning = "Create an active split in Program to see today's workout."
             token = csrf_token(request)
             response = templates.TemplateResponse(request, 'workout_picker.html', {
-                'page_title': "What's today?", 'splits': splits, 'ongoing': ongoing,
+                'page_title': 'Workout', 'splits': splits, 'ongoing': ongoing,
                 'csrf_token': token, 'set_logged': set_logged, 'exercises': list_exercises(database),
                 'quick_set_key': secrets.token_urlsafe(24), 'ongoing_empty': ongoing_empty,
                 'today_plan': today_plan, 'next_workout': next_workout,
+                'active_session': dict(active_session) if active_session else None,
+                'local_date_short': local_today().strftime('%a, %b %d').replace(' 0', ' '),
+                'tomorrow_date': (local_today() + timedelta(days=1)).isoformat(),
+                'next_workout_date_short': (
+                    date.fromisoformat(next_workout['planned_date']).strftime('%b %d').replace(' 0', ' ')
+                    if next_workout else None
+                ),
                 'calendar_warning': calendar_warning,
                 'selected_day': dict(selected_day) if selected_day else None,
             })
