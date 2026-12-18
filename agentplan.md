@@ -127,4 +127,4 @@
 - [x] Extend calendar and Overview response regression checks.
 - [x] Run security review and test suite; auth, CSRF, database permissions and secrets are unchanged. Live Render confirms owner-only app routes remain behind server-side authentication.
 - [x] Validation: 127 tests passed, 3 PostgreSQL checks skipped, JavaScript syntax checks and `git diff --check` passed. One existing Starlette/httpx deprecation warning remains.
-- [ ] Commit and push to `main`, then verify the auto-deploy and health check.
+- [x] Commit and push `96e77ee` to `main`; Render auto-deployed that commit to live, and the `/health` check returned HTTP 200.
