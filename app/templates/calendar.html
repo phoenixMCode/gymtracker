@@ -1,8 +1,8 @@
 {% extends 'layout.html' %}
 {% block content %}
 <header class="page-header calendar-page-header">
-    <div><h1>Workout calendar</h1></div>
-    <button class="button-link primary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}">
+    <div><p class="eyebrow">Your next seven days</p><h1>Calendar</h1></div>
+    <button class="button-link secondary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}">
         <span data-calendar-editor-toggle-label>{{ 'Close split editor' if exercise_notice else 'Edit split' }}</span>
     </button>
 </header>
@@ -82,18 +82,20 @@
 {% if warning %}
 <section class="card"><p class="empty-state">{{ warning }}</p><a href="/program#edit-split">Review your active split</a></section>
 {% elif entries %}
-<section class="calendar-grid" aria-label="Upcoming workout schedule">
+<section class="calendar-grid" id="calendar-week" aria-label="Upcoming workout schedule" tabindex="0">
     {% for day in days %}
     <article class="calendar-day{% if day.is_today %} is-today{% endif %}" data-calendar-day data-date="{{ day.date }}">
         <header>
-            <time datetime="{{ day.date }}" title="{{ day.date }}">{% if day.is_today %}{{ day.date[8:] }}{% else %}{{ day.date[5:] }}{% endif %}</time>
+            <span class="calendar-weekday">{{ day.weekday }}</span>
+            <time datetime="{{ day.date }}" title="{{ day.date }}">{{ day.date[5:] }}</time>
             {% if day.is_today %}<span class="calendar-today-label">Today</span>{% endif %}
         </header>
         {% if day.entry %}
         <div class="calendar-event">
             <details class="calendar-workout-details">
                 <summary class="calendar-workout-card" draggable="true" data-calendar-drag="one" data-origin-date="{{ day.date }}" data-position="{{ day.entry.position }}" aria-label="Options for {{ day.entry.day_name }}">
-                    <strong title="{{ day.entry.day_name }}">{{ day.entry.short_name }}</strong>
+                    <strong title="{{ day.entry.day_name }}">{{ day.entry.day_name if day.is_today else day.entry.short_name }}</strong>
+                    {% if day.is_today %}<span class="calendar-workout-meta">{{ day.entry.exercise_count }} exercises · Today's focus</span>{% else %}<span class="calendar-workout-meta">{{ day.entry.exercise_count }} exercises</span>{% endif %}
                 </summary>
                 <div class="calendar-workout-actions">
                 <a class="button-link" href="/?split_day_id={{ day.entry.split_day_id }}#log-set">Open workout</a>
@@ -112,7 +114,7 @@
     {% endfor %}
 </section>
 <details class="card calendar-controls">
-    <summary class="calendar-plan-summary" draggable="true" data-calendar-drag="all">Move the whole plan</summary>
+    <summary class="calendar-plan-summary" draggable="true" data-calendar-drag="all" data-origin-date="{{ entries[0].planned_date }}">Move the whole plan</summary>
     <form method="post" action="/calendar/move" class="calendar-move-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="mode" value="all">

@@ -31,19 +31,26 @@
     <p class="muted chart-note">{% if metric == 'e1rm' %}Best daily Epley estimate from 2&ndash;10 rep working sets: load &times; (1 + reps &divide; 30). An estimate, not a tested maximum.{% elif metric == 'volume' %}Sum of logged load &times; reps per workout date. Sets without a load are excluded.{% elif metric == 'sets' %}Number of working sets per workout date.{% elif metric == 'reps' %}Most reps in a working set per workout date. Loads may differ.{% else %}Heaviest working-set load per workout date.{% endif %} Warm-ups, drop sets and failure sets are excluded here. lb/kg loads are converted to your chosen units. Exercise variation and range of motion still affect comparability.</p>
 </section>
 {% else %}
-<section class="card"><h2>Explore an exercise</h2><form method="get" action="/progress">
+<section class="progress-stats-wrap" id="progress-visual-stats" aria-label="Visual training stats" aria-busy="true">
+    <p class="muted progress-stats-loading">Loading your training stats…</p>
+</section>
+<section class="progress-search-panel" aria-labelledby="progress-search-heading">
+<h2 id="progress-search-heading">Find a workout</h2><form method="get" action="/progress" class="progress-search-form">
     <label for="progress-exercise-search">Find an exercise</label>
-    <input id="progress-exercise-search" type="search" data-exercise-search aria-controls="progress-exercise" data-status-target="progress-exercise-search-status" autocomplete="off" placeholder="Type to filter exercises">
+    <input id="progress-exercise-search" type="search" data-exercise-search data-auto-select="true" aria-controls="progress-exercise" data-list="progress-exercise-options" data-status-target="progress-exercise-search-status" list="progress-exercise-options" autocomplete="off" placeholder="Type an exercise name" required>
+    <datalist id="progress-exercise-options">{% for e in exercises %}<option value="{{ e.display_name }}">{% endfor %}</datalist>
     <label for="progress-exercise">Exercise</label>
-    <select id="progress-exercise" name="exercise_id" data-prompt="Choose an exercise" required>
+    <select id="progress-exercise" name="exercise_id" data-prompt="Choose an exercise" tabindex="-1" aria-hidden="true">
         <option value="" disabled selected>Choose an exercise</option>
         {% for e in exercises %}<option value="{{ e.id }}">{{ e.display_name }}</option>{% endfor %}
     </select>
     <p id="progress-exercise-search-status" class="exercise-search-status" role="status" aria-live="polite"></p>
     <button class="primary">View progress</button>
 </form></section>
-<h2>Exercises with logged progress</h2>
-<div class="progress-list">{% for item in history %}<a class="card progress-link button-link" href="/progress?exercise_id={{ item.exercise.id }}"><span>{{ item.exercise.display_name }}</span><small>{{ item.samples }} working sets &middot; View chart &rarr;</small></a>{% else %}<section class="card"><p>Log working sets to start building your charts.</p></section>{% endfor %}</div>
+<section class="progress-exercises" aria-label="Exercises with logged progress">
+    <h2>Recent progress</h2>
+    <div class="progress-list" role="list">{% for item in history %}<a role="listitem" class="card progress-link button-link" href="/progress?exercise_id={{ item.exercise.id }}"><span>{{ item.exercise.display_name }}</span><small>{{ item.samples }} working sets &middot; View chart &rarr;</small></a>{% else %}<p class="muted">Log working sets to start building your charts.</p>{% endfor %}</div>
+</section>
 {% endif %}
 <p class="muted">Charts use workouts logged in this app. Unreviewed imported records are not mixed into these trends.</p>
 {% endblock %}

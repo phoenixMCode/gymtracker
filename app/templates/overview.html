@@ -1,7 +1,7 @@
 {% extends 'layout.html' %}
 {% block content %}
 <header class="page-header"><div><p class="eyebrow">Your training at a glance</p><h1>Overview</h1></div><a href="/program">Program</a></header>
-<section class="card muscle-recency" data-muscle-recency="{{ muscle_coverage|tojson|forceescape }}" data-region-axes="{{ muscle_region_axes|tojson|forceescape }}" aria-labelledby="muscle-recency-title">
+<section class="card muscle-recency" data-region-axes="{{ muscle_region_axes|tojson|forceescape }}" aria-labelledby="muscle-recency-title" aria-busy="true">
     <header class="muscle-recency-header"><h2 id="muscle-recency-title">Volumetric Coverage</h2></header>
     <div class="muscle-recency-toggle" role="group" aria-label="Anatomy view">
         <button type="button" data-muscle-view="front" aria-pressed="true">Front</button>
@@ -25,12 +25,6 @@
     </div>
     <div class="muscle-recency-detail" data-muscle-detail aria-live="polite" aria-atomic="true"></div>
 </section>
-{% if snapshot %}
-<section class="overview-summary" aria-label="Training summary">
-    <article class="card metric"><small>Workouts logged</small><strong>{{ snapshot.sessions }}</strong></article>
-    <article class="card metric"><small>Working sets</small><strong>{{ snapshot.sets }}</strong></article>
-</section>
-{% endif %}
 <section id="overview-heavy-content" class="overview-heavy" aria-busy="true" aria-live="polite">
     <p class="muted overview-loading">Loading training details…</p>
 </section>

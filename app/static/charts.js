@@ -358,6 +358,11 @@ const loadOverviewHeavy = () => {
       const fragment = parsed.getElementById('overview-heavy-content');
       if (!fragment) throw new Error('Overview response has no heavy content fragment');
       await loading.beforeUpdate();
+      const coverage = document.querySelector('.muscle-recency');
+      if (coverage && fragment.dataset.muscleRecency) {
+        coverage.dataset.muscleRecency = fragment.dataset.muscleRecency;
+        coverage.setAttribute('aria-busy', 'false');
+      }
       target.replaceChildren(...Array.from(fragment.childNodes).map(node => document.importNode(node, true)));
       target.dataset.loaded = 'true';
       target.removeAttribute('aria-busy');
@@ -377,6 +382,35 @@ const loadOverviewHeavy = () => {
 };
 document.addEventListener('DOMContentLoaded', loadOverviewHeavy);
 document.addEventListener('app:navigated', loadOverviewHeavy);
+
+function loadProgressStats() {
+  if (location.pathname !== '/progress' || new URLSearchParams(location.search).has('exercise_id')) return;
+  const target = document.getElementById('progress-visual-stats');
+  if (!target || target.dataset.loaded === 'true' || target.progressRequest) return;
+  target.progressRequest = true;
+  target.setAttribute('aria-busy', 'true');
+  loading.wrap(async () => {
+    try {
+      const response = await fetch('/progress/stats', {
+        credentials: 'same-origin', cache: 'no-store', headers: {'X-App-Navigation': '1'}
+      });
+      if (!response.ok || new URL(response.url, location.origin).pathname === '/login') throw new Error('Progress stats unavailable');
+      const html = await response.text();
+      if (!target.isConnected || location.pathname !== '/progress') return;
+      const parsed = new DOMParser().parseFromString(html, 'text/html');
+      await loading.beforeUpdate();
+      target.replaceChildren(...Array.from(parsed.body.childNodes).map(node => document.importNode(node, true)));
+      target.dataset.loaded = 'true';
+      target.setAttribute('aria-busy', 'false');
+      document.dispatchEvent(new CustomEvent('app:navigated'));
+    } catch (error) {
+      target.innerHTML = '<p class="muted">Training stats could not be loaded. Reopen Progress to try again.</p>';
+      target.setAttribute('aria-busy', 'false');
+    }
+  }).finally(() => { target.progressRequest = false; });
+}
+document.addEventListener('DOMContentLoaded', loadProgressStats);
+document.addEventListener('app:navigated', loadProgressStats);
 
 const boundExerciseSearches = new WeakSet();
 
@@ -401,13 +435,34 @@ function initExerciseSearch() {
         const clone = option.cloneNode(true);
         return clone;
       }));
-      if (matches.some(option => option.value === previousValue)) select.value = previousValue;
+      const suggestionList = input.dataset.list ? document.getElementById(input.dataset.list) : null;
+      if (suggestionList) suggestionList.replaceChildren(...matches.map(option => {
+        const suggestion = document.createElement('option');
+        suggestion.value = option.textContent.trim();
+        return suggestion;
+      }));
+      const exactMatch = matches.find(option => option.textContent.trim().toLocaleLowerCase() === query);
+      if (input.dataset.autoSelect === 'true' && exactMatch) select.value = exactMatch.value;
+      else if (matches.some(option => option.value === previousValue)) select.value = previousValue;
       else select.value = '';
       if (status) status.textContent = query
         ? matches.length ? `${matches.length} matching exercises.` : 'No matches. Try another name.'
         : '';
     };
     input.addEventListener('input', filter);
+    if (input.dataset.autoSelect === 'true') {
+      input.closest('form')?.addEventListener('submit', event => {
+        const query = input.value.trim().toLocaleLowerCase();
+        const match = options.find(option => option.textContent.trim().toLocaleLowerCase() === query);
+        if (!match) {
+          event.preventDefault();
+          if (status) status.textContent = 'Choose a workout name from the suggestions.';
+          input.focus();
+          return;
+        }
+        select.value = match.value;
+      });
+    }
     filter();
   });
 }
@@ -589,7 +644,6 @@ document.addEventListener('app:navigated', initExerciseSearch);
       }
     };
     await Promise.all([worker(), worker(), worker()]);
-    try { await fetchOverviewDetails(); } catch (_) { /* Retry when opened. */ }
   }
   window.addEventListener('load', () => {
     window.setTimeout(preloadPages, 0);

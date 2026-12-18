@@ -150,7 +150,7 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         response = client.get('/calendar')
         assert response.status_code == 200
         assert 'Shoulders &amp; Arms' in response.text
-        assert '<time datetime="2026-12-16" title="2026-12-16">16</time>' in response.text
+        assert '<time datetime="2026-12-16" title="2026-12-16">12-16</time>' in response.text
         assert '<time datetime="2026-12-17" title="2026-12-17">12-17</time>' in response.text
         assert '<span class="calendar-today-label">Today</span>' in response.text
         assert response.text.count('data-calendar-day') == 7
@@ -159,6 +159,7 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert 'Five upcoming workouts' not in response.text
         assert 'Five-day split' not in response.text
         assert '<strong title="Shoulders &amp; Arms">SA</strong>' in response.text
+        assert 'id="calendar-week"' in response.text
         assert 'data-calendar-drag="all"' in response.text
         assert response.text.index('<section class="calendar-grid"') < response.text.index('<details class="card calendar-controls">')
         assert '<summary class="calendar-workout-card" draggable="true"' in response.text

@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', initCalendarEditor);
 document.addEventListener('app:navigated', initCalendarEditor);
 
 const boundCalendarForms = new WeakSet();
+const boundCalendarCards = new WeakSet();
 
 function initCalendarDrag() {
   const dropForm = document.getElementById('calendar-drop-form');
-  if (!dropForm || boundCalendarForms.has(dropForm)) return;
-  boundCalendarForms.add(dropForm);
+  if (!dropForm) return;
 
   const dragType = 'application/x-gymtracker-calendar-move';
   const status = document.getElementById('calendar-move-status');
@@ -40,7 +40,7 @@ function initCalendarDrag() {
       day.classList.remove('is-drop-target');
     });
   };
-  const submitMove = (mode, position, targetDate, originDate = '') => {
+  const submitMove = async (mode, position, targetDate, originDate = '') => {
     if (!targetDate) {
       setStatus('Workout unchanged. Select a calendar date.');
       return;
@@ -49,15 +49,35 @@ function initCalendarDrag() {
     if (targetDate === originalDate) { setStatus(''); return; }
     dropForm.elements.mode.value = mode;
     window.dispatchEvent(new CustomEvent('app:loading-start'));
-    window.setTimeout(() => window.dispatchEvent(new CustomEvent('app:loading-end')), 20000);
     dropForm.elements.position.value = position || '';
     dropForm.elements.target_date.value = targetDate;
     setStatus('');
     try {
-      dropForm.requestSubmit();
+      const response = await fetch(dropForm.action, {
+        method: 'POST', body: new FormData(dropForm), credentials: 'same-origin', cache: 'no-store',
+        headers: {'X-App-Calendar-Move': '1', 'X-App-Navigation': '1'},
+      });
+      if (!response.ok || new URL(response.url, location.origin).pathname === '/login') {
+        if (new URL(response.url, location.origin).pathname === '/login') location.assign('/login');
+        throw new Error(`Calendar move failed: ${response.status}`);
+      }
+      const html = await response.text();
+      const parsed = new DOMParser().parseFromString(html, 'text/html');
+      const nextWeek = parsed.getElementById('calendar-week');
+      const nextControls = parsed.querySelector('.calendar-controls');
+      const currentWeek = document.getElementById('calendar-week');
+      const currentControls = document.querySelector('.calendar-controls');
+      if (!nextWeek || !currentWeek) throw new Error('Updated calendar was not returned');
+      nextWeek.scrollLeft = currentWeek.scrollLeft;
+      currentWeek.replaceWith(document.importNode(nextWeek, true));
+      if (nextControls && currentControls) currentControls.replaceWith(document.importNode(nextControls, true));
+      setStatus('Workout moved. Your week is up to date.');
+      document.dispatchEvent(new CustomEvent('app:navigated'));
     } catch (error) {
       console.error('Unable to submit the calendar move.', error);
       setStatus('The workout could not be moved. Use its date menu to choose a date.');
+    } finally {
+      window.dispatchEvent(new CustomEvent('app:loading-end'));
     }
   };
   const readPayload = transfer => {
@@ -82,6 +102,8 @@ function initCalendarDrag() {
   };
 
   document.querySelectorAll('[data-calendar-drag]').forEach(card => {
+    if (boundCalendarCards.has(card)) return;
+    boundCalendarCards.add(card);
     card.addEventListener('click', event => {
       if (Date.now() >= (suppressClickUntil.get(card) || 0)) return;
       event.preventDefault();
@@ -167,6 +189,8 @@ function initCalendarDrag() {
     });
   });
 
+  if (boundCalendarForms.has(document)) return;
+  boundCalendarForms.add(document);
   document.addEventListener('dragstart', event => {
     if (!event.target.closest('[data-calendar-drag]')) event.preventDefault();
   }, true);
@@ -192,7 +216,7 @@ function initCalendarDrag() {
       return;
     }
     const payload = readPayload(event.dataTransfer);
-    if (payload) submitMove(payload.mode, payload.position, target.dataset.date);
+    if (payload) submitMove(payload.mode, payload.position, target.dataset.date, payload.originDate);
   });
 }
 

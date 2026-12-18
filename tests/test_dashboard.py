@@ -81,29 +81,33 @@ def test_new_screens_and_set_attachment_validation():
             assert response.status_code==200
             assert 'workout-tab' in response.text
         overview=client.get('/overview').text
-        assert 'data-muscle-recency=' in overview
-        assert 'aria-label="Training summary"' in overview
+        assert 'data-muscle-recency=' not in overview
+        assert 'aria-busy="true"' in overview
         assert 'id="overview-heavy-content"' in overview
         assert 'id="overview-stats"' not in overview
         heavy=client.get('/overview/heavy').text
         assert 'id="overview-heavy-content"' in heavy
-        assert 'id="overview-stats"' in heavy
-        assert 'data-overview-slide="Training consistency"' in heavy
-        assert 'data-overview-slide="Muscle volume"' in heavy
-        assert 'data-overview-slide="Recent win"' in heavy
-        assert heavy.index('data-overview-slide="Training consistency"') < heavy.index('data-overview-slide="Muscle volume"')
+        assert 'data-muscle-recency=' in heavy
+        assert 'id="overview-stats"' not in heavy
+        progress_stats=client.get('/progress/stats')
+        assert progress_stats.status_code == 200
+        assert 'id="overview-stats"' in progress_stats.text
+        assert 'data-overview-slide="Training consistency"' in progress_stats.text
+        assert 'data-overview-slide="Muscle volume"' in progress_stats.text
+        assert 'data-overview-slide="Recent win"' in progress_stats.text
+        assert progress_stats.text.index('data-overview-slide="Training consistency"') < progress_stats.text.index('data-overview-slide="Muscle volume"')
         assert 'Slide 1 of' not in heavy
-        assert 'class="overview-deck-status visually-hidden"' in heavy
-        assert '<details class="muscle-volume-categories">' in heavy
-        assert '<summary>Muscle groups</summary>' in heavy
-        assert '<details class="overview-slide-explanation">' in heavy
-        assert 'data-collapse-readout="true"' in heavy
-        assert 'class="overview-slide-explanation" open' not in heavy
-        assert 'class="muscle-volume-categories" open' not in heavy
-        assert 'data-overview-previous' in heavy and 'data-overview-next' in heavy
-        assert 'aria-label="Previous statistic"' in heavy and 'aria-label="Next statistic"' in heavy
-        assert 'data-overview-toggle' not in heavy and 'data-overview-slide-button' not in heavy
-        assert 'automatic slide rotation' not in heavy.lower()
+        assert 'class="overview-deck-status visually-hidden"' in progress_stats.text
+        assert '<details class="muscle-volume-categories">' in progress_stats.text
+        assert '<summary>Muscle groups</summary>' in progress_stats.text
+        assert '<details class="overview-slide-explanation">' in progress_stats.text
+        assert 'data-collapse-readout="true"' in progress_stats.text
+        assert 'class="overview-slide-explanation" open' not in progress_stats.text
+        assert 'class="muscle-volume-categories" open' not in progress_stats.text
+        assert 'data-overview-previous' in progress_stats.text and 'data-overview-next' in progress_stats.text
+        assert 'aria-label="Previous statistic"' in progress_stats.text and 'aria-label="Next statistic"' in progress_stats.text
+        assert 'data-overview-toggle' not in progress_stats.text and 'data-overview-slide-button' not in progress_stats.text
+        assert 'automatic slide rotation' not in progress_stats.text.lower()
         assert 'id="weekly-review"' in heavy
         overview_nav=overview.split('<nav class="tabs"',1)[1].split('</nav>',1)[0]
         assert overview_nav.index('href="/overview"') < overview_nav.index('href="/progress"') < overview_nav.index('href="/"') < overview_nav.index('href="/calendar"') < overview_nav.index('href="/account"')

@@ -1,5 +1,13 @@
 # Workout Tracker polish
 
+## Approved horizontal landing page and speed pass (2026-12-17)
+- [x] Move Visual training stats into Progress and place an exercise search directly below; keep detailed charts available when an exercise is chosen.
+- [x] Rework Workout landing around a prominent Today's plan, a clearer primary action, and balanced mobile spacing.
+- [x] Make the seven-day Calendar horizontal-first, feature Today with the full workout-day name and more detail, and update drag moves asynchronously with the delayed loading veil and in-place result.
+- [x] Reduce Overview startup work and avoid duplicate history scans when loading deferred analytics.
+- [x] Apply coherent horizontal browsing, responsive styling, and loading/performance improvements across the three landings.
+- [x] Python compilation, JavaScript syntax, Jinja template compilation and `git diff --check` pass. The automated test suite was not run.
+
 ## Active workout persistence and compact navigation request (2026-12-17)
 - [x] Show a sticky current-workout banner throughout the app with workout name, live elapsed time and Resume Workout; use a cream/gum midpoint tint.
 - [x] Route the Workout tab back to the live workout and preserve the active workout shell in memory while switching tabs; eagerly warm the daily workout when one is scheduled.

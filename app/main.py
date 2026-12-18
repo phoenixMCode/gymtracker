@@ -939,6 +939,32 @@ def progress(request: Request, exercise_id: int | None = None, metric: str = 'e1
     })
 
 
+def progress_visual_stats(database):
+    source_rows = logged_sets(database, include_cancelled=True)
+    logged = [row for row in source_rows if row['status'] in {'completed', 'in_progress'}]
+    roles = exercise_group_roles(database)
+    snapshot = training_snapshot(database, rows=logged, roles=roles)
+    volume_wheel = muscle_volume(database, rows=logged, roles=roles)
+    summary = overview_summary(database, rows=source_rows)
+    recent_win = summary['recent_win']
+    featured = None
+    if recent_win:
+        featured = {
+            'id': recent_win['exercise_id'],
+            'chart': exercise_chart(database, recent_win['exercise_id'], rows=logged),
+        }
+    return {'snapshot': snapshot, 'volume_wheel': volume_wheel, 'summary': summary, 'featured': featured}
+
+
+@app.get('/progress/stats', response_class=HTMLResponse)
+def progress_stats(request: Request) -> HTMLResponse:
+    with connect(settings.database_target) as database:
+        context = progress_visual_stats(database)
+    response = templates.TemplateResponse(request, 'training_stats.html', context)
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
 def video_set_options(database):
     return database.execute(
         "SELECT p.id,p.session_id,p.set_order,p.reps,p.load,p.units,e.display_name,s.workout_date,s.name AS session_name "
@@ -1195,25 +1221,9 @@ def export_workout_history(request: Request):
 
 @app.get("/overview", response_class=HTMLResponse)
 def overview(request: Request) -> HTMLResponse:
-    with connect(settings.database_target) as database:
-        source_rows = logged_sets(database, include_cancelled=True)
-        logged = [
-            row for row in source_rows
-            if row['status'] in {'completed', 'in_progress'}
-        ]
-        roles = exercise_group_roles(database)
-        muscle_coverage = muscle_recency(source_rows, roles)
-        end = local_today()
-        start = (end - timedelta(days=13)).isoformat()
-        recent = [row for row in logged if start <= row['date'] <= end.isoformat()]
-        snapshot = {
-            'sessions': len({row['session_id'] for row in recent}),
-            'sets': len(recent),
-        }
     token = csrf_token(request)
     response = templates.TemplateResponse(request, "overview.html", {
-        "page_title": "Overview", "snapshot": snapshot,
-        "muscle_coverage": muscle_coverage,
+        "page_title": "Overview",
         "muscle_region_axes": MUSCLE_REGION_AXES,
         "csrf_token": token,
     })
@@ -1232,6 +1242,7 @@ def overview_heavy(request: Request) -> HTMLResponse:
             if row['status'] in {'completed', 'in_progress'}
         ]
         roles = exercise_group_roles(database)
+        muscle_coverage = muscle_recency(source_rows, roles)
         snapshot = training_snapshot(database, rows=logged, roles=roles)
         volume_wheel = muscle_volume(database, rows=logged, roles=roles)
         with transaction(database):
@@ -1264,6 +1275,7 @@ def overview_heavy(request: Request) -> HTMLResponse:
         "page_title": "Overview", "snapshot":snapshot, "review":review, "featured":featured,
         "split_plan": split_plan, "summary": summary,
         "weight_history": weight_history, "volume_wheel": volume_wheel,
+        "muscle_coverage": muscle_coverage,
         "next_workout": next_workout,
         "calendar_warning": calendar_warning, "csrf_token": token,
     })
@@ -1294,6 +1306,18 @@ def workout_calendar(
             'SELECT id,day_name,day_order FROM split_days WHERE split_id=? ORDER BY day_order',
             (split['id'],),
         ).fetchall() if split else []
+        exercise_counts = {
+            row['split_day_id']: row['exercise_count']
+            for row in database.execute(
+                'SELECT t.split_day_id,COUNT(*) AS exercise_count FROM template_exercises t '
+                'JOIN split_days d ON d.id=t.split_day_id WHERE d.split_id=? GROUP BY t.split_day_id',
+                (split['id'],),
+            ).fetchall()
+        } if split else {}
+        entries = [
+            {**dict(entry), 'exercise_count': exercise_counts.get(entry['split_day_id'], 0)}
+            for entry in entries
+        ]
         exercises = named_exercises(database)
     token = csrf_token(request)
     response = templates.TemplateResponse(request, 'calendar.html', {

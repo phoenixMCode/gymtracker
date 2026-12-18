@@ -198,6 +198,7 @@ def calendar_days(entries, today=None):
             entry['short_name'] = short_day_name(entry['day_name'])
         days.append({
             'date': key,
+            'weekday': current.strftime('%a'),
             'entry': entry,
             'is_today': current == today,
         })
