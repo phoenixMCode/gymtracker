@@ -2,6 +2,7 @@
 import json
 import re
 from collections import defaultdict
+
 from app.database import transaction
 
 ALIASES = {'bb squat':'barbell squat','barbell flat bench':'bench press'}

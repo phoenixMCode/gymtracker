@@ -1,11 +1,18 @@
 import json
+
 import pytest
-from app.database import connect,migrate,transaction
-from app.schema import MIGRATIONS
-from app.baseline import active_split_plan,day_items,install_baseline,program_context,DAYS
-from app.training import list_active_splits
-from app.training import edit_template_exercise
+
+from app.baseline import (
+    DAYS,
+    active_split_plan,
+    day_items,
+    install_baseline,
+    program_context,
+)
+from app.database import connect, migrate, transaction
 from app.ollama import validate_proposal
+from app.schema import MIGRATIONS
+from app.training import edit_template_exercise, list_active_splits
 
 
 def test_baseline_order_fixed_targets_and_repeat_install():

@@ -36,22 +36,30 @@ def test_chat_rejects_empty_ollama_response(monkeypatch):
 def test_chat_payload_is_bounded(monkeypatch):
     captured = {}
     class Response:
-        def __enter__(self):
-            return self
-        def __exit__(self, *args):
-            return False
-        def read(self):
-            return b'{"response":"Keep the next set conservative and monitor RPE."}'
-    def fake_urlopen(request, timeout):
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"response":"Keep the next set conservative and monitor RPE."}
+    def fake_post(url, json, timeout):
+        captured['url'] = url
         captured["timeout"] = timeout
-        captured["body"] = request.data
+        captured["body"] = json
         return Response()
-    monkeypatch.setattr("app.ollama.urlopen", fake_urlopen)
-    from app.ollama import chat
+    monkeypatch.setattr("app.ollama.httpx.post", fake_post)
     answer = chat("http://127.0.0.1:11434", "gym-coach:1", "What next?", {"recent_sets": []})
     assert answer.startswith("Keep")
     assert captured["timeout"] == 20
-    assert b'"think": false' in captured["body"]
+    assert captured['url'] == 'http://127.0.0.1:11434/api/generate'
+    assert captured['body']['think'] is False
+
+
+def test_ollama_rejects_non_http_schemes():
+    try:
+        chat('file:///etc', 'gym-coach:1', 'question', {})
+    except ValueError as error:
+        assert 'HTTP or HTTPS' in str(error)
+    else:
+        raise AssertionError('Ollama must not accept file or custom URL schemes')
 
 
 def test_sql_response_is_rejected():

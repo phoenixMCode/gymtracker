@@ -1,5 +1,6 @@
 """Reviewed exercise metadata. Roles describe major targets/support, not equal stimulus."""
 import json
+
 from app.muscles import set_muscles
 
 MUSCLE_GROUPS = {

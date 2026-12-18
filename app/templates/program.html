@@ -8,11 +8,12 @@
     <title>{{ page_title }} — Workout</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
     <script src="/static/charts.js?v={{ asset_version }}" defer></script>
+    <script src="/static/program.js?v={{ asset_version }}" defer></script>
 </head>
 
 <body>
     {% include 'nav.html' %}
-    <main class="shell">
+    <main class="shell" data-phase-presets="{{ phase_presets|tojson|forceescape }}">
         <header class="page-header">
             <div>
                 <p class="eyebrow">Training setup</p>
@@ -52,9 +53,9 @@
                     <option>kg</option>
                 </select>
                 <label for="muscle_groups">Muscle groups (comma separated)</label>
-                <input id="muscle_groups" name="muscle_groups" list="group-options" placeholder="Quadriceps, Glutes" oninput="showMuscleMatches()">
+                <input id="muscle_groups" name="muscle_groups" list="group-options" placeholder="Quadriceps, Glutes">
                 <label for="focus">Specific muscles (comma separated)</label>
-                <input id="focus" name="focus" list="focus-options" placeholder="Rectus femoris, Gluteus maximus" oninput="showMuscleMatches()">
+                <input id="focus" name="focus" list="focus-options" placeholder="Rectus femoris, Gluteus maximus">
                 <label for="equipment">Equipment</label>
                 <input id="equipment" name="equipment" maxlength="120" placeholder="Barbell, cable, dumbbell…">
                 <p class="muted">Choose groups and specific muscles to make this exercise available in matching substitutions.</p>
@@ -65,7 +66,7 @@
             <datalist id="focus-options">{% for m in muscle_options if m.kind == 'focus' %}<option value="{{ m.name }}">{% endfor %}</datalist>
             {% if exercises %}
             <label for="library-search">Find an exercise or muscle</label>
-            <input id="library-search" type="search" placeholder="Search name, muscle, or source" oninput="filterLibrary(this.value)">
+            <input id="library-search" type="search" placeholder="Search name, muscle, or source">
             <div id="exercise-library">
                 {% for exercise in exercises %}
                 {% set tags = muscles.get(exercise.id, {'group': [], 'focus': []}) %}
@@ -201,52 +202,6 @@
             <a class="button-link" href="/export/workout-history">Export workout history CSV</a>
         </section>
     </main>
-<script>
-function revealSection() {
-    const target = document.getElementById(location.hash.slice(1));
-    if (!target) return;
-    for (let node = target; node; node = node.parentElement) {
-        if (node.tagName === 'DETAILS') node.open = true;
-    }
-    target.scrollIntoView({block: 'start'});
-}
-window.addEventListener('hashchange', revealSection);
-revealSection();
-function filterLibrary(value) { document.querySelectorAll('.exercise-entry').forEach(entry => { entry.hidden = !entry.textContent.toLowerCase().includes(value.toLowerCase()); }); }
-function showMuscleMatches() {
-    const focus = document.getElementById('focus').value.trim();
-    const selected = (focus || document.getElementById('muscle_groups').value).toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
-    const target = document.getElementById('creation-matches');
-    target.replaceChildren();
-    if (!selected.length) return;
-    const seen = new Set();
-    for (const entry of document.querySelectorAll('.exercise-entry')) {
-        const muscles = entry.dataset.muscles.toLowerCase().split(',');
-        if (!selected.some(tag => muscles.includes(tag)) || seen.has(entry.dataset.name.toLowerCase()) || seen.size >= 6) continue;
-        if (!seen.size) { const title = document.createElement('p'); title.textContent = 'Existing exercises for these muscles:'; target.append(title); }
-        seen.add(entry.dataset.name.toLowerCase());
-        const link = document.createElement('a');
-        link.href = '#' + entry.id; link.textContent = entry.dataset.name;
-        link.addEventListener('click', () => { entry.hidden = false; entry.open = true; });
-        const line = document.createElement('p'); line.append(link); target.append(line);
-    }
-    if (!seen.size) target.textContent = 'No existing exercise has these tags yet. Your new exercise will be included in future matches.';
-}
-</script>
-<script>
-const phasePresets = {{ phase_presets|tojson }};
-const phaseKind = document.getElementById('phase-kind');
-function previewPhase() {
-    const preset = phasePresets[phaseKind.value];
-    document.getElementById('phase-preview').textContent = preset ?
-        [['compound', 'Compounds'], ['accessory', 'Accessories'], ['explosive', 'Olympic lifts']].map(([key, label]) => {
-            const [sets, low, high] = preset[key];
-            return label + ': ' + sets + ' sets x ' + low + '-' + high + ' reps';
-        }).join(' | ') : 'Custom phase: keep manual set and rep targets.';
-}
-phaseKind.addEventListener('change', previewPhase);
-previewPhase();
-</script>
 {% include 'app_footer.html' %}
 </body>
 

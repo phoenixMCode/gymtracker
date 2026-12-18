@@ -149,3 +149,17 @@
 - [x] Validation: 127 passed, 3 PostgreSQL checks skipped; `git diff --check` passed.
 - [x] Increment app footer version from 2.7 to 2.8 for this deployment.
 - [x] Commit `34d0dc6` and push to `main`; Render auto-deployed it live and `/health` returned HTTP 200.
+
+### Rest-day summary, Calendar zoom and codebase sweep (2026-12-18)
+- [x] Make the rest-day Start empty workout action full-width and more prominent; show a compact summary of the latest completed workout from yesterday when available.
+- [x] Add a clearer visual split-cycle overview above split editing controls, with ordered workout and recovery slots.
+- [x] Add pinch-to-resize for Calendar day cards, accessible zoom buttons, saved sizing preference, and extra inset on the current day.
+- [x] Add calendar drag cancellation during pinch gestures and honor reduced-motion preferences.
+- [x] Harden page responses with a restrictive Content Security Policy; remove inline scripts and inline event handlers so only same-origin scripts run.
+- [x] Move coach chat and Program behavior into versioned static assets; remove unused inline-script restoration from the page-shell cache.
+- [x] Replace urllib Ollama requests with HTTP(S)-only `httpx` calls and validate malformed model responses before they reach workout logic.
+- [x] Upgrade vulnerable pytest to 9.x and pytest-asyncio to 1.x; set function-scoped async fixtures explicitly.
+- [x] Run Ruff safe fixes across app and tests; remove unused imports and obvious dead code while preserving the broader code structure.
+- [x] Validation: 129 tests passed, 3 PostgreSQL tests skipped; JS syntax, Python compile, `git diff --check`, Bandit (no high-severity findings; remaining SQL warnings involve fixed/allowlisted identifiers), and pip-audit (no known vulnerabilities; editable app package skipped) passed.
+- [ ] Check pinch behavior and visual spacing on a real mobile browser; device interaction was unavailable during this work.
+- [ ] Commit, push, and verify Render auto-deploy and live health.

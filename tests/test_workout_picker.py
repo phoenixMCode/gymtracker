@@ -1,11 +1,11 @@
 from datetime import date
 from html import escape
+
 from fastapi.testclient import TestClient
 
-import app.main as main
-import app.workout_calendar as workout_calendar
+from app import main, workout_calendar
 from app.database import connect, transaction
-from app.training import add_exercise
+from app.training import add_exercise, complete_session, create_session, log_set
 from app.workout_calendar import move_schedule, prepare_schedule
 
 
@@ -379,7 +379,7 @@ def test_workout_picker_shows_one_resume_for_planned_and_unplanned_sessions():
 
     with TestClient(main.app) as client:
         client.get('/workout')
-        empty = client.post('/workouts/empty', data={'csrf_token': client.cookies['csrf_token']}, follow_redirects=False)
+        client.post('/workouts/empty', data={'csrf_token': client.cookies['csrf_token']}, follow_redirects=False)
         picker = client.get('/workout').text
         assert 'Unplanned workout' in picker
         assert picker.count('class="resume-workout-action">Resume workout</span>') == 1
@@ -399,12 +399,20 @@ def test_workout_picker_rest_day_and_scheduled_day_actions(monkeypatch):
                 order = db.execute('SELECT COALESCE(MAX(day_order),0)+1 FROM split_days WHERE split_id=?', (split,)).fetchone()[0]
                 db.execute('INSERT INTO split_days(split_id,day_name,day_order) VALUES(?,?,?)', (split, 'Shoulders & Arms', order))
             prepare_schedule(db, split, today)
-            days = list(db.execute('SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split,)))
             db.execute('UPDATE training_calendar_entries SET planned_date=?', ('2026-12-18',))
+            exercise = add_exercise(db, 'Yesterday bench press')
+            session = create_session(db, name='Push day')
+            db.execute('UPDATE sessions SET workout_date=? WHERE id=?', ('2026-12-16', session['id']))
+            log_set(db, session['id'], exercise['id'], 8, 135, 'lb', 'yesterday-summary-set')
+            complete_session(db, session['id'])
         rest = client.get('/workout').text
         assert '<h2 id="today-plan-heading">Rest day</h2>' in rest
         assert 'Next up:' in rest and 'Tomorrow' in rest
         assert rest.count('Start empty workout</button>') == 1
+        assert 'Yesterday\'s workout summary' in rest
+        assert 'Push day' in rest and 'Yesterday bench press' in rest
+        assert '1 exercise &middot; 1 set' in rest
+        assert 'workout-rest-action' in rest
         with connect(main.settings.database_path) as db, transaction(db):
             db.execute('UPDATE training_calendar_entries SET planned_date=? WHERE position=(SELECT MIN(position) FROM training_calendar_entries)', (today.isoformat(),))
         scheduled = client.get('/workout').text

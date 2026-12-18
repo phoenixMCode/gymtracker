@@ -30,11 +30,18 @@
             <h2 id="today-plan-heading">Rest day</h2>
             <p class="workout-next-up">Next up: <strong>{{ next_workout.day_name }}</strong> &middot; <time datetime="{{ next_workout.planned_date }}">{% if next_workout.planned_date == tomorrow_date %}Tomorrow{% else %}{{ next_workout_date_short }}{% endif %}</time></p>
             {% else %}<h2 id="today-plan-heading">Rest day</h2><p class="workout-plan-caption">No upcoming workout is scheduled.</p>{% endif %}
+            {% if not today_plan %}<aside class="workout-yesterday-summary" aria-label="Yesterday's workout summary">
+                <span class="eyebrow">Yesterday</span>
+                {% if yesterday_summary %}<strong>{{ yesterday_summary.name }}</strong>
+                <p>{{ yesterday_summary.exercise_count }} exercise{% if yesterday_summary.exercise_count != 1 %}s{% endif %} &middot; {{ yesterday_summary.set_count }} set{% if yesterday_summary.set_count != 1 %}s{% endif %}</p>
+                {% if yesterday_summary.exercise_names %}<small>{{ yesterday_summary.exercise_names|join(' · ') }}{% if yesterday_summary.exercise_count > yesterday_summary.exercise_names|length %} and {{ yesterday_summary.exercise_count - yesterday_summary.exercise_names|length }} more{% endif %}</small>{% endif %}
+                {% else %}<p>No workout logged yesterday.</p>{% endif %}
+            </aside>{% endif %}
             </div>
             <div class="workout-plan-actions">
             {% if not active_session %}
             {% if today_plan %}<form method="post" action="/workouts/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="split_day_id" value="{{ today_plan.split_day_id }}"><button class="primary workout-primary-action" type="submit">Start workout</button></form>{% endif %}
-            <form method="post" action="/workouts/empty" class="workout-empty-action"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="secondary" type="submit">Start empty workout</button></form>
+            <form method="post" action="/workouts/empty" class="workout-empty-action"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="{% if today_plan %}secondary{% else %}primary workout-rest-action{% endif %}" type="submit">Start empty workout</button></form>
             {% endif %}
             </div>
         </section>

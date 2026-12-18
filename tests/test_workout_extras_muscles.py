@@ -1,13 +1,20 @@
 import json
 from datetime import date
-import pytest
+
 from fastapi.testclient import TestClient
-import app.main as main
-from app.database import connect, transaction
-from app.training import add_exercise, get_or_create_session, log_set, list_exercises
-from app.muscles import muscle_map, recommend_substitutions, set_muscles
-from app.muscle_catalog import apply_catalog, save_roles, PROFILES, NAME_PROFILES, MUSCLE_TO_GROUP
+
+from app import main
 from app.analytics import training_snapshot
+from app.database import connect, transaction
+from app.muscle_catalog import (
+    MUSCLE_TO_GROUP,
+    NAME_PROFILES,
+    PROFILES,
+    apply_catalog,
+    save_roles,
+)
+from app.muscles import muscle_map, recommend_substitutions
+from app.training import add_exercise, get_or_create_session, list_exercises, log_set
 
 
 def test_extra_exercise_is_session_only_and_survives_resume():

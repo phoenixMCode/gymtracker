@@ -1,12 +1,12 @@
 """Charts and transparent coverage summaries based only on logged workout sets."""
+import hashlib
+import json
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-import hashlib
-import json
 
+from app.muscle_catalog import MUSCLE_GROUPS
 from app.phases import local_today, timezone_name
-from app.muscle_catalog import MUSCLE_GROUPS, MUSCLE_TO_GROUP
 
 METRICS = {'e1rm': 'Estimated 1RM', 'load': 'Heaviest load', 'reps': 'Best set reps',
            'sets': 'Working sets', 'volume': 'Volume (load Ã— reps)'}
@@ -259,9 +259,7 @@ def weekly_review(db, today=None, snapshot=None, rows=None, roles=None):
     week = (today-timedelta(days=today.weekday())).isoformat()
     existing = db.execute('SELECT * FROM weekly_reviews WHERE week_start=?',(week,)).fetchone()
     as_of = date.fromisoformat(existing['as_of']) if existing else today
-    if snapshot is not None and snapshot['end'] == as_of.isoformat():
-        snapshot = snapshot
-    else:
+    if snapshot is None or snapshot['end'] != as_of.isoformat():
         snapshot = training_snapshot(db, as_of, rows=rows, roles=roles)
     if existing and existing['source_hash'] == snapshot['fingerprint']:
         return json.loads(existing['content_json'])

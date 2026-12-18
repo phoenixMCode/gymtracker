@@ -810,19 +810,37 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .app-footer { padding:1rem 1rem calc(var(--nav-height,5.5rem) + env(safe-area-inset-bottom) + 1rem); color:var(--muted); text-align:center; font-size:.72rem; }
 .workout-plan-hero { min-height:clamp(22rem,calc(100svh - 20rem),36rem); }
 .workout-plan-hero.is-rest-day { min-height:clamp(20rem,calc(100svh - 22rem),32rem); align-content:space-between; }
+.workout-plan-hero.is-rest-day .workout-plan-copy { display:grid; align-content:start; gap:.5rem; }
+.workout-yesterday-summary { display:grid; gap:.2rem .65rem; max-width:40rem; margin-top:.45rem; padding:.75rem .9rem; border-left:3px solid var(--gum); border-radius:.25rem .75rem .75rem .25rem; background:color-mix(in srgb,var(--gum) 16%,var(--panel)); }
+.workout-yesterday-summary .eyebrow { margin:0; color:var(--muted); font-size:.68rem; }
+.workout-yesterday-summary strong { font-size:1rem; }
+.workout-yesterday-summary p,.workout-yesterday-summary small { margin:0; color:var(--muted); line-height:1.35; }
+.workout-yesterday-summary small { overflow-wrap:anywhere; }
+.workout-plan-hero.is-rest-day .workout-plan-actions,.workout-plan-hero.is-rest-day .workout-empty-action { width:100%; }
+.workout-plan-hero.is-rest-day .workout-empty-action { margin-top:0; }
+.workout-plan-hero.is-rest-day .workout-rest-action { width:100%; min-height:4.25rem; font-size:1.1rem; letter-spacing:.01em; box-shadow:0 .4rem 1rem color-mix(in srgb,var(--accent) 20%,transparent); transition:transform .16s ease,box-shadow .16s ease; }
+.workout-plan-hero.is-rest-day .workout-rest-action:active { transform:scale(.985); box-shadow:0 .15rem .4rem color-mix(in srgb,var(--accent) 18%,transparent); }
 .calendar-grid#calendar-week { display:flex; flex-wrap:nowrap; align-items:stretch; width:calc(100% + 2rem); gap:.65rem; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; padding:.35rem 1rem 1rem; margin:0 -1rem 1rem; scrollbar-width:thin; scrollbar-color:var(--gum) transparent; }
-.calendar-grid#calendar-week > .calendar-day { flex:0 0 clamp(10rem,38vw,14rem); min-width:0; min-height:11rem; scroll-snap-align:start; }
-.calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:clamp(13rem,48vw,18rem); }
+.calendar-grid#calendar-week > .calendar-day { flex:0 0 var(--calendar-day-width,clamp(10rem,38vw,14rem)); min-width:0; min-height:11rem; scroll-snap-align:start; }
+.calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:var(--calendar-today-width,clamp(13rem,48vw,18rem)); padding-left:.9rem; }
 .calendar-grid#calendar-week > .calendar-day.is-today .calendar-workout-card { min-height:5.5rem; }
+.calendar-day.is-today > header { padding-left:.15rem; }
 .calendar-split-rail { scrollbar-width:thin; scrollbar-color:var(--gum) transparent; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; }
+.calendar-split-caption { margin:.25rem 0 0; color:var(--muted); font-size:.8rem; }
+.calendar-split-day { position:relative; transition:transform .18s ease,background-color .18s ease,flex-basis .18s ease; }
+.calendar-split-day:hover { transform:translateY(-2px); }
+.calendar-split-order { color:var(--gum-ink); }
+.calendar-zoom-controls { display:flex; align-items:center; gap:.25rem; padding:.2rem; border:1px solid var(--border); border-radius:999px; background:var(--panel); }
+.calendar-zoom-controls button { display:grid; place-items:center; width:2.5rem; min-width:2.5rem; min-height:2.5rem; margin:0; padding:0; border:0; border-radius:50%; background:var(--gum-soft); color:var(--ink); font-size:1.2rem; font-weight:800; }
+.calendar-zoom-controls span { min-width:3.5rem; color:var(--muted); text-align:center; font-size:.68rem; font-weight:700; }
 @media(min-width:900px) {
-  .calendar-grid#calendar-week > .calendar-day { flex-basis:clamp(15rem,25vw,21rem); min-height:13rem; }
-  .calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:clamp(20rem,34vw,27rem); }
+  .calendar-grid#calendar-week > .calendar-day { flex-basis:var(--calendar-day-width,clamp(15rem,25vw,21rem)); min-height:13rem; }
+  .calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:var(--calendar-today-width,clamp(20rem,34vw,27rem)); }
 }
 @media(max-width:390px) {
   .calendar-grid#calendar-week { gap:.45rem; }
-  .calendar-grid#calendar-week > .calendar-day { flex-basis:clamp(9.5rem,70vw,12rem); }
-  .calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:clamp(12rem,82vw,15rem); }
+  .calendar-grid#calendar-week > .calendar-day { flex-basis:var(--calendar-day-width,clamp(9.5rem,70vw,12rem)); }
+  .calendar-grid#calendar-week > .calendar-day.is-today { flex-basis:var(--calendar-today-width,clamp(12rem,82vw,15rem)); padding-left:.75rem; }
 }
 @media(max-width:390px) {
   .calendar-grid { grid-template-columns:minmax(0,1.2fr) repeat(2,minmax(0,1fr)); gap:.3rem; }

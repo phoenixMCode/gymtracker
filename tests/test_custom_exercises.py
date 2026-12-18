@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-import app.main as main
+from app import main
 from app.database import connect, transaction
 from app.muscles import muscle_map
 from app.training import create_split

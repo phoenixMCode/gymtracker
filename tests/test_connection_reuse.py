@@ -1,8 +1,10 @@
 from types import SimpleNamespace
+
 import httpx
 import pytest
-from app import auth, postgres
 from psycopg.pq import TransactionStatus
+
+from app import auth, postgres
 
 
 @pytest.mark.asyncio

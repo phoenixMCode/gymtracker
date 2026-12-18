@@ -1,10 +1,11 @@
 from dataclasses import replace
+
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from app import auth
-from app.config import validate_configuration, get_settings
-import app.main as main
+
+from app import auth, main
+from app.config import get_settings, validate_configuration
 
 
 @pytest.fixture

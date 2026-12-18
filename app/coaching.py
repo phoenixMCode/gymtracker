@@ -1,6 +1,6 @@
-from dataclasses import dataclass
-import sqlite3
 import json
+import sqlite3
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)

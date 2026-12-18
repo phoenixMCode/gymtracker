@@ -1,8 +1,8 @@
 """The athlete-approved split. Targets not supplied by the athlete remain NULL."""
 import json
-import uuid
-from app.training import create_split
+
 from app.muscles import set_muscles
+from app.training import create_split
 
 KEY='phoenix-four-day-v1'
 RULES=[

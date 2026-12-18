@@ -1,6 +1,7 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
-from pathlib import Path
 from app.main import ASSET_VERSION, app
 
 client = TestClient(app)
@@ -45,6 +46,21 @@ def test_static_asset_urls_are_content_versioned():
     assert f"/static/app.css?v={ASSET_VERSION}" in response.text
     assert f"/static/charts.js?v={ASSET_VERSION}" in response.text
     assert f"/static/calendar.js?v={ASSET_VERSION}" in response.text
+
+
+def test_strict_script_policy_and_external_coach_chat_asset():
+    response = client.get('/coaching/chat')
+    assert response.status_code == 200
+    assert "script-src 'self'" in response.headers['content-security-policy']
+    assert "object-src 'none'" in response.headers['content-security-policy']
+    assert "frame-ancestors 'none'" in response.headers['content-security-policy']
+    assert f'/static/coaching-chat.js?v={ASSET_VERSION}' in response.text
+    assert '<script>' not in response.text
+    program = client.get('/program')
+    assert program.status_code == 200
+    assert f'/static/program.js?v={ASSET_VERSION}' in program.text
+    assert '<script>' not in program.text
+    assert 'oninput=' not in program.text
 
 
 def test_every_template_versions_static_assets():

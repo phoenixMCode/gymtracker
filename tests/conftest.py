@@ -1,7 +1,9 @@
 """Never allow HTTP tests to write to the user's workout database."""
 from dataclasses import replace
+
 import pytest
-import app.main as main
+
+from app import main
 from app.database import connect, migrate
 from app.schema import MIGRATIONS
 

@@ -1,4 +1,5 @@
 import sqlite3
+
 from app.analytics import load_in
 
 
@@ -96,9 +97,9 @@ def overview_summary(database: sqlite3.Connection, rows=None) -> dict:
     for row in chart_rows:
         rows_by_exercise.setdefault(row["exercise_id"], []).append(row)
         names[row["exercise_id"]] = row["display_name"]
-    for exercise_id, rows in rows_by_exercise.items():
+    for exercise_id, exercise_rows in rows_by_exercise.items():
         chart = []
-        for row in rows:
+        for row in exercise_rows:
             if 1 < row["reps"] <= 10:
                 chart.append({"date": row["completed_at"][:10], "estimate": round(row["load"] * (1 + row["reps"] / 30), 1)})
         if chart:

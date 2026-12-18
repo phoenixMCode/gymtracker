@@ -1,6 +1,14 @@
 from app.database import connect, migrate, transaction
 from app.schema import MIGRATIONS
-from app.training import add_exercise, create_goal, get_or_create_session, log_set, record_set_effort, substitute_exercise, update_session_totals
+from app.training import (
+    add_exercise,
+    create_goal,
+    get_or_create_session,
+    log_set,
+    record_set_effort,
+    substitute_exercise,
+    update_session_totals,
+)
 
 
 def test_rpe_rir_effort_recorded():

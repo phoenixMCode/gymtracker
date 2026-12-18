@@ -7,16 +7,19 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app.database import connect, migrate, transaction
-from app.schema import MIGRATIONS
+from app import main, pc_jobs
 from app.baseline import install_baseline
-from app.training import get_or_create_session, log_set, complete_session, update_session_totals
+from app.cloud_transfer import copy_snapshot, source_snapshot
+from app.database import connect, migrate, transaction
 from app.muscles import set_muscles
-from app.postgres import translate
-import app.main as main
-from app import pc_jobs
-from app.cloud_transfer import source_snapshot, copy_snapshot
-from app.postgres import connection_pool
+from app.postgres import connection_pool, translate
+from app.schema import MIGRATIONS
+from app.training import (
+    complete_session,
+    get_or_create_session,
+    log_set,
+    update_session_totals,
+)
 
 
 def test_pool_reuses_connection_and_rolls_back(postgres_url):

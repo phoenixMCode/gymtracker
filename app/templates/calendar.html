@@ -2,6 +2,11 @@
 {% block content %}
 <header class="page-header calendar-page-header">
     <div><p class="eyebrow">Today and what’s next</p><h1>Calendar</h1></div>
+    <div class="calendar-zoom-controls" role="group" aria-label="Calendar day size">
+        <button type="button" data-calendar-zoom="out" aria-label="Make calendar days smaller" aria-controls="calendar-week">−</button>
+        <span data-calendar-zoom-label>Day size</span>
+        <button type="button" data-calendar-zoom="in" aria-label="Make calendar days larger" aria-controls="calendar-week">+</button>
+    </div>
 </header>
 <section class="card calendar-exercise-editor" id="calendar-exercise-editor"{% if not exercise_notice %} hidden{% endif %}>
     {% if exercise_notice %}<p role="status" aria-live="polite">{{ exercise_notice }}</p>{% endif %}
@@ -111,10 +116,10 @@
     {% endfor %}
 </section>
 <section class="calendar-split-overview" aria-labelledby="calendar-split-heading">
-    <header class="section-heading"><div><p class="eyebrow">Your routine</p><h2 id="calendar-split-heading">Split overview</h2></div>
+    <header class="section-heading"><div><p class="eyebrow">Repeating training cycle</p><h2 id="calendar-split-heading">Split overview</h2><p class="calendar-split-caption">Workouts and recovery days in saved order.</p></div>
         <a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit split</a>
     </header>
-    {% if split_pattern %}<ol class="calendar-split-rail" aria-label="Saved workout split order">
+    {% if split_pattern %}<ol class="calendar-split-rail" aria-label="Visual overview of the saved workout split order">
         {% for slot in split_pattern %}<li class="calendar-split-day{% if slot.token == 'rest' %} is-rest{% endif %}">
             <span class="calendar-split-order">Day {{ slot.slot }}</span>
             <h3>{{ slot.name }}</h3>

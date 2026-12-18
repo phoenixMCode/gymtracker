@@ -1,6 +1,14 @@
 from app.database import connect, migrate, transaction
 from app.schema import MIGRATIONS
-from app.training import add_exercise, assign_template_exercise, complete_session, create_split, edit_last_set, get_or_create_session, log_set
+from app.training import (
+    add_exercise,
+    assign_template_exercise,
+    complete_session,
+    create_split,
+    edit_last_set,
+    get_or_create_session,
+    log_set,
+)
 
 
 def test_complete_session_and_edit_last_set():

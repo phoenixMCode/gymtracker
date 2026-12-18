@@ -575,7 +575,6 @@ document.addEventListener('app:navigated', initExerciseSearch);
       resume: document.querySelector('.resume-workout-bar')?.outerHTML,
       account: document.querySelector('.account-toolbar')?.outerHTML,
       title: document.title,
-      scripts: Array.from(document.querySelectorAll('script')).filter(script => !script.src).map(script => script.textContent),
       scrollY: window.scrollY,
     });
   }
@@ -607,7 +606,6 @@ document.addEventListener('app:navigated', initExerciseSearch);
           resume: parsed.querySelector('.resume-workout-bar')?.outerHTML,
           account: parsed.querySelector('.account-toolbar')?.outerHTML,
           title: parsed.querySelector('title')?.textContent || document.title,
-          scripts: Array.from(parsed.querySelectorAll('script')).filter(script => !script.src).map(script => script.textContent),
         scrollY: 0,
         };
         if (!state.main) throw new Error('Page has no application shell');
@@ -617,17 +615,6 @@ document.addEventListener('app:navigated', initExerciseSearch);
       .finally(() => preparePage.pending.delete(key));
     preparePage.pending.set(key, promise);
     return promise;
-  }
-
-  function executeScripts(scripts) {
-    if (!scripts) return;
-    scripts.forEach(source => {
-      if (!source.trim()) return;
-      const script = document.createElement('script');
-      script.textContent = `(function(){${source}\n})();`;
-      document.body.append(script);
-      script.remove();
-    });
   }
 
   function restoreState(state) {
@@ -666,7 +653,6 @@ document.addEventListener('app:navigated', initExerciseSearch);
       currentResume.remove();
     }
     document.title = state.title;
-    executeScripts(state.scripts);
     document.dispatchEvent(new CustomEvent('app:navigated'));
     bindTabLinks();
   }

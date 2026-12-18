@@ -4,15 +4,15 @@ Never overwrites cloud records, changes the source, or copies videos/local paths
 Run before the first successful cloud startup, with both dashboards stopped.
 """
 import argparse
-from contextlib import contextmanager
 import json
 import os
-from pathlib import Path
 import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
 
 from app.database import connect, migrate, transaction
-from app.schema import MIGRATIONS
 from app.postgres import ID_TABLES
+from app.schema import MIGRATIONS
 
 EXCLUDED = {'schema_migrations', 'videos', 'pc_worker', 'coaching_jobs'}
 

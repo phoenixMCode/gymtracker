@@ -1,11 +1,12 @@
-from datetime import datetime, timezone
 import sqlite3
 import uuid
+from datetime import UTC, datetime
+
 from app.phases import stamp_session
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def list_exercises(database: sqlite3.Connection) -> list[sqlite3.Row]:
@@ -81,7 +82,7 @@ def add_exercise(database: sqlite3.Connection, name: str, units: str = "kg") -> 
 
 def create_split(database: sqlite3.Connection, name: str, day_names: list[str]) -> sqlite3.Row:
     now = utc_now()
-    cursor = database.execute("UPDATE split_templates SET is_active=0 WHERE is_active=1")
+    database.execute("UPDATE split_templates SET is_active=0 WHERE is_active=1")
     split = database.execute(
         "INSERT INTO split_templates(name,is_active,effective_at) VALUES(?,1,?)",
         (name.strip(), now),
@@ -226,15 +227,15 @@ def recommended_set(database: sqlite3.Connection, exercise_id: int) -> dict:
     increment = exercise["load_increment"] or 2.5
     if rpe <= 7:
         load = latest["load"] + increment
-        reps = max(6, int(round(latest["reps"])))
+        reps = max(6, round(latest["reps"]))
         reason = "Effort was manageable; small increment"
     elif rpe >= 9:
         load = max(0, latest["load"] - increment)
-        reps = max(4, int(round(latest["reps"] - 1)))
+        reps = max(4, round(latest["reps"] - 1))
         reason = "Effort was high; back off slightly"
     else:
         load = latest["load"]
-        reps = int(round(latest["reps"]))
+        reps = round(latest["reps"])
         reason = "Match the most recent comparable set"
     return {"reps": reps, "load": round(load / increment) * increment if increment > 0 else load, "units": exercise["units"], "reason": reason}
 

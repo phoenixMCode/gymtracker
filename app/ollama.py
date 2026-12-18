@@ -1,12 +1,29 @@
 import json
-from urllib.request import Request, urlopen
-import re
 import math
+import re
+from urllib.parse import urlsplit
+
+import httpx
+
 from app.baseline import RULES
 
 
+def _ollama_json(base_url: str, endpoint: str, payload: dict, timeout: int) -> dict:
+    parsed = urlsplit(base_url)
+    if parsed.scheme not in {'http', 'https'} or not parsed.netloc or parsed.username or parsed.password:
+        raise ValueError('Ollama URL must use HTTP or HTTPS without embedded credentials')
+    response = httpx.post(
+        f"{base_url.rstrip('/')}{endpoint}", json=payload, timeout=timeout,
+    )
+    response.raise_for_status()
+    data = response.json()
+    if not isinstance(data, dict):
+        raise ValueError('Ollama returned an invalid response')
+    return data
+
+
 def propose_json(base_url: str, model: str, context: dict) -> dict:
-    payload = json.dumps({
+    payload = {
         "model": model,
         "stream": False,
         "format": "json",
@@ -15,28 +32,24 @@ def propose_json(base_url: str, model: str, context: dict) -> dict:
             "Use safe conservative values. Follow the athlete's programming rules: " + ' '.join(RULES) + " Context: "
             + json.dumps(context, sort_keys=True)
         ),
-    }).encode("utf-8")
-    request = Request(
-        f"{base_url.rstrip('/')}/api/generate",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urlopen(request, timeout=30) as response:
-        data = json.loads(response.read().decode("utf-8"))
-    return validate_proposal(json.loads(data["response"]), context)
+    }
+    data = _ollama_json(base_url, '/api/generate', payload, timeout=30)
+    response = data.get('response')
+    if not isinstance(response, str):
+        raise ValueError('Ollama returned no proposal')
+    return validate_proposal(json.loads(response), context)
 
 
 def validate_proposal(proposal: dict, context: dict) -> dict:
     allowed = {"weight_delta", "reps", "rpe", "reasoning"}
-    if set(proposal) != allowed:
+    if not isinstance(proposal, dict) or set(proposal) != allowed:
         raise ValueError("Ollama proposal has unexpected fields")
     weight_delta = proposal["weight_delta"]
     reps = proposal["reps"]
     rpe = proposal["rpe"]
     if isinstance(weight_delta,bool) or not isinstance(weight_delta, (int, float)) or not math.isfinite(weight_delta) or abs(weight_delta) > 10:
         raise ValueError("Excessive or invalid weight proposal")
-    if not isinstance(reps, int) or not 1 <= reps <= 30:
+    if isinstance(reps, bool) or not isinstance(reps, int) or not 1 <= reps <= 30:
         raise ValueError("Invalid rep proposal")
     if isinstance(rpe,bool) or not isinstance(rpe, (int, float)) or not math.isfinite(rpe) or not 1 <= rpe <= 10:
         raise ValueError("Invalid RPE proposal")
@@ -45,6 +58,8 @@ def validate_proposal(proposal: dict, context: dict) -> dict:
     if not isinstance(proposal["reasoning"], str):
         raise ValueError("Invalid reasoning")
     increment = context.get("load_increment", 2.5)
+    if isinstance(increment, bool) or not isinstance(increment, (int, float)) or not math.isfinite(increment) or increment <= 0:
+        raise ValueError('Invalid load increment')
     if abs(weight_delta) > 0:
         proposals = round(weight_delta / increment) * increment
         if proposals != weight_delta:
@@ -60,22 +75,18 @@ def chat(base_url: str, model: str, question: str, workout_context: dict) -> str
         "Training context JSON: " + json.dumps(workout_context, sort_keys=True) + "\n"
         "Athlete question: " + question
     )
-    payload = json.dumps({
+    payload = {
         "model": model,
         "stream": False,
         "think": False,
         "options": {"temperature": 0.2, "num_predict": 320, "num_ctx": 4096},
         "prompt": prompt,
-    }).encode("utf-8")
-    request = Request(
-        f"{base_url.rstrip('/')}/api/generate",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urlopen(request, timeout=20) as response:
-        data = json.loads(response.read().decode("utf-8"))
-    answer = data.get("response", "").strip()
+    }
+    data = _ollama_json(base_url, '/api/generate', payload, timeout=20)
+    answer = data.get("response")
+    if not isinstance(answer, str):
+        raise ValueError("Ollama returned an invalid response")
+    answer = answer.strip()
     if not answer:
         raise ValueError("Ollama returned an empty response")
     return plain_english_chat_response(answer)

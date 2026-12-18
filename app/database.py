@@ -4,10 +4,10 @@ Each migration is an ordered tuple of individual SQL statements (not scripts).
 Use one connection per request; connections are closed by connect's context.
 """
 
+import sqlite3
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-import sqlite3
 
 
 @contextmanager

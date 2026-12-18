@@ -1,5 +1,5 @@
-from app.database import connect, migrate, transaction
 from app.analytics import logged_sets
+from app.database import connect, migrate, transaction
 from app.progress import exercise_history
 from app.schema import MIGRATIONS
 from app.training import add_exercise, get_or_create_session, log_set

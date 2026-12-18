@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
 
-import app.main as main
+from app import main
 from app.analytics import exercise_group_roles, muscle_recency, recency_color
 from app.database import connect, migrate
 from app.muscles import set_muscles

@@ -13,7 +13,7 @@ def preview_csv(content: bytes) -> dict:
 
 
 def stable_source_key(source: str, batch_id: str) -> str:
-    return hashlib.sha256(f"{batch_id}\0{source}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{batch_id}\0{source}".encode()).hexdigest()
 
 
 def import_csv(database: sqlite3.Connection, content: bytes, batch_id: str) -> dict:

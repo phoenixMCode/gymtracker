@@ -1,44 +1,99 @@
-from contextlib import asynccontextmanager
+import csv
+import hashlib
+import io
+import json
 import logging
 import os
 import secrets
-import json
-import hashlib
-import io
-import csv
-from time import perf_counter
-from app.postgres import connection_pool
-
-from fastapi import FastAPI, Form, HTTPException, Request, File, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, FileResponse, Response, StreamingResponse
-from starlette.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+from contextlib import asynccontextmanager
+from datetime import date, timedelta
 from pathlib import Path
+from time import perf_counter
 from urllib.parse import urlparse
 
-from app.config import get_settings, validate_configuration
-from app import auth
-from app import pc_jobs
-from pydantic import BaseModel, Field, StrictBool
-from app.database import connect, migrate, transaction
-from app.schema import MIGRATIONS
-from app.muscles import muscle_map, set_muscles, recommend_substitutions
-from app.phases import add_phase, local_today, phase_context, stamp_session, KINDS, phase_targets, PHASE_TARGETS
-from app.baseline import active_split_plan, install_baseline, program_context, day_items
-from datetime import date, timedelta
-from app.training import add_session_exercise, reopen_session, delete_session, add_exercise, assign_template_exercise, body_weight_history, completed_sessions, complete_session, create_goal, create_session, create_split, delete_split_day, delete_template_exercise, edit_last_set, edit_template_exercise, get_or_create_session, list_active_splits, list_exercises, log_set, move_split_day, recommended_set, record_body_weight, record_set_effort, rename_split, rename_split_day, substitute_exercise, update_session_totals, undo_last_set, utc_now
-from app.progress import exercise_history, overview_summary
-from app.analytics import (
-    exercise_chart, exercise_group_roles, logged_sets, muscle_recency, muscle_volume,
-    training_snapshot, weekly_review, METRICS,
+import httpx
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
 )
-from app.workout_calendar import calendar_days, move_schedule, prepare_schedule, save_calendar_pattern
-from app.muscle_catalog import save_roles, MUSCLE_GROUPS, MUSCLE_TO_GROUP
-from app.coaching import present_proposal
-from app.videos import ALLOWED_VIDEO_TYPES, media_type, safe_upload_path, stream_upload
-from app.coaching import rules_based_proposal
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field, StrictBool
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from app import auth, pc_jobs
+from app.analytics import (
+    METRICS,
+    exercise_chart,
+    exercise_group_roles,
+    logged_sets,
+    muscle_recency,
+    muscle_volume,
+    training_snapshot,
+    weekly_review,
+)
+from app.baseline import active_split_plan, day_items, install_baseline, program_context
+from app.coaching import present_proposal, rules_based_proposal
+from app.config import get_settings, validate_configuration
+from app.database import connect, migrate, transaction
+from app.muscle_catalog import MUSCLE_GROUPS, save_roles
+from app.muscles import muscle_map, recommend_substitutions, set_muscles
 from app.ollama import chat, propose_json
+from app.phases import (
+    KINDS,
+    PHASE_TARGETS,
+    add_phase,
+    local_today,
+    phase_context,
+    phase_targets,
+    stamp_session,
+)
+from app.postgres import connection_pool
+from app.progress import exercise_history, overview_summary
+from app.schema import MIGRATIONS
+from app.training import (
+    add_exercise,
+    add_session_exercise,
+    assign_template_exercise,
+    body_weight_history,
+    complete_session,
+    create_goal,
+    create_session,
+    create_split,
+    delete_session,
+    delete_split_day,
+    delete_template_exercise,
+    edit_last_set,
+    edit_template_exercise,
+    get_or_create_session,
+    list_active_splits,
+    list_exercises,
+    log_set,
+    move_split_day,
+    recommended_set,
+    record_body_weight,
+    record_set_effort,
+    rename_split,
+    rename_split_day,
+    reopen_session,
+    substitute_exercise,
+    undo_last_set,
+    update_session_totals,
+    utc_now,
+)
+from app.videos import ALLOWED_VIDEO_TYPES, media_type, safe_upload_path, stream_upload
+from app.workout_calendar import (
+    calendar_days,
+    move_schedule,
+    prepare_schedule,
+    save_calendar_pattern,
+)
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -62,7 +117,7 @@ def static_asset_version():
 
 
 ASSET_VERSION = static_asset_version()
-APP_VERSION = '2.8'
+APP_VERSION = '2.9'
 
 
 @asynccontextmanager
@@ -165,6 +220,12 @@ async def consistent_security_headers(request: Request, call_next):
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'DENY')
     response.headers.setdefault('Referrer-Policy', 'same-origin')
+    response.headers.setdefault(
+        'Content-Security-Policy',
+        "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
+        "form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'",
+    )
     if request.url.path.startswith('/static/') is False:
         response.headers.setdefault('Cache-Control', 'no-store')
     if settings.cloud_mode:
@@ -394,6 +455,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
             ).fetchone()
             today_plan = None
             next_workout = None
+            yesterday_summary = None
             calendar_warning = None
             active_split = database.execute(
                 'SELECT id FROM split_templates WHERE is_active=1 LIMIT 1'
@@ -412,12 +474,37 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                     calendar_warning = str(error)
             else:
                 calendar_warning = "Create an active split in Program to see today's workout."
+            if today_plan is None:
+                yesterday = (local_today() - timedelta(days=1)).isoformat()
+                summary = database.execute(
+                    "SELECT s.id,s.name,COUNT(p.id) AS set_count,"
+                    "COUNT(DISTINCT p.exercise_id) AS exercise_count "
+                    "FROM sessions s LEFT JOIN performed_sets p "
+                    "ON p.session_id=s.id AND p.deleted_at IS NULL "
+                    "WHERE s.status='completed' AND s.workout_date=? "
+                    "GROUP BY s.id HAVING COUNT(p.id)>0 "
+                    "ORDER BY s.completed_at DESC,s.id DESC LIMIT 1",
+                    (yesterday,),
+                ).fetchone()
+                if summary and summary['set_count']:
+                    names = database.execute(
+                        "SELECT DISTINCT e.display_name FROM performed_sets p "
+                        "JOIN exercises e ON e.id=p.exercise_id "
+                        "WHERE p.session_id=? AND p.deleted_at IS NULL ORDER BY e.display_name LIMIT 4",
+                        (summary['id'],),
+                    ).fetchall()
+                    yesterday_summary = {
+                        'name': summary['name'], 'set_count': summary['set_count'],
+                        'exercise_count': summary['exercise_count'],
+                        'exercise_names': [row['display_name'] for row in names],
+                    }
             token = csrf_token(request)
             response = templates.TemplateResponse(request, 'workout_picker.html', {
                 'page_title': 'Workout', 'splits': splits, 'ongoing': ongoing,
                 'csrf_token': token, 'set_logged': set_logged, 'exercises': list_exercises(database),
                 'quick_set_key': secrets.token_urlsafe(24), 'ongoing_empty': ongoing_empty,
                 'today_plan': today_plan, 'next_workout': next_workout,
+                'yesterday_summary': yesterday_summary,
                 'active_session': dict(active_session) if active_session else None,
                 'local_date_short': local_today().strftime('%a, %b %d').replace(' 0', ' '),
                 'tomorrow_date': (local_today() + timedelta(days=1)).isoformat(),
@@ -678,9 +765,8 @@ def create_set(
 @app.post("/sets/undo", response_class=RedirectResponse)
 def undo_set(request: Request, csrf_token_value: str = Form(alias="csrf_token"), session_id: int = Form()) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_target) as database:
-        with transaction(database):
-            undo_last_set(database, session_id)
+    with connect(settings.database_target) as database, transaction(database):
+        undo_last_set(database, session_id)
     return workout_redirect(session_id)
 
 
@@ -906,9 +992,8 @@ def create_program_split(request: Request, csrf_token_value: str = Form(alias="c
     day_names = [line.strip() for line in days.splitlines() if line.strip()]
     if not name.strip() or not day_names:
         raise HTTPException(status_code=422, detail="Split name and at least one day are required")
-    with connect(settings.database_target) as database:
-        with transaction(database):
-            create_split(database, name, day_names)
+    with connect(settings.database_target) as database, transaction(database):
+        create_split(database, name, day_names)
     return RedirectResponse("/program#edit-split", status_code=303)
 
 
@@ -1137,10 +1222,9 @@ def delete_video(video_id: int, request: Request, csrf_token_value: str = Form(a
 @app.post("/sessions/{session_id}/complete", response_class=RedirectResponse)
 def finish_session(session_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_target) as database:
-        with transaction(database):
-            complete_session(database, session_id)
-            update_session_totals(database, session_id)
+    with connect(settings.database_target) as database, transaction(database):
+        complete_session(database, session_id)
+        update_session_totals(database, session_id)
     return RedirectResponse("/history", status_code=303)
 
 
@@ -1485,9 +1569,8 @@ def add_body_weight(request: Request, csrf_token_value: str = Form(alias="csrf_t
     validate_csrf(request, csrf_token_value)
     if weight <= 0:
         raise HTTPException(status_code=422, detail="Body weight must be positive")
-    with connect(settings.database_target) as database:
-        with transaction(database):
-            record_body_weight(database, weight, units, measured_at)
+    with connect(settings.database_target) as database, transaction(database):
+        record_body_weight(database, weight, units, measured_at)
     return RedirectResponse("/overview", status_code=303)
 
 
@@ -1532,7 +1615,7 @@ def ollama_coach(request: Request, csrf_token_value: str = Form(alias="csrf_toke
             validation_state = "valid"
             reason = proposal["reasoning"]
             change = proposal
-        except Exception as error:
+        except (httpx.HTTPError, ValueError):
             proposal = rules_based_proposal(database, exercise_id)
             validation_state = "valid"
             reason = "Ollama unavailable; rules-based fallback: " + proposal.reason
@@ -1602,7 +1685,7 @@ def coaching_chat_send(request: Request, csrf_token_value: str = Form(alias="csr
             return RedirectResponse('/coaching/chat', status_code=303)
         try:
             answer = chat(settings.ollama_base_url, os.getenv("OLLAMA_MODEL", "gym-coach:1"), question, workout_context)
-        except Exception:
+        except (httpx.HTTPError, ValueError):
             answer = "I could not provide a plain-English answer yet. Please ask about one lift or a recent workout, and I will keep the response focused on coaching."
         with transaction(database):
             database.execute(

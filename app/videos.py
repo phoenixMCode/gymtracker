@@ -1,7 +1,6 @@
-from pathlib import Path
 import mimetypes
-import shutil
 import uuid
+from pathlib import Path
 
 ALLOWED_VIDEO_TYPES = {"video/mp4", "video/quicktime"}
 

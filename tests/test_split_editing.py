@@ -1,6 +1,12 @@
 from app.database import connect, migrate, transaction
 from app.schema import MIGRATIONS
-from app.training import create_split, rename_split, rename_split_day, move_split_day, delete_split_day
+from app.training import (
+    create_split,
+    delete_split_day,
+    move_split_day,
+    rename_split,
+    rename_split_day,
+)
 
 
 def test_upper_lower_split_can_be_renamed_and_days_reordered():
@@ -34,7 +40,7 @@ def test_split_day_delete_reindexes_remaining_days():
 def test_edit_split_links_and_save_return_to_open_day():
     from fastapi.testclient import TestClient
 
-    import app.main as main
+    from app import main
     client = TestClient(main.app)
     picker = client.get("/workout")
     overview = client.get("/overview")

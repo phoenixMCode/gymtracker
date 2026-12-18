@@ -1,8 +1,14 @@
 from fastapi.testclient import TestClient
 
-import app.main as main
+from app import main
 from app.database import connect, transaction
-from app.training import get_or_create_session, log_set, complete_session, update_session_totals, record_set_effort
+from app.training import (
+    complete_session,
+    get_or_create_session,
+    log_set,
+    record_set_effort,
+    update_session_totals,
+)
 
 
 def seed_workouts():

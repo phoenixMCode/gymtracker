@@ -1,7 +1,8 @@
 """Server-only Supabase Auth. Access is restricted to one configured user UUID."""
 import secrets
-import httpx
 from contextlib import asynccontextmanager
+
+import httpx
 from fastapi import HTTPException
 
 ACCESS = '__Host-gym_access'

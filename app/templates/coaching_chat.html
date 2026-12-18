@@ -6,6 +6,7 @@
   {% include 'theme_meta.html' %}
   <title>{{ page_title }}</title>
   <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+  <script src="/static/coaching-chat.js?v={{ asset_version }}" defer></script>
 </head>
 <body>
   {% include 'nav.html' %}
@@ -28,22 +29,6 @@
       <button class="primary" type="submit" {% if request.state.cloud_mode and (not pc_status.online or pc_status.pending) %}disabled{% endif %}>Ask coach</button>
     </form>
   </main>
-  <script>
-    function initCoachChat() {
-      const log = document.querySelector('.chat-log');
-      log?.lastElementChild?.scrollIntoView({block:'start'});
-      const form = document.querySelector('.chat-form');
-      form?.addEventListener('submit', () => {
-        const button = form.querySelector('button[type="submit"]');
-        if (button) { button.disabled = true; button.textContent = 'Coach is thinking…'; }
-      });
-    }
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initCoachChat);
-    } else {
-      initCoachChat();
-    }
-  </script>
   {% include 'app_footer.html' %}
 </body>
 </html>

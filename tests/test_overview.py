@@ -1,12 +1,19 @@
 from contextlib import contextmanager
+
 from fastapi.testclient import TestClient
 
-import app.main as main
+from app import main
 from app.analytics import logged_sets
 from app.database import connect, migrate, transaction
 from app.progress import overview_summary
 from app.schema import MIGRATIONS
-from app.training import add_exercise, get_or_create_session, log_set, recommended_set, record_body_weight
+from app.training import (
+    add_exercise,
+    get_or_create_session,
+    log_set,
+    recommended_set,
+    record_body_weight,
+)
 
 
 def test_recommendation_rises_with_low_rpe():

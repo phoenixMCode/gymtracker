@@ -2,8 +2,9 @@
 import json
 import secrets
 import time
+
 from app.database import transaction
-from app.ollama import validate_proposal, plain_english_chat_response
+from app.ollama import plain_english_chat_response, validate_proposal
 
 
 def online(db):

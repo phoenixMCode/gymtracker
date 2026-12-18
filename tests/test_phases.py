@@ -1,13 +1,21 @@
-from datetime import datetime,timezone,date
 import json
+from datetime import UTC, date, datetime
+
 import pytest
 from fastapi.testclient import TestClient
-from app.database import connect,migrate,transaction
+
+from app import main
+from app.database import connect, migrate, transaction
+from app.phases import (
+    PHASE_TARGETS,
+    add_phase,
+    local_today,
+    phase_on,
+    phase_targets,
+    stamp_session,
+)
 from app.schema import MIGRATIONS
-from app.phases import local_today,add_phase,phase_on,stamp_session
-from app.phases import phase_targets, PHASE_TARGETS
-from app.training import get_or_create_session,add_exercise,log_set
-import app.main as main
+from app.training import add_exercise, get_or_create_session, log_set
 
 
 def test_phase_targets_preserve_fixed_sets_and_manual_custom():
@@ -51,8 +59,8 @@ def test_scheduled_phase_updates_live_targets_without_changing_template():
 
 def test_toronto_date_uses_local_midnight(monkeypatch):
     monkeypatch.setenv('DISPLAY_TIMEZONE','America/Toronto')
-    assert local_today(datetime(2026,11,25,2,tzinfo=timezone.utc))==date(2026,11,24)
-    assert local_today(datetime(2026,7,2,3,tzinfo=timezone.utc))==date(2026,7,1)
+    assert local_today(datetime(2026,11,25,2,tzinfo=UTC))==date(2026,11,24)
+    assert local_today(datetime(2026,7,2,3,tzinfo=UTC))==date(2026,7,1)
 
 
 def test_phase_boundaries_overlap_and_snapshot():

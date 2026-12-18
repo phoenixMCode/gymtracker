@@ -4,18 +4,18 @@ Run: py -m app.import_notion ZIP --database PATH [--apply] [--unit lb|kg]
 Unspecified units remain unknown. No source SQL, markup or instructions execute.
 """
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import json
-from pathlib import Path
 import re
 import shutil
-from uuid import UUID, uuid5, NAMESPACE_URL
 import zipfile
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from app.database import connect, migrate, transaction
-from app.schema import MIGRATIONS
 from app.muscles import set_muscles
+from app.schema import MIGRATIONS
 
 
 def uid(value):
@@ -69,7 +69,7 @@ def import_zip(path, database, *, apply=False, unit='unknown'):
         migrate(db, MIGRATIONS)
         with transaction(db):
             db.execute('INSERT OR IGNORE INTO notion_batches VALUES (?,?,?,?)',
-                       (digest, path.name, datetime.now(timezone.utc).isoformat(), json.dumps(data.get('extraction_notes', {}))))
+                       (digest, path.name, datetime.now(UTC).isoformat(), json.dumps(data.get('extraction_notes', {}))))
             pages = {p['id']: p for p in data['pages']}
             for p in data['pages']:
                 db.execute('INSERT OR IGNORE INTO notion_pages VALUES (?,?,?)', (p['id'], p.get('title',''), json.dumps(p)))
@@ -118,7 +118,7 @@ def import_zip(path, database, *, apply=False, unit='unknown'):
                             date = datetime.fromisoformat(raw_date.replace('Z','+00:00'))
                             if date.tzinfo is None:
                                 raise ValueError('No timezone')
-                            timestamp = date.astimezone(timezone.utc).isoformat()
+                            timestamp = date.astimezone(UTC).isoformat()
                         except (ValueError, AttributeError, TypeError):
                             timestamp = None
                             reasons.append('Missing or ambiguous date')

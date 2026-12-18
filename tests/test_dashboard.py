@@ -1,13 +1,14 @@
-from datetime import date
 import json
-from fastapi.testclient import TestClient
-import pytest
+from datetime import date
 
-import app.main as main
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
 from app.analytics import exercise_chart, training_snapshot, weekly_review
 from app.database import connect, transaction
 from app.muscles import set_muscles
-from app.training import add_exercise, get_or_create_session, log_set, record_set_effort
+from app.training import add_exercise, get_or_create_session, log_set
 
 
 def add_logged(db, name, day, reps=5, load=100, units='lb', kind='work'):
@@ -135,7 +136,7 @@ def test_account_includes_refresh_action_and_app_version():
         response = client.get('/account')
     assert response.status_code == 200
     assert 'data-refresh-app' in response.text
-    assert 'Gym Tracker &#183; v2.8' in response.text
+    assert 'Gym Tracker &#183; v2.9' in response.text
 
 
 def test_progress_search_omits_blank_and_placeholder_exercises():

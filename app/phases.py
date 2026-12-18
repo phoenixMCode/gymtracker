@@ -1,8 +1,8 @@
 """Calendar-based phases; immutable session snapshots preserve training context."""
-from datetime import date, datetime, timezone
-from zoneinfo import ZoneInfo
 import json
 import os
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
 KINDS = ('eccentric','isometric','concentric','hypertrophy','strength','peaking','power','deload','custom')
 
@@ -40,7 +40,7 @@ def timezone_name():
 
 
 def local_today(now=None):
-    return (now or datetime.now(timezone.utc)).astimezone(ZoneInfo(timezone_name())).date()
+    return (now or datetime.now(UTC)).astimezone(ZoneInfo(timezone_name())).date()
 
 
 def phase_on(db, day):

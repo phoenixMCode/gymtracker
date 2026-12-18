@@ -2,7 +2,13 @@ import sqlite3
 
 from app.database import connect, migrate, transaction
 from app.schema import MIGRATIONS
-from app.training import add_exercise, create_split, get_or_create_session, log_set, undo_last_set
+from app.training import (
+    add_exercise,
+    create_split,
+    get_or_create_session,
+    log_set,
+    undo_last_set,
+)
 
 
 def test_migration_creates_domain_schema():

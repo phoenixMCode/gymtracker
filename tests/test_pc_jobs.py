@@ -1,10 +1,11 @@
 import time
 from dataclasses import replace
+
 import pytest
 from fastapi.testclient import TestClient
-from app import auth, pc_jobs
+
+from app import auth, main, pc_jobs
 from app.database import connect
-import app.main as main
 
 
 def test_offline_jobs_fail_without_changing_history():
@@ -83,6 +84,7 @@ def test_cloud_chat_never_calls_local_ollama(monkeypatch):
 
 def test_pc_worker_only_sends_inference_result(monkeypatch):
     import httpx
+
     from app import pc_worker
     def local_tags(url, **kwargs):
         assert url == 'http://127.0.0.1:11434/api/tags'

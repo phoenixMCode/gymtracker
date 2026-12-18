@@ -1,10 +1,11 @@
-from app.database import connect,migrate,transaction
-from app.schema import MIGRATIONS
-from app.training import add_exercise,get_or_create_session,log_set
-from app.muscles import set_muscles,muscle_map
-from app.merge_exercises import merge_duplicates
-from app.import_notion import import_zip
 from test_notion_muscles import export_fixture
+
+from app.database import connect, migrate
+from app.import_notion import import_zip
+from app.merge_exercises import merge_duplicates
+from app.muscles import muscle_map, set_muscles
+from app.schema import MIGRATIONS
+from app.training import add_exercise, get_or_create_session, log_set
 
 
 def test_merge_preserves_sets_tags_and_keeps_variations():

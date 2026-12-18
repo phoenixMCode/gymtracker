@@ -1,12 +1,14 @@
 import json
 import zipfile
+
 import pytest
 from fastapi.testclient import TestClient
-import app.main as main
+
+from app import main
 from app.database import connect, migrate, transaction
-from app.schema import MIGRATIONS
 from app.import_notion import import_zip
-from app.muscles import set_muscles, recommend_substitutions
+from app.muscles import recommend_substitutions, set_muscles
+from app.schema import MIGRATIONS
 from app.training import add_exercise
 
 
@@ -92,7 +94,7 @@ def test_program_tags_csrf_and_import_page(tmp_path):
 
 
 def test_upgrade_preserves_existing_sets(tmp_path):
-    from app.training import get_or_create_session,log_set
+    from app.training import get_or_create_session, log_set
     with connect(':memory:') as db:
         migrate(db,{k:v for k,v in MIGRATIONS.items() if k<5})
         exercise=add_exercise(db,'Existing','lb')
