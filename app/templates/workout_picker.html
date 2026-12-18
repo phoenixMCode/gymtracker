@@ -14,7 +14,7 @@
     <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
     {% include 'nav.html' %}
     <main class="shell">
-        <header class="workout-page-header"><h1>Workout</h1>
+        <header class="workout-page-header{% if active_session %} is-live{% endif %}"><h1>Workout</h1>
             {% if active_session %}<time class="workout-header-chip" data-elapsed-timer data-started-at="{{ active_session.started_at }}" datetime="{{ active_session.started_at }}" aria-label="Workout elapsed time" aria-live="off">--:--:--</time>{% else %}<time class="workout-header-chip">{{ local_date_short }}</time>{% endif %}
         </header>
         {% if set_logged %}<p class="notice" role="status">Set saved to History.</p>{% endif %}

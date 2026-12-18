@@ -45,3 +45,9 @@
 - [x] Do not show the veil for background page prefetches. Keep Overview detail loading covered through its DOM update, and include the veil on the standalone Workout picker.
 - [x] JavaScript syntax and `git diff --check` pass.
 - [ ] Live slow-network browser interaction remains unverified because the browser host is unavailable.
+
+### Active tab and muscle artwork polish
+- [x] Enlarge the currently selected bottom-nav item for every tab and condense the neighboring items; use the shared gum pill treatment.
+- [x] Use gum backgrounds on the active workout header and elapsed timer.
+- [x] Blend the compressed grayscale muscle art into the page canvas so its JPEG white matte is not visible.
+- [ ] Check these visual changes in a browser; the browser host is still unavailable.

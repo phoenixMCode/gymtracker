@@ -18,7 +18,7 @@
         data-selected-exercise-id="{{ selected_exercise_id or '' }}"
         data-last-exercise-id="{{ sets[-1].exercise_id if sets else '' }}"
         aria-label="Active workout">
-        <header class="workout-topbar workout-page-header">
+        <header class="workout-topbar workout-page-header is-live">
             <h1>Workout</h1>
             <time class="workout-header-chip" data-elapsed-timer data-started-at="{{ session.started_at }}" datetime="{{ session.started_at }}" aria-label="Workout elapsed time" aria-live="off">--:--:--</time>
         </header>

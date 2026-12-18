@@ -328,7 +328,6 @@ details[open] > summary { margin-bottom: 1rem; border-bottom: 1px solid var(--bo
 .tabs a span { font-size: .65rem; font-weight: 600; }
 .tabs .workout-tab { min-height: 4.5rem; margin: .2rem .1rem; border: 0; background: transparent; color: var(--muted); border-radius: .75rem; box-shadow: none; }
 .tabs .workout-tab svg { width: 1.55rem; height: 1.55rem; }
-.tabs .workout-tab.active { background: var(--gum); color: var(--gum-ink); }
 .resume-workout-bar { position: sticky; z-index: 9; top: env(safe-area-inset-top, 0px); width: min(calc(100% - 2rem), 38rem); margin: .5rem auto 0; padding: .55rem .65rem .55rem .75rem; display:flex; align-items:center; justify-content:space-between; gap:.75rem; border:1px solid var(--accent); border-radius:.75rem; background:var(--accent-panel); box-shadow:0 .35rem 1rem var(--shadow); }
 .resume-workout-bar span { display:grid; min-width:0; }.resume-workout-bar small { color:var(--accent-text); }.resume-workout-bar strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .resume-workout-bar .resume-workout-link { flex:none; display:inline-flex; align-items:center; justify-content:center; min-height:2.75rem; padding:.55rem .8rem; border-radius:.65rem; background:var(--action); color:var(--on-action); text-decoration:none; font-weight:800; }
@@ -608,7 +607,22 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .workout-empty-action button { width:auto; min-height:2.9rem; padding:.55rem .9rem; border:1px solid var(--border); background:transparent; color:var(--subtle); font-size:.92rem; }
 @media(min-width:700px) { .workout-page-header,.workout-active-card,.workout-plan-card { max-width:38rem; margin-left:auto; margin-right:auto; } }
 .tabs .workout-tab { min-height:4.5rem; margin:.2rem .1rem; border:0; background:transparent; color:var(--muted); border-radius:.75rem; box-shadow:none; }
-.tabs .workout-tab.active { position:relative; isolation:isolate; background:transparent; color:var(--gum-ink); }
-.tabs .workout-tab.active::before { content:""; position:absolute; z-index:-1; top:50%; left:50%; width:calc(100% - .4rem); height:calc(100% - .8rem); max-width:5.5rem; transform:translate(-50%,-50%); border-radius:999px; background:var(--gum); }
-.tabs .workout-tab svg { width:1.55rem; height:1.55rem; }
+.tabs a.active { position:relative; isolation:isolate; background:transparent; color:var(--gum-ink); }
+.tabs a.active::before { content:""; position:absolute; z-index:-1; top:50%; left:50%; width:calc(100% - .4rem); height:calc(100% - 1rem); max-width:6.5rem; transform:translate(-50%,-50%); border-radius:999px; background:var(--gum); }
+.tabs a svg { width:1.25rem; height:1.25rem; transition:width .2s ease,height .2s ease; }
+.tabs a span { font-size:.58rem; transition:font-size .2s ease; }
+.tabs a.active svg { width:1.65rem; height:1.65rem; }
+.tabs a.active span { font-size:.72rem; }
+@supports selector(.tabs:has(a.active)) {
+  .tabs:has(a:nth-child(1).active) { grid-template-columns:1.3fr repeat(4,minmax(0,.925fr)); }
+  .tabs:has(a:nth-child(2).active) { grid-template-columns:.925fr 1.3fr repeat(3,minmax(0,.925fr)); }
+  .tabs:has(a:nth-child(3).active) { grid-template-columns:repeat(2,minmax(0,.925fr)) 1.3fr repeat(2,minmax(0,.925fr)); }
+  .tabs:has(a:nth-child(4).active) { grid-template-columns:repeat(3,minmax(0,.925fr)) 1.3fr minmax(0,.925fr); }
+  .tabs:has(a:nth-child(5).active) { grid-template-columns:repeat(4,minmax(0,.925fr)) 1.3fr; }
+}
+.tabs { transition:grid-template-columns .22s ease; }
+.workout-page-header.is-live { min-height:3.75rem; padding:.5rem 1rem; border-radius:1rem; background:var(--gum); color:var(--gum-ink); }
+.workout-page-header.is-live h1 { color:var(--gum-ink); }
+.workout-page-header.is-live .workout-header-chip { background:var(--gum); border:1px solid var(--gum-ink); }
+.muscle-base-art { background:transparent; mix-blend-mode:multiply; }
 @media(max-width:360px) { .shell { padding-inline:16px; }.workout-active-card,.workout-plan-card { padding:14px; } }

@@ -317,3 +317,6 @@
 - Moved the 500 ms threshold from page fetch completion to the full navigation operation. The veil now remains active until the page shell is replaced; slow response parsing yields a paint before replacement so the veil can show over the old screen while the update happens.
 - Background shell prefetches do not trigger the overlay. Overview detail loading remains covered through its DOM insertion; the standalone Workout picker now includes the shared veil.
 - Validation: `node --check app/static/charts.js` and `git diff --check` passed. Browser host unavailable; slow-network visual behavior remains pending. No production data or deployment changed.
+### 2026-12-17 - Active tab, gum, and muscle art polish
+- Selected bottom-navigation item now expands and neighboring icons/labels condense for every tab; selected styling uses the shared gum pill. Active workout headers and timer chips now use gum backgrounds. The compressed muscle JPEGs blend into the cream canvas to hide their white matte.
+- Validation: CSS/source review and `git diff --check`; browser visual inspection unavailable in this session. No data or deployment changes.
