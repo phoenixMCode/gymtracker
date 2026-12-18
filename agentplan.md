@@ -148,4 +148,4 @@
 - [x] Add regression coverage for the root landing, picker route, and persisted split order.
 - [x] Validation: 127 passed, 3 PostgreSQL checks skipped; `git diff --check` passed.
 - [x] Increment app footer version from 2.7 to 2.8 for this deployment.
-- [ ] Commit, push to `main`, and verify auto-deploy and live health.
+- [x] Commit `34d0dc6` and push to `main`; Render auto-deployed it live and `/health` returned HTTP 200.
