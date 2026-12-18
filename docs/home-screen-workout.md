@@ -11,9 +11,15 @@ re-added for iOS to refresh its artwork.
 
 Start a workout, expand **Lock-screen shortcut**, and tap **Enable workout
 notification**. Permission is requested only from that tap. The preference is
-remembered on this device. The notification shows the current selected lift;
+remembered on this device. Automatic delivery happens once per workout, with a
+device-local record kept across app restarts. Reopening on the same lift does not
+send again. After the notification is tapped or dismissed, it is not recreated
+automatically for that workout. Toggle notifications off and on to request it
+again. Clearing app storage clears this delivery record.
+The notification shows the current selected lift;
 tapping opens the same workout and exercise. Later lift changes replace the
-same tagged notification silently. Successful workout completion closes it;
+same tagged notification silently, only while that notification still exists.
+Successful workout completion closes it;
 unsaved or unconfirmed sets still block completion. Turn it off from the same
 control. Workout names and lift names are visible to anyone viewing notifications.
 

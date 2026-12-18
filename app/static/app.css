@@ -748,10 +748,10 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .calendar-day > header time { white-space:nowrap; }
 .calendar-today-label { grid-column:1/-1; justify-self:start; margin-top:.1rem; }
 .calendar-day.is-today { border-color:var(--gum); background:linear-gradient(145deg,color-mix(in srgb,var(--gum) 22%,var(--panel)),var(--panel)); }
-.calendar-workout-card { gap:.25rem; padding:.55rem 1.35rem .55rem .55rem; }
+.calendar-workout-card { grid-template-columns:minmax(0,1fr); min-width:0; gap:.25rem; padding:.55rem 1.35rem .55rem .55rem; }
 .calendar-workout-card strong { font-size:.78rem; line-height:1.18; }
 .calendar-workout-card strong { overflow-wrap:anywhere; }
-.calendar-workout-meta { white-space:nowrap; font-size:.68rem; }
+.calendar-workout-meta { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; font-size:.68rem; }
 .calendar-day.is-today .calendar-workout-card { min-height:5.5rem; padding:.7rem 1.35rem .7rem .65rem; }
 .calendar-day.is-today .calendar-workout-card strong { font-size:.95rem; }
 .calendar-day.is-today .calendar-workout-meta { font-size:.72rem; }

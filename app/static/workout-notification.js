@@ -1,5 +1,7 @@
 (() => {
  const bound = new WeakSet();
+ let queue = Promise.resolve();
+ const sentThisPage = new Set();
  function init() {
   const panel = document.querySelector('.workout-notification');
   if (!panel || bound.has(panel)) return;
@@ -10,7 +12,7 @@
   const key = 'workout-notifications-enabled';
   let enabled = false;
   let registration;
-  let queue = Promise.resolve();
+  const sentKey = `workout-notification-sent-${panel.dataset.sessionId}`;
   try { enabled = localStorage.getItem(key) === 'true'; } catch (_) {}
   if (!window.isSecureContext || !('serviceWorker' in navigator) || !('Notification' in window)) {
     button.disabled = true;
@@ -36,21 +38,45 @@
     const reg = await worker();
     for (const notification of await reg.getNotifications({tag: 'workout-active'})) notification.close();
   };
-  const update = () => {
-    queue = queue.then(async () => {
+  const update = (force = false) => {
+    const send = async () => {
       if (!panel.isConnected || !enabled || Notification.permission !== 'granted') return;
       const lift = document.querySelector('[data-current-exercise-name]')?.textContent.trim();
       if (!lift || !select?.value) return;
       const reg = await worker();
-      if (!enabled) return;
+      if (!enabled || !panel.isConnected) return;
+      const notifications = await reg.getNotifications({tag: 'workout-active'});
+      const existing = notifications.find(item => String(item.data?.sessionId) === panel.dataset.sessionId);
+      let sent = sentThisPage.has(sentKey);
+      try { sent = sent || localStorage.getItem(sentKey) === 'true'; } catch (_) {}
+      const remember = () => {
+        sentThisPage.add(sentKey);
+        try { localStorage.setItem(sentKey, 'true'); } catch (_) {}
+      };
+      if (existing) {
+        // Adopt notifications created before this preference was introduced too.
+        remember();
+        if (String(existing.data?.exerciseId) === select.value) {
+          status.textContent = 'Your workout notification is already available.';
+          return;
+        }
+      } else if (sent && force !== true) {
+        status.textContent = 'Already sent for this workout. It will not repeat after being opened or dismissed. Turn off and enable again to show it again.';
+        return;
+      }
       await reg.showNotification(panel.dataset.sessionName, {
         body: `Current lift: ${lift}\nTap to return to your workout`,
         icon: '/static/icon-192.png', tag: 'workout-active',
         renotify: false, silent: true, requireInteraction: true,
         data: {sessionId: panel.dataset.sessionId, exerciseId: select.value}
       });
+      remember();
       status.textContent = 'Workout notification updated. Your phone controls lock-screen visibility.';
-    }).catch(() => { status.textContent = 'Could not show the notification. Check notification settings or try again.'; });
+    };
+    queue = queue.then(() => navigator.locks
+      ? navigator.locks.request('workout-notification-update', send)
+      : send()
+    ).catch(() => { status.textContent = 'Could not show the notification. Check notification settings or try again.'; });
     return queue;
   };
   button.addEventListener('click', async () => {
@@ -68,7 +94,7 @@
           return;
         }
         enabled = true;
-        await update();
+        await update(true);
       }
     } catch (_) { status.textContent = 'Notifications are unavailable. Try opening the app from your Home Screen.'; }
     finally {
