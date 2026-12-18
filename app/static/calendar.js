@@ -19,104 +19,17 @@ function initCalendarEditor() {
 document.addEventListener('DOMContentLoaded', initCalendarEditor);
 document.addEventListener('app:navigated', initCalendarEditor);
 
-const boundCalendarZoomRails = new WeakSet();
-const boundCalendarZoomButtons = new WeakSet();
-const CALENDAR_ZOOM_KEY = 'gymtracker.calendarDayScale';
-const MIN_CALENDAR_SCALE = 0.65;
-const MAX_CALENDAR_SCALE = 1.4;
-
-function savedCalendarScale() {
-  try {
-    const value = Number(localStorage.getItem(CALENDAR_ZOOM_KEY));
-    return Number.isFinite(value) ? Math.min(MAX_CALENDAR_SCALE, Math.max(MIN_CALENDAR_SCALE, value)) : 1;
-  } catch {
-    return 1;
-  }
-}
-
-function setCalendarScale(grid, scale, baseWidths, persist = true) {
-  const bounded = Math.min(MAX_CALENDAR_SCALE, Math.max(MIN_CALENDAR_SCALE, scale));
-  grid.style.setProperty('--calendar-day-width', `${Math.round(baseWidths.day * bounded)}px`);
-  grid.style.setProperty('--calendar-today-width', `${Math.round(baseWidths.today * bounded)}px`);
-  grid.dataset.calendarScale = String(bounded);
-  const label = document.querySelector('[data-calendar-zoom-label]');
-  if (label) label.textContent = `${Math.round(bounded * 100)}%`;
-  if (persist) {
-    try { localStorage.setItem(CALENDAR_ZOOM_KEY, String(bounded)); } catch { /* Zoom remains usable for this page. */ }
-  }
-}
-
-function initCalendarZoom() {
+function initCalendarDrag() {
   document.querySelectorAll('#calendar-week').forEach(grid => {
-    if (boundCalendarZoomRails.has(grid)) return;
-    const regularDay = grid.querySelector('.calendar-day:not(.is-today)') || grid.querySelector('.calendar-day');
-    const todayDay = grid.querySelector('.calendar-day.is-today') || regularDay;
-    if (!regularDay || !todayDay) return;
-    boundCalendarZoomRails.add(grid);
-    const computedWidth = element => Number.parseFloat(getComputedStyle(element).flexBasis) || element.getBoundingClientRect().width;
-    const oldDayWidth = grid.style.getPropertyValue('--calendar-day-width');
-    const oldTodayWidth = grid.style.getPropertyValue('--calendar-today-width');
-    grid.style.removeProperty('--calendar-day-width');
-    grid.style.removeProperty('--calendar-today-width');
-    const baseWidths = {day:computedWidth(regularDay), today:computedWidth(todayDay)};
-    if (oldDayWidth) grid.style.setProperty('--calendar-day-width', oldDayWidth);
-    if (oldTodayWidth) grid.style.setProperty('--calendar-today-width', oldTodayWidth);
-    const scale = savedCalendarScale();
-    setCalendarScale(grid, scale, baseWidths);
-
-    let pinchStart = null;
     grid.addEventListener('touchstart', event => {
-      if (event.touches.length !== 2) return;
-      document.dispatchEvent(new Event('calendar:pinchstart'));
-      const [first, second] = event.touches;
-      pinchStart = {
-        distance:Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY),
-        scale:Number(grid.dataset.calendarScale) || 1,
-      };
+      if (event.touches.length === 2) document.dispatchEvent(new Event('calendar:pinchstart'));
     }, {passive:true});
-    grid.addEventListener('touchmove', event => {
-      if (!pinchStart || event.touches.length !== 2) return;
-      event.preventDefault();
-      const [first, second] = event.touches;
-      const distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
-      setCalendarScale(grid, pinchStart.scale * distance / Math.max(1, pinchStart.distance), baseWidths, false);
-    }, {passive:false});
-    const endPinch = event => {
-      if (event.touches.length >= 2 || !pinchStart) return;
-      try { localStorage.setItem(CALENDAR_ZOOM_KEY, grid.dataset.calendarScale || '1'); } catch { /* Keep the current size for this page. */ }
-      pinchStart = null;
-    };
-    grid.addEventListener('touchend', endPinch, {passive:true});
-    grid.addEventListener('touchcancel', endPinch, {passive:true});
-  });
-
-  document.querySelectorAll('[data-calendar-zoom]').forEach(button => {
-    if (boundCalendarZoomButtons.has(button)) return;
-    boundCalendarZoomButtons.add(button);
-    button.addEventListener('click', () => {
-      const grid = document.getElementById(button.getAttribute('aria-controls'));
-      if (!grid) return;
-      const regularDay = grid.querySelector('.calendar-day:not(.is-today)') || grid.querySelector('.calendar-day');
-      const todayDay = grid.querySelector('.calendar-day.is-today') || regularDay;
-      if (!regularDay || !todayDay) return;
-      const oldDayWidth = grid.style.getPropertyValue('--calendar-day-width');
-      const oldTodayWidth = grid.style.getPropertyValue('--calendar-today-width');
-      grid.style.removeProperty('--calendar-day-width');
-      grid.style.removeProperty('--calendar-today-width');
-      const baseWidths = {
-        day:(Number.parseFloat(getComputedStyle(regularDay).flexBasis) || regularDay.getBoundingClientRect().width),
-        today:(Number.parseFloat(getComputedStyle(todayDay).flexBasis) || todayDay.getBoundingClientRect().width),
-      };
-      if (oldDayWidth) grid.style.setProperty('--calendar-day-width', oldDayWidth);
-      if (oldTodayWidth) grid.style.setProperty('--calendar-today-width', oldTodayWidth);
-      const current = Number(grid.dataset.calendarScale) || 1;
-      setCalendarScale(grid, current + (button.dataset.calendarZoom === 'in' ? .1 : -.1), baseWidths);
-    });
   });
 }
 
-document.addEventListener('DOMContentLoaded', initCalendarZoom);
-document.addEventListener('app:navigated', initCalendarZoom);
+document.addEventListener('DOMContentLoaded', initCalendarDrag);
+document.addEventListener('app:navigated', initCalendarDrag);
+
 
 const boundCalendarForms = new WeakSet();
 const boundCalendarCards = new WeakSet();

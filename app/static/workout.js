@@ -112,7 +112,7 @@
     let state = {version: 1, selected: '', drafts: {}, completed: [], pending: null};
     let keyExerciseId = '';
     try {
-      const stored = window.sessionStorage.getItem(storageKey);
+      const stored = window.localStorage.getItem(storageKey) || window.sessionStorage.getItem(storageKey);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed && parsed.version === 1) state = {...state, ...parsed};
@@ -130,15 +130,27 @@
     });
     if (!Array.isArray(state.completed)) state.completed = [];
 
+    const serverCompleted = page.dataset.completedExerciseIds ? JSON.parse(page.dataset.completedExerciseIds).map(String) : [];
+    state.completed = serverCompleted;
+
     function persistState() {
       if (!storageAvailable.value) return;
       try {
-        window.sessionStorage.setItem(storageKey, JSON.stringify(state));
+        window.localStorage.setItem(storageKey, JSON.stringify(state));
       } catch (error) {
         storageAvailable.value = false;
         saveStatus.textContent = 'Draft storage is unavailable; edits are only preserved on this page.';
         saveStatus.dataset.state = 'failed';
       }
+    }
+
+    function persistExerciseCompletion(exerciseId, completed) {
+      const token = page.querySelector('input[name="csrf_token"]')?.value;
+      fetch(`/sessions/${sessionId}/exercises/${exerciseId}/completion`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({csrf_token: token, completed: String(completed)}),
+      }).catch(() => {});
     }
 
     function currentExercise() {
@@ -275,6 +287,10 @@
       keyExerciseId = exercise.id;
       setFieldsDisabled(Boolean(state.pending));
 
+      completeButton.disabled = exercise.targetSets !== null;
+      completeButton.hidden = exercise.targetSets !== null;
+      completeStatus.textContent = '';
+
       const source = exercise.comparables;
       activeComparables.replaceChildren(...Array.from(source.children).map(item => item.cloneNode(true)));
       noComparables.hidden = activeComparables.children.length > 0;
@@ -314,6 +330,7 @@
         state.completed.push(exercise.id);
       }
       persistState();
+      persistExerciseCompletion(exercise.id, state.completed.includes(exercise.id));
       updateProgress();
       if (state.completed.includes(exercise.id)) {
         setSaveStatus('Exercise marked complete.', 'saved');

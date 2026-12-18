@@ -160,11 +160,11 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert '<span class="calendar-today-label">Today</span>' in response.text
         assert response.text.count('data-calendar-day') == 7
         assert response.text.count('class="calendar-day') == 7
-        assert 'class="calendar-split-overview"' in response.text
+        assert 'class="card calendar-split-overview"' in response.text
         assert 'Visual overview of the saved workout split order' in response.text
-        assert 'data-calendar-zoom="in"' in response.text
-        assert 'data-calendar-zoom="out"' in response.text
-        assert '<a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit split</a>' in response.text
+        assert 'data-calendar-zoom' not in response.text
+        assert 'Day size' not in response.text
+        assert '<a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit workout days</a>' in response.text
         assert '<span data-calendar-editor-toggle-label>Manage exercises</span>' in response.text
         assert 'aria-expanded="false"' in response.text
         assert 'Five upcoming workouts' not in response.text

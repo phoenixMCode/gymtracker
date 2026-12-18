@@ -40,7 +40,7 @@
             </div>
             <div class="workout-plan-actions">
             {% if not active_session %}
-            {% if today_plan %}<form method="post" action="/workouts/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="split_day_id" value="{{ today_plan.split_day_id }}"><button class="primary workout-primary-action" type="submit">Start workout</button></form>{% endif %}
+            {% if today_plan and not today_plan_completed %}<form method="post" action="/workouts/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="split_day_id" value="{{ today_plan.split_day_id }}"><button class="primary workout-primary-action" type="submit">Start workout</button></form>{% elif today_plan_completed %}<p class="workout-plan-caption" role="status">Today's workout is complete.</p>{% endif %}
             <form method="post" action="/workouts/empty" class="workout-empty-action"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="{% if today_plan %}secondary{% else %}primary workout-rest-action{% endif %}" type="submit">Start empty workout</button></form>
             {% endif %}
             </div>

@@ -155,3 +155,7 @@ MIGRATIONS[12] = (
 MIGRATIONS[13] = (
     "CREATE TABLE training_calendar_patterns (split_id INTEGER PRIMARY KEY REFERENCES split_templates(id) ON DELETE CASCADE, pattern_json TEXT NOT NULL)",
 )
+
+MIGRATIONS[14] = (
+    "CREATE TABLE session_exercise_completions (session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, exercise_id INTEGER NOT NULL REFERENCES exercises(id), completed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY(session_id,exercise_id))",
+)

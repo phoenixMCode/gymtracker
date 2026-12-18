@@ -2,11 +2,6 @@
 {% block content %}
 <header class="page-header calendar-page-header">
     <div><p class="eyebrow">Today and what’s next</p><h1>Calendar</h1></div>
-    <div class="calendar-zoom-controls" role="group" aria-label="Calendar day size">
-        <button type="button" data-calendar-zoom="out" aria-label="Make calendar days smaller" aria-controls="calendar-week">−</button>
-        <span data-calendar-zoom-label>Day size</span>
-        <button type="button" data-calendar-zoom="in" aria-label="Make calendar days larger" aria-controls="calendar-week">+</button>
-    </div>
 </header>
 <section class="card calendar-exercise-editor" id="calendar-exercise-editor"{% if not exercise_notice %} hidden{% endif %}>
     {% if exercise_notice %}<p role="status" aria-live="polite">{{ exercise_notice }}</p>{% endif %}
@@ -115,9 +110,9 @@
     </article>
     {% endfor %}
 </section>
-<section class="calendar-split-overview" aria-labelledby="calendar-split-heading">
+<section class="card calendar-split-overview" aria-labelledby="calendar-split-heading">
     <header class="section-heading"><div><p class="eyebrow">Repeating training cycle</p><h2 id="calendar-split-heading">Split overview</h2><p class="calendar-split-caption">Workouts and recovery days in saved order.</p></div>
-        <a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit split</a>
+        <a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit workout days</a>
     </header>
     {% if split_pattern %}<ol class="calendar-split-rail" aria-label="Visual overview of the saved workout split order">
         {% for slot in split_pattern %}<li class="calendar-split-day{% if slot.token == 'rest' %} is-rest{% endif %}">
@@ -129,6 +124,7 @@
             {% endif %}
         </li>{% endfor %}
     </ol>{% endif %}
+    <div class="calendar-split-actions">
     <button class="button-link secondary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}"><span data-calendar-editor-toggle-label>{{ 'Close exercise editor' if exercise_notice else 'Manage exercises' }}</span></button>
     {% if request.query_params.get('pattern_saved') %}<p class="notice" role="status">Split order and rest days saved.</p>{% endif %}
     {% if split_pattern %}<details class="calendar-pattern-details">
@@ -158,6 +154,7 @@
             <div class="field-grid"><input id="move-plan-date" type="date" name="target_date" min="{{ today }}" value="{{ entries[0].planned_date }}" required><button type="submit">Shift whole plan</button></div>
         </form>
     </details>{% endif %}
+    </div>
 </section>
 <p id="calendar-move-status" class="calendar-move-status" role="status" aria-live="polite"></p>
 <form id="calendar-drop-form" method="post" action="/calendar/move" hidden>

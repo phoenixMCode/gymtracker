@@ -455,6 +455,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 "WHERE status='in_progress' ORDER BY started_at DESC LIMIT 1"
             ).fetchone()
             today_plan = None
+            today_plan_completed = False
             next_workout = None
             yesterday_summary = None
             calendar_warning = None
@@ -470,6 +471,11 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                         (entry for entry in entries if entry['planned_date'] == today_date.isoformat()),
                         None,
                     )
+                    if today_plan:
+                        today_plan_completed = database.execute(
+                            "SELECT 1 FROM sessions WHERE split_day_id=? AND workout_date=? AND status='completed' LIMIT 1",
+                            (today_plan['split_day_id'], today_plan['planned_date']),
+                        ).fetchone() is not None
                     next_workout = entries[0] if entries else None
                 except ValueError as error:
                     calendar_warning = str(error)
@@ -505,6 +511,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 'csrf_token': token, 'set_logged': set_logged, 'exercises': list_exercises(database),
                 'quick_set_key': secrets.token_urlsafe(24), 'ongoing_empty': ongoing_empty,
                 'today_plan': today_plan, 'next_workout': next_workout,
+                'today_plan_completed': today_plan_completed,
                 'yesterday_summary': yesterday_summary,
                 'active_session': dict(active_session) if active_session else None,
                 'local_date_short': local_today().strftime('%a, %b %d').replace(' 0', ' '),
@@ -566,6 +573,9 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
             "WHERE s.session_id=? AND s.deleted_at IS NULL ORDER BY s.set_order",
             (session_id,),
         ).fetchall()
+        completed_exercise_ids = [row['exercise_id'] for row in database.execute(
+            'SELECT exercise_id FROM session_exercise_completions WHERE session_id=?', (session_id,)
+        ).fetchall()]
         comparable_by_exercise = {exercise['id']: [] for exercise in exercises}
         if exercises:
             exercise_ids = list(comparable_by_exercise)
@@ -592,6 +602,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
         "splits": splits, "sets": sets, "set_videos":set_videos, "extra_choices":extra_choices, "extra_ids":extra_ids, "selected_exercise_id":exercise_id if exercise_id in selected_exercise_ids else None, "recommended_by_exercise": recommended_by_exercise,
         "csrf_token": token,
         "set_idempotency_key": secrets.token_urlsafe(24),
+        "completed_exercise_ids": completed_exercise_ids,
         "calendar":calendar, "session_phase":json.loads(session['phase_snapshot']) if session['phase_snapshot'] else None,
         "planned":planned, "targets_by_exercise": {substitutions.get(item["exercise_id"], item["exercise_id"]): item for item in planned},
         "last_comparable_by_exercise": comparable_by_exercise,
@@ -1241,6 +1252,35 @@ def finish_session(session_id: int, request: Request, csrf_token_value: str = Fo
         complete_session(database, session_id)
         update_session_totals(database, session_id)
     return RedirectResponse("/history", status_code=303)
+
+
+@app.post('/sessions/{session_id}/exercises/{exercise_id}/completion')
+def set_exercise_completion(
+    session_id: int,
+    exercise_id: int,
+    request: Request,
+    csrf_token_value: str = Form(alias='csrf_token'),
+    completed: bool = Form(),
+):
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_target) as database, transaction(database):
+        if not database.execute(
+            "SELECT 1 FROM sessions WHERE id=? AND status='in_progress'", (session_id,)
+        ).fetchone():
+            raise HTTPException(status_code=404, detail='Active workout not found')
+        if not database.execute('SELECT 1 FROM exercises WHERE id=?', (exercise_id,)).fetchone():
+            raise HTTPException(status_code=404, detail='Exercise not found')
+        if completed:
+            database.execute(
+                'INSERT OR IGNORE INTO session_exercise_completions(session_id,exercise_id) VALUES(?,?)',
+                (session_id, exercise_id),
+            )
+        else:
+            database.execute(
+                'DELETE FROM session_exercise_completions WHERE session_id=? AND exercise_id=?',
+                (session_id, exercise_id),
+            )
+    return {'ok': True}
 
 
 @app.post('/sessions/{session_id}/reopen', response_class=RedirectResponse)

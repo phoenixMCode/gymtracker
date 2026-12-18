@@ -419,3 +419,15 @@ def test_workout_picker_rest_day_and_scheduled_day_actions(monkeypatch):
         assert 'Start workout</button>' in scheduled
         assert scheduled.count('Resume workout') == 0
         assert scheduled.count('Start empty workout</button>') == 1
+
+        with connect(main.settings.database_path) as db, transaction(db):
+            day_id = db.execute(
+                'SELECT split_day_id FROM training_calendar_entries WHERE planned_date=?',
+                (today.isoformat(),),
+            ).fetchone()['split_day_id']
+            completed_today = create_session(db, day_id)
+            db.execute('UPDATE sessions SET workout_date=? WHERE id=?', (today.isoformat(), completed_today['id']))
+            complete_session(db, completed_today['id'])
+        completed_page = client.get('/workout').text
+        assert "Today's workout is complete." in completed_page
+        assert 'Start workout</button>' not in completed_page

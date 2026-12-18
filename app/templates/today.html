@@ -16,7 +16,7 @@
     <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
     {% include 'nav.html' %}
     {% if resume_workout %}{% include 'resume_workout_bar.html' %}{% endif %}
-    <main class="shell workout-shell{{ ' has-save-dock' if exercises else '' }}" data-workout-session-id="{{ session.id }}"
+    <main class="shell workout-shell{{ ' has-save-dock' if exercises else '' }}" data-workout-session-id="{{ session.id }}" data-completed-exercise-ids='{{ completed_exercise_ids|tojson }}'
         data-selected-exercise-id="{{ selected_exercise_id or '' }}"
         data-last-exercise-id="{{ sets[-1].exercise_id if sets else '' }}"
         aria-label="Active workout">
