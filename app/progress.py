@@ -55,7 +55,7 @@ def overview_summary(database: sqlite3.Connection, rows=None) -> dict:
     history = exercise_history(database, rows=rows)
     if rows is None:
         recent_win = database.execute(
-            "SELECT ps.id,ps.reps,ps.load,ps.units,ps.completed_at,e.display_name "
+            "SELECT ps.id,ps.exercise_id,ps.reps,ps.load,ps.units,ps.completed_at,e.display_name "
             "FROM performed_sets ps JOIN exercises e ON e.id=ps.exercise_id "
             "WHERE ps.deleted_at IS NULL AND ps.set_kind='work' AND ps.load IS NOT NULL "
             "ORDER BY ps.completed_at DESC LIMIT 1"
@@ -74,7 +74,7 @@ def overview_summary(database: sqlite3.Connection, rows=None) -> dict:
         latest = max(candidates, key=lambda row: (row["completed_at"], row["id"]), default=None)
         recent_win = {
             key: latest[key]
-            for key in ("id", "reps", "load", "units", "completed_at", "display_name")
+            for key in ("id", "exercise_id", "reps", "load", "units", "completed_at", "display_name")
         } if latest else None
         chart_rows = candidates
     estimated_1rm = max(

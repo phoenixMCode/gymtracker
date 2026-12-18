@@ -91,7 +91,7 @@
         <div class="calendar-event">
             <details class="calendar-workout-details">
                 <summary class="calendar-workout-card" draggable="true" data-calendar-drag="one" data-origin-date="{{ day.date }}" data-position="{{ day.entry.position }}" aria-label="Options for {{ day.entry.day_name }}">
-                    <strong title="{{ day.entry.day_name }}">{{ day.entry.day_name if day.is_today else day.entry.short_name }}</strong>
+                    <strong title="{{ day.entry.day_name }}">{{ day.entry.day_name }}</strong>
                     {% if day.is_today %}<span class="calendar-workout-meta">{{ day.entry.exercise_count }} exercises · Today's focus</span>{% else %}<span class="calendar-workout-meta">{{ day.entry.exercise_count }} exercises</span>{% endif %}
                 </summary>
                 <div class="calendar-workout-actions">
@@ -112,19 +112,38 @@
 </section>
 <section class="calendar-split-overview" aria-labelledby="calendar-split-heading">
     <header class="section-heading"><div><p class="eyebrow">Your routine</p><h2 id="calendar-split-heading">Split overview</h2></div>
-        <button class="button-link secondary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}"><span data-calendar-editor-toggle-label>{{ 'Close split editor' if exercise_notice else 'Edit split' }}</span></button>
+        <a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit split</a>
     </header>
-    {% if split_days %}<div class="calendar-split-rail">{% for day in split_days %}<article class="calendar-split-day"><h3>{{ day.day_name }}</h3><p>{{ day.exercise_count }} exercises</p>{% if day.exercise_names %}<ul>{% for name in day.exercise_names[:3] %}<li>{{ name }}</li>{% endfor %}{% if day.exercise_names|length > 3 %}<li class="muted">+{{ day.exercise_names|length - 3 }} more</li>{% endif %}</ul>{% endif %}</article>{% endfor %}</div>{% else %}<p class="muted">Create a workout split to see its weekly overview.</p>{% endif %}
-</section>
-<details class="card calendar-controls">
-    <summary class="calendar-plan-summary" draggable="true" data-calendar-drag="all" data-origin-date="{{ entries[0].planned_date }}">Move the whole plan</summary>
-    <form method="post" action="/calendar/move" class="calendar-move-form">
+    <button class="button-link secondary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}"><span data-calendar-editor-toggle-label>{{ 'Close exercise editor' if exercise_notice else 'Manage exercises' }}</span></button>
+    {% if request.query_params.get('pattern_saved') %}<p class="notice" role="status">Split order and rest days saved.</p>{% endif %}
+    {% if split_pattern %}<details class="calendar-pattern-details">
+    <summary>Edit split order and rest days</summary>
+    <form class="split-pattern-editor" method="post" action="/calendar/split-pattern" data-split-pattern-editor>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="mode" value="all">
-        <label for="move-plan-date">Set first workout date</label>
-        <div class="field-grid"><input id="move-plan-date" type="date" name="target_date" min="{{ today }}" value="{{ entries[0].planned_date }}" required><button type="submit">Shift whole plan</button></div>
+        <input type="hidden" name="pattern" value="{{ split_pattern|map(attribute='token')|join(',') }}" data-split-pattern-value>
+        <ol class="split-pattern-list" data-split-pattern-list aria-label="Workout cycle order">
+            {% for slot in split_pattern %}<li class="split-pattern-slot{% if slot.token == 'rest' %} is-rest{% endif %}" data-split-slot data-token="{{ slot.token }}">
+                <button class="split-drag-handle" type="button" data-split-drag-handle aria-label="Drag or reorder {{ slot.name }}" title="Drag to reorder">&#8597;</button>
+                <span class="split-slot-index">{{ loop.index }}</span><strong>{{ slot.name }}</strong>
+                {% if slot.token != 'rest' %}<small>{{ slot.exercise_count }} exercises</small>{% else %}<small>Recovery</small><button class="split-slot-remove" type="button" data-split-remove-rest aria-label="Remove rest day">&times;</button>{% endif %}
+                <div class="split-slot-keyboard"><button type="button" data-split-move="up" aria-label="Move {{ slot.name }} earlier"{% if loop.first %} disabled{% endif %}>&#8593;</button><button type="button" data-split-move="down" aria-label="Move {{ slot.name }} later"{% if loop.last %} disabled{% endif %}>&#8595;</button></div>
+            </li>{% endfor %}
+        </ol>
+        <div class="split-pattern-actions"><button class="secondary" type="button" data-split-add-rest>Add rest day</button><button class="primary" type="submit">Save split order</button></div>
+        <p class="muted split-pattern-status" data-split-pattern-status aria-live="polite">Drag the grip to reorder workouts; add or remove rest days as needed. Keep each workout day in the cycle.</p>
     </form>
-</details>
+    </details>
+    {% else %}<p class="muted">Create a workout split to edit its order and rest days.</p>{% endif %}
+    {% if entries %}<details class="calendar-controls">
+        <summary class="calendar-plan-summary" draggable="true" data-calendar-drag="all" data-origin-date="{{ entries[0].planned_date }}">Move the whole plan</summary>
+        <form method="post" action="/calendar/move" class="calendar-move-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="mode" value="all">
+            <label for="move-plan-date">Set first workout date</label>
+            <div class="field-grid"><input id="move-plan-date" type="date" name="target_date" min="{{ today }}" value="{{ entries[0].planned_date }}" required><button type="submit">Shift whole plan</button></div>
+        </form>
+    </details>{% endif %}
+</section>
 <p id="calendar-move-status" class="calendar-move-status" role="status" aria-live="polite"></p>
 <form id="calendar-drop-form" method="post" action="/calendar/move" hidden>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

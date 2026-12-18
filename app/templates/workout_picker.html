@@ -17,19 +17,18 @@
     {% if resume_workout %}{% include 'resume_workout_bar.html' %}{% endif %}
     <main class="shell">
         <header class="workout-page-header workout-landing-header{% if active_session %} is-live{% endif %}"><div><p class="eyebrow">Workout</p><h1>Today's plan</h1></div>
-            {% if active_session %}<time class="workout-header-chip" data-elapsed-timer data-started-at="{{ active_session.started_at }}" datetime="{{ active_session.started_at }}" aria-label="Workout elapsed time" aria-live="off">--:--:--</time>{% else %}<time class="workout-header-chip">{{ local_date_short }}</time>{% endif %}
+            {% if active_session and not resume_workout %}<time class="workout-header-chip" data-elapsed-timer data-started-at="{{ active_session.started_at }}" datetime="{{ active_session.started_at }}" aria-label="Workout elapsed time" aria-live="off">--:--:--</time>{% elif not active_session %}<time class="workout-header-chip">{{ local_date_short }}</time>{% endif %}
         </header>
         {% if set_logged %}<p class="notice" role="status">Set saved to History.</p>{% endif %}
-        <section class="card workout-plan-card workout-plan-hero" aria-labelledby="today-plan-heading">
+        <section class="card workout-plan-card workout-plan-hero{% if not today_plan %} is-rest-day{% endif %}" aria-labelledby="today-plan-heading">
             <div class="workout-plan-copy">
-            <p class="eyebrow">{{ local_date_short }} · {{ 'Ready when you are' if today_plan else 'Built for recovery too' }}</p>
+            {% if today_plan %}<p class="eyebrow">Scheduled for today</p>{% endif %}
             {% if today_plan %}
             <h2 id="today-plan-heading">{{ today_plan.day_name }}</h2>
             <p class="workout-plan-caption">Your next session is set. Start when you're ready.</p>
             {% elif next_workout %}
             <h2 id="today-plan-heading">Rest day</h2>
             <p class="workout-next-up">Next up: <strong>{{ next_workout.day_name }}</strong> &middot; <time datetime="{{ next_workout.planned_date }}">{% if next_workout.planned_date == tomorrow_date %}Tomorrow{% else %}{{ next_workout_date_short }}{% endif %}</time></p>
-            <p class="workout-plan-caption">Recovery is part of a strong training week.</p>
             {% else %}<h2 id="today-plan-heading">Rest day</h2><p class="workout-plan-caption">No upcoming workout is scheduled.</p>{% endif %}
             </div>
             <div class="workout-plan-actions">
@@ -66,5 +65,6 @@
         </details>
 
     </main>
+    {% include 'app_footer.html' %}
 </body>
 </html>

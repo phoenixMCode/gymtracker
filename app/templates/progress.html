@@ -15,10 +15,9 @@
     {% else %}<p class="empty-state">No matching sets for this measure and date range yet.</p>{% endif %}
     <details class="chart-options"><summary>Change measure, time range or exercise</summary>
     <form method="get" action="/progress" class="chart-controls">
-        <label for="progress-exercise-search">Find an exercise</label>
-        <input id="progress-exercise-search" type="search" data-exercise-search aria-controls="progress-exercise" data-status-target="progress-exercise-search-status" autocomplete="off" placeholder="Type to filter exercises">
-        <label for="progress-exercise">Exercise</label>
-        <select id="progress-exercise" name="exercise_id" data-prompt="Choose an exercise" required>
+        <label class="visually-hidden" for="progress-exercise-search">Find an exercise</label>
+        <input id="progress-exercise-search" type="search" aria-label="Find an exercise" data-exercise-search aria-controls="progress-exercise" data-status-target="progress-exercise-search-status" autocomplete="off" placeholder="Type to filter exercises">
+            <select id="progress-exercise" name="exercise_id" data-prompt="Choose an exercise" required>
             <option value="" disabled {{ 'selected' if not selected else '' }}>Choose an exercise</option>
             {% for e in exercises %}<option value="{{ e.id }}" {{ 'selected' if e.id == selected.id else '' }}>{{ e.display_name }}</option>{% endfor %}
         </select>
@@ -32,14 +31,13 @@
 </section>
 {% else %}
 <section class="progress-stats-wrap" id="progress-visual-stats" aria-label="Visual training stats" aria-busy="true">
-    <p class="muted progress-stats-loading">Loading your training stats…</p>
+    <p class="progress-stats-state" data-progress-state role="status">Loading your training stats...</p>
 </section>
 <section class="progress-search-panel" aria-labelledby="progress-search-heading">
 <h2 id="progress-search-heading">Find a workout</h2><form method="get" action="/progress" class="progress-search-form">
-    <label for="progress-exercise-search">Find an exercise</label>
-    <input id="progress-exercise-search" type="search" data-exercise-search data-auto-select="true" aria-controls="progress-exercise" data-list="progress-exercise-options" data-status-target="progress-exercise-search-status" list="progress-exercise-options" autocomplete="off" placeholder="Type an exercise name" required>
+    <label class="visually-hidden" for="progress-exercise-search">Find an exercise</label>
+    <input id="progress-exercise-search" type="search" aria-label="Find an exercise" data-exercise-search data-auto-select="true" aria-controls="progress-exercise" data-list="progress-exercise-options" data-status-target="progress-exercise-search-status" list="progress-exercise-options" autocomplete="off" placeholder="Type an exercise name" required>
     <datalist id="progress-exercise-options">{% for e in exercises %}<option value="{{ e.display_name }}">{% endfor %}</datalist>
-    <label for="progress-exercise">Exercise</label>
     <select id="progress-exercise" name="exercise_id" data-prompt="Choose an exercise" tabindex="-1" aria-hidden="true">
         <option value="" disabled selected>Choose an exercise</option>
         {% for e in exercises %}<option value="{{ e.id }}">{{ e.display_name }}</option>{% endfor %}

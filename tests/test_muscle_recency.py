@@ -81,8 +81,7 @@ def test_overview_places_inline_muscle_views_before_stats_and_keeps_mobile_contr
         heavy = client.get('/overview/heavy')
 
     assert response.status_code == 200
-    assert response.text.index('Volumetric Coverage') < response.text.index('Training summary')
-    assert response.text.index('Volumetric Coverage') < response.text.index('overview-heavy-content')
+    assert response.text.index('Muscle recency') < response.text.index('overview-heavy-content')
     assert 'data-muscle-view="front"' in response.text
     assert 'data-muscle-view="back"' in response.text
     assert 'data-muscle="chest"' in response.text
@@ -91,7 +90,7 @@ def test_overview_places_inline_muscle_views_before_stats_and_keeps_mobile_contr
     assert 'viewBox="360 0 360 480"' in response.text
     assert 'data-region-axes=' in response.text
     assert 'data-overview-deck' not in response.text
-    assert 'data-overview-deck' in heavy.text
+    assert 'aria-label="Last 14 days summary"' in heavy.text
 
 
 def test_base_art_grayscale_filter_supports_webkit():

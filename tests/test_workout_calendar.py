@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+import json
 
 from fastapi.testclient import TestClient
 
@@ -149,19 +150,21 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
             )
         response = client.get('/calendar')
         assert response.status_code == 200
-        assert 'Shoulders &amp; Arms' in response.text
+        assert 'data-split-pattern-editor' in response.text
         assert '<time datetime="2026-12-16" title="2026-12-16">12-16</time>' in response.text
         assert '<time datetime="2026-12-17" title="2026-12-17">12-17</time>' in response.text
         assert '<span class="calendar-today-label">Today</span>' in response.text
-        assert response.text.count('data-calendar-day') == 7
-        assert '<span data-calendar-editor-toggle-label>Edit split</span>' in response.text
+        assert response.text.count('data-calendar-day') == 3
+        assert '<a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit split</a>' in response.text
+        assert '<span data-calendar-editor-toggle-label>Manage exercises</span>' in response.text
         assert 'aria-expanded="false"' in response.text
         assert 'Five upcoming workouts' not in response.text
         assert 'Five-day split' not in response.text
-        assert '<strong title="Shoulders &amp; Arms">SA</strong>' in response.text
+        assert '<strong title="Shoulders &amp; Arms">SA</strong>' not in response.text
+        assert 'Shoulders &amp; Arms' in response.text
         assert 'id="calendar-week"' in response.text
         assert 'data-calendar-drag="all"' in response.text
-        assert response.text.index('<section class="calendar-grid"') < response.text.index('<details class="card calendar-controls">')
+        assert response.text.index('<section class="calendar-grid"') < response.text.index('<details class="calendar-controls">')
         assert '<summary class="calendar-workout-card" draggable="true"' in response.text
         assert 'calendar-workout-details' in response.text
         assert 'aria-label="Options for' in response.text
@@ -174,6 +177,34 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert client.post('/calendar/move', data={
             'csrf_token': 'wrong', 'mode': 'all', 'target_date': '2026-12-18',
         }).status_code == 403
+
+
+def test_split_pattern_can_save_reordered_days_and_rest_slots():
+    with TestClient(main.app) as client:
+        client.get('/')
+        token = client.cookies['csrf_token']
+        with connect(main.settings.database_path) as database:
+            split_id = database.execute(
+                'SELECT id FROM split_templates WHERE is_active=1'
+            ).fetchone()['id']
+            day_ids = [row['id'] for row in database.execute(
+                'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,)
+            ).fetchall()]
+        new_pattern = [day_ids[-1], None, *day_ids[:-1], None]
+        response = client.post('/calendar/split-pattern', data={
+            'csrf_token': token,
+            'pattern': ','.join('rest' if item is None else str(item) for item in new_pattern),
+        }, follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers['location'] == '/calendar?pattern_saved=1'
+        with connect(main.settings.database_path) as database:
+            stored = database.execute(
+                'SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?', (split_id,)
+            ).fetchone()['pattern_json']
+        assert json.loads(stored) == new_pattern
+        page = client.get('/calendar?pattern_saved=1')
+        assert 'Split order and rest days saved.' in page.text
+        assert 'data-split-pattern-editor' in page.text
 
 
 def test_calendar_editor_can_add_existing_and_create_new_exercises(monkeypatch):
@@ -194,7 +225,7 @@ def test_calendar_editor_can_add_existing_and_create_new_exercises(monkeypatch):
 
         page = client.get('/calendar')
         assert page.status_code == 200
-        assert 'data-calendar-editor-toggle-label>Edit split</span>' in page.text
+        assert 'data-calendar-editor-toggle-label>Manage exercises</span>' in page.text
         assert 'Add an exercise to a day' in page.text
         assert 'Create a new exercise' in page.text
         assert 'data-exercise-search' in page.text

@@ -142,132 +142,155 @@ document.addEventListener('DOMContentLoaded', initOverviewDeck);
 document.addEventListener('app:navigated', initOverviewDeck);
 
 const boundMuscleRecency = new WeakSet();
+const boundMuscleRegions = new WeakSet();
 
 function initMuscleRecency() {
   const regionGroups = {
-    traps: 'Trapezius',
-    front_delts: 'Front delts',
-    chest: 'Chest',
-    serratus: 'Serratus anterior',
-    biceps: 'Biceps',
-    forearms: 'Forearms',
-    abs: 'Abdominals',
-    obliques: 'Obliques',
-    adductors: 'Adductors',
-    quads: 'Quadriceps',
-    calves: 'Calves',
-    rear_delts: 'Rear delts',
-    upper_back: 'Rhomboids',
-    triceps: 'Triceps',
-    lats: 'Lats',
-    lower_back: 'Spinal erectors',
-    glutes: 'Glutes',
-    hamstrings: 'Hamstrings'
+    traps:'Trapezius', front_delts:'Front delts', chest:'Chest', serratus:'Serratus anterior',
+    biceps:'Biceps', forearms:'Forearms', abs:'Abdominals', obliques:'Obliques',
+    adductors:'Adductors', quads:'Quadriceps', calves:'Calves', rear_delts:'Rear delts',
+    upper_back:'Rhomboids', triceps:'Triceps', lats:'Lats', lower_back:'Spinal erectors',
+    glutes:'Glutes', hamstrings:'Hamstrings'
   };
-  document.querySelectorAll('[data-muscle-recency]').forEach(section => {
-    if (boundMuscleRecency.has(section)) return;
-    boundMuscleRecency.add(section);
-
-    const recency = JSON.parse(section.dataset.muscleRecency);
-    const regionAxes = JSON.parse(section.dataset.regionAxes);
+  document.querySelectorAll('.muscle-recency').forEach(section => {
     const detail = section.querySelector('[data-muscle-detail]');
     const views = Array.from(section.querySelectorAll('[data-muscle-figure]'));
+    let axes = {};
+    try { axes = JSON.parse(section.dataset.regionAxes || '{}'); }
+    catch (error) { console.error('Invalid muscle view alignment metadata.', error); }
     views.forEach(figure => {
       const stage = figure.querySelector('.muscle-recency-stage');
-      const svg = stage.querySelector('svg');
-      const viewBox = svg.viewBox.baseVal;
-      const axis = regionAxes[figure.dataset.muscleFigure];
-      if (!Number.isFinite(axis)) throw new Error(`Missing axis for ${figure.dataset.muscleFigure} muscle view`);
-      const shift = (viewBox.x + viewBox.width / 2 - axis) / viewBox.width * 100;
-      stage.style.transform = `translateX(${shift}%)`;
+      const box = stage?.querySelector('svg')?.viewBox.baseVal;
+      const axis = axes[figure.dataset.muscleFigure];
+      if (stage && box?.width && Number.isFinite(axis)) {
+        stage.style.transform = `translateX(${(box.x + box.width / 2 - axis) / box.width * 100}%)`;
+      }
     });
-    const selectView = name => {
-      const previous = views.find(view => view.dataset.active === 'true');
-      views.forEach(view => {
-        const active = view.dataset.muscleFigure === name;
-        view.dataset.direction = name === 'back' ? 'next' : 'previous';
-        view.dataset.active = String(active);
-      });
-      section.querySelectorAll('[data-muscle-view]').forEach(button => {
-        button.setAttribute('aria-pressed', String(button.dataset.muscleView === name));
-      });
-    };
-    section.querySelectorAll('[data-muscle-view]').forEach(button => {
-      button.addEventListener('click', () => selectView(button.dataset.muscleView));
-    });
-    let touchStart = null;
-    const art = section.querySelector('.muscle-recency-figures');
-    art.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'mouse' || event.target.closest('[data-muscle]')) return;
-      touchStart = {x: event.clientX, y: event.clientY};
-    }, {passive: true});
-    art.addEventListener('pointerup', event => {
-      if (!touchStart) return;
-      const dx = event.clientX - touchStart.x;
-      const dy = event.clientY - touchStart.y;
-      touchStart = null;
-      if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-      const active = views.findIndex(view => view.dataset.active === 'true');
-      const next = (active + (dx < 0 ? 1 : -1) + views.length) % views.length;
-      selectView(views[next].dataset.muscleFigure);
-    }, {passive: true});
-    art.addEventListener('pointercancel', () => { touchStart = null; }, {passive: true});
 
-    const ageText = days => days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`;
-    const selectRegion = (region, groupName) => {
-      const entry = recency[groupName];
-      section.querySelectorAll('[data-muscle][data-group]').forEach(item => {
-        const selected = item.dataset.group === groupName;
-        item.setAttribute('aria-pressed', String(selected));
-        item.classList.toggle('is-selected', selected);
-      });
-      const title = document.createElement('strong');
-      title.textContent = groupName;
-      const description = document.createElement('span');
-      description.textContent = entry.days_ago === null
-        ? 'No logged history'
-        : `Last trained ${ageText(entry.days_ago)} (${entry.last_trained}) · ${entry.exercise}`;
-      detail.replaceChildren(title, description);
-      region.focus();
-    };
-    section.querySelectorAll('.muscle-recency-stage > svg').forEach(svg => {
-      svg.setAttribute('role', 'presentation');
-      svg.removeAttribute('aria-label');
-      svg.querySelectorAll('[data-muscle]').forEach(region => {
-        const groupName = regionGroups[region.dataset.muscle];
-        if (!groupName) {
-          region.style.display = 'none';
-          region.setAttribute('aria-hidden', 'true');
-          return;
-        }
-        const entry = recency[groupName];
-        region.dataset.group = groupName;
-        region.style.fill = entry.color;
-        region.style.fillOpacity = '.5';
-        region.setAttribute('role', 'button');
-        region.setAttribute('tabindex', '0');
-        region.setAttribute('aria-pressed', 'false');
-        region.setAttribute('aria-label', entry.days_ago === null
-          ? `${groupName}: no logged history`
-          : `${groupName}: last trained ${ageText(entry.days_ago)} with ${entry.exercise}`);
-        Array.from(region.querySelectorAll('path')).forEach(path => {
-          const hitTarget = path.cloneNode(false);
-          hitTarget.setAttribute('class', 'muscle-hit-target');
-          hitTarget.setAttribute('fill', 'transparent');
-          hitTarget.setAttribute('stroke', 'none');
-          hitTarget.setAttribute('pointer-events', 'fill');
-          hitTarget.setAttribute('aria-hidden', 'true');
-          region.append(hitTarget);
+    if (!boundMuscleRecency.has(section)) {
+      boundMuscleRecency.add(section);
+      const selectView = name => {
+        views.forEach(view => {
+          view.dataset.direction = name === 'back' ? 'next' : 'previous';
+          view.dataset.active = String(view.dataset.muscleFigure === name);
         });
-        region.addEventListener('click', () => selectRegion(region, groupName));
-        region.addEventListener('keydown', event => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            selectRegion(region, groupName);
+        section.querySelectorAll('[data-muscle-view]').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.muscleView === name));
+        });
+      };
+      section.querySelectorAll('[data-muscle-view]').forEach(button => {
+        button.addEventListener('click', () => selectView(button.dataset.muscleView));
+      });
+
+      let start = null;
+      let suppressClickUntil = 0;
+      const figures = section.querySelector('.muscle-recency-figures');
+      figures?.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'mouse') return;
+        start = {x:event.clientX, y:event.clientY};
+      }, {passive:true});
+      figures?.addEventListener('pointerup', event => {
+        if (!start) return;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        start = null;
+        if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+        const active = views.findIndex(view => view.dataset.active === 'true');
+        const next = (active + (dx < 0 ? 1 : -1) + views.length) % views.length;
+        suppressClickUntil = Date.now() + 450;
+        selectView(views[next].dataset.muscleFigure);
+      }, {passive:true});
+      figures?.addEventListener('pointercancel', () => { start = null; }, {passive:true});
+      figures?.addEventListener('click', event => {
+        if (Date.now() > suppressClickUntil) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+      }, true);
+
+      const ageText = days => days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`;
+      const selectRegion = (region, groupName) => {
+        const entry = section._muscleRecency?.[groupName];
+        if (!entry) return;
+        section.querySelectorAll('[data-muscle][data-group]').forEach(item => {
+          const selected = item.dataset.group === groupName;
+          item.setAttribute('aria-pressed', String(selected));
+          item.classList.toggle('is-selected', selected);
+        });
+        const title = document.createElement('strong');
+        title.textContent = groupName;
+        const description = document.createElement('span');
+        description.textContent = entry.days_ago === null
+          ? 'No logged history in this app'
+          : `Last trained ${ageText(entry.days_ago)} (${entry.last_trained}) \u00b7 ${entry.exercise}`;
+        detail?.replaceChildren(title, description);
+        region.focus();
+      };
+      section.querySelectorAll('.muscle-recency-stage > svg').forEach(svg => {
+        svg.setAttribute('role', 'presentation');
+        svg.removeAttribute('aria-label');
+        svg.querySelectorAll('[data-muscle]').forEach(region => {
+          const name = regionGroups[region.dataset.muscle];
+          if (!name) {
+            region.style.display = 'none';
+            region.setAttribute('aria-hidden', 'true');
+            return;
+          }
+          region.dataset.group = name;
+          region.style.fill = 'var(--muscle-neutral)';
+          region.style.fillOpacity = '.28';
+          region.setAttribute('role', 'button');
+          region.setAttribute('tabindex', '0');
+          region.setAttribute('aria-pressed', 'false');
+          if (!boundMuscleRegions.has(region)) {
+            boundMuscleRegions.add(region);
+            region.addEventListener('click', () => selectRegion(region, name));
+            region.addEventListener('keydown', event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                selectRegion(region, name);
+              }
+            });
+          }
+          if (!region.querySelector('.muscle-hit-target')) {
+            Array.from(region.querySelectorAll(':scope > path')).forEach(path => {
+              const target = path.cloneNode(false);
+              target.setAttribute('class', 'muscle-hit-target');
+              target.setAttribute('fill', 'transparent');
+              target.setAttribute('stroke', 'none');
+              target.setAttribute('pointer-events', 'fill');
+              target.setAttribute('aria-hidden', 'true');
+              region.append(target);
+            });
           }
         });
       });
-    });
+    }
+
+    if (!section.dataset.muscleRecency) {
+      section.setAttribute('aria-busy', 'true');
+      return;
+    }
+    if (section.dataset.recencyApplied === section.dataset.muscleRecency) return;
+    try {
+      const recency = JSON.parse(section.dataset.muscleRecency);
+      section._muscleRecency = recency;
+      section.querySelectorAll('[data-muscle][data-group]').forEach(region => {
+        const entry = recency[region.dataset.group];
+        if (!entry) return;
+        region.style.fill = entry.color || 'var(--muscle-neutral)';
+        region.style.fillOpacity = entry.days_ago === null ? '.28' : '.62';
+        region.setAttribute('aria-label', entry.days_ago === null
+          ? `${region.dataset.group}: no logged history in this app`
+          : `${region.dataset.group}: last trained ${entry.days_ago} days ago with ${entry.exercise}`);
+      });
+      section.dataset.recencyApplied = section.dataset.muscleRecency;
+      section.removeAttribute('aria-busy');
+    } catch (error) {
+      console.error('Unable to apply muscle recency data.', error);
+      section.setAttribute('aria-busy', 'false');
+      if (detail) detail.textContent = 'Muscle training details could not be loaded.';
+    }
   });
 }
 document.addEventListener('DOMContentLoaded', initMuscleRecency);
@@ -338,6 +361,10 @@ function fetchOverviewDetails() {
         throw new Error('Overview details unavailable');
       }
       return response.text();
+    }).then(html => {
+      // Keep a successful response even when the Overview tab is no longer active.
+      overviewDetailsMarkup = html;
+      return html;
     }).catch(error => {
       overviewDetailsRequest = null;
       throw error;
@@ -374,13 +401,12 @@ const loadOverviewHeavy = () => {
       target.replaceChildren(...Array.from(fragment.childNodes).map(node => document.importNode(node, true)));
       target.dataset.loaded = 'true';
       target.removeAttribute('aria-busy');
-      overviewDetailsMarkup = html;
       document.dispatchEvent(new CustomEvent('app:navigated'));
     } catch (error) {
       if (error.message === 'Login required') return;
       target.dataset.loading = 'false';
       target.removeAttribute('aria-busy');
-      target.innerHTML = '<p class="muted overview-loading">Training details could not be loaded.</p>';
+      target.innerHTML = '<div class="progress-stats-retry"><span>Training details could not be loaded.</span><button type="button" data-retry-overview>Retry</button></div>';
     }
   }).finally(() => {
     target.overviewRequest = false;
@@ -391,6 +417,15 @@ const loadOverviewHeavy = () => {
 };
 document.addEventListener('DOMContentLoaded', loadOverviewHeavy);
 document.addEventListener('app:navigated', loadOverviewHeavy);
+
+document.addEventListener('click', event => {
+  if (event.target.closest('[data-retry-overview]')) {
+    overviewDetailsRequest = null;
+    const target = document.getElementById('overview-heavy-content');
+    if (target) { target.dataset.loaded = 'false'; target.innerHTML = '<p class="muted overview-loading">Loading training details...</p>'; }
+    loadOverviewHeavy();
+  }
+});
 
 function loadProgressStats() {
   if (location.pathname !== '/progress' || new URLSearchParams(location.search).has('exercise_id')) return;
@@ -406,7 +441,8 @@ function loadProgressStats() {
         }).then(async response => {
           if (!response.ok || new URL(response.url, location.origin).pathname === '/login') throw new Error(`Progress stats unavailable (${response.status})`);
           return response.text();
-        }).catch(error => { progressStatsResponse = null; throw error; });
+        }).then(html => { progressStatsMarkup = html; return html; })
+          .catch(error => { progressStatsResponse = null; throw error; });
       }
       const html = progressStatsMarkup || await progressStatsResponse;
       if (!target.isConnected || location.pathname !== '/progress') return;
@@ -419,13 +455,43 @@ function loadProgressStats() {
       document.dispatchEvent(new CustomEvent('app:navigated'));
     } catch (error) {
       console.error('Unable to load Progress training stats.', error);
-      target.innerHTML = '<p class="muted">Training stats could not be loaded. Reopen Progress to try again.</p>';
+      target.dataset.error = 'true';
+      const message = document.createElement('span');
+      message.textContent = `Training stats could not be loaded (${error.message}).`;
+      const retry = document.createElement('button');
+      retry.type = 'button'; retry.dataset.retryProgressStats = '';
+      retry.textContent = 'Retry';
+      const state = document.createElement('div'); state.className = 'progress-stats-retry';
+      state.append(message, retry); target.replaceChildren(state);
       target.setAttribute('aria-busy', 'false');
     }
   }).finally(() => { target.progressRequest = false; });
 }
 document.addEventListener('DOMContentLoaded', loadProgressStats);
 document.addEventListener('app:navigated', loadProgressStats);
+document.addEventListener('click', event => {
+  if (!event.target.closest('[data-retry-progress-stats]')) return;
+  const target = document.getElementById('progress-visual-stats');
+  if (!target) return;
+  progressStatsResponse = null;
+  target.dataset.error = 'false';
+  target.dataset.loaded = 'false';
+  target.innerHTML = '<p class="progress-stats-state" data-progress-state role="status">Loading your training stats...</p>';
+  loadProgressStats();
+});
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-refresh-app]');
+  if (!button) return;
+  button.disabled = true;
+  button.textContent = 'Refreshing…';
+  try {
+    if ('caches' in window) await Promise.all((await caches.keys()).map(key => caches.delete(key)));
+  } catch (error) {
+    console.warn('Could not clear this app’s browser cache.', error);
+  }
+  location.replace(`/account?refreshed=1&refresh=${Date.now()}`);
+});
 
 const boundExerciseSearches = new WeakSet();
 

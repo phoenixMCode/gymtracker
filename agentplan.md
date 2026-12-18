@@ -1,5 +1,43 @@
 # Workout Tracker polish
 
+## Mobile screenshots and reliability overhaul (2026-12-17) - implementation complete; device checks pending
+- [x] Restore volumetric muscle diagrams: diagnosed missing artwork/colors and front/back switching; inspect all related assets, route markup, and interaction code.
+- [x] Fix Progress training stats, which currently show "Training stats cannot be loaded. Reopen Progress to try again"; make retry/reopening actually recover and identify the root cause.
+- [x] Keep the active workout timer in one place while Workout is open; verify one timer remains with the shared banner.
+- [x] Fix Calendar weekday labels so names such as THU remain on one line on mobile.
+- [x] Make split rest days editable and split-day ordering easy to change with drag and drop; persist the chosen order and rest pattern safely.
+- [x] Add an Account action to refresh the app so it can pick up updates; clear browser Cache Storage when available while preserving workout data and preferences.
+- [x] Add a small version label at the bottom of app pages, starting at 2.7; increment manually for each deployment (2.8, 2.9, 3.0, and onward).
+- [x] Make Overview retain loaded content after the first successful load instead of fetching/rendering it again on every visit.
+- [x] Give each Recent progress exercise its own distinct compact box.
+- [x] Audit app reliability, loading speed, stale caches, mobile layout, and training-detail/volumetric-coverage issues; implement and track fixes below.
+- [x] Review the user's mobile screenshots and capture affected page, viewport, and visible state as a reference.
+
+### Diagnoses and implementation
+- Overview's deferred `/overview/heavy` response failed to render because `overview_heavy.html` called `display_weight(...)` as a global while the helper was registered only as a Jinja filter. The failed response prevented muscle recency data and deferred Overview details from arriving; front/back controls were also initialized only after that data arrived. Exposed the helper as a template global, initialize view/swipe controls before data arrives, and add an Overview retry.
+- `/progress/stats` failed when recent workout data existed: `overview_summary()` omitted `exercise_id` from the `recent_win` object, while `progress_visual_stats()` used it to build the featured chart. Added the field to both query paths, added server exception logging, and an in-place retry with the failing HTTP status/message.
+- Re-encoded the transparent source muscle artwork as WebP at quality 88. Front: 413,904 to 118,678 bytes; back: 394,255 to 112,690 bytes. Alpha remains transparent; removed the matte JPEG derivatives. The existing no-legend design stays in place.
+- Split order/rest cadence is stored per active split in migration 13. The Calendar editor supports pointer drag, keyboard reordering, adding/removing rest days, and validates that every workout remains in the cycle. Existing scheduled dates are preserved; new or deleted split days are reconciled into the saved pattern.
+- Added a cache-clearing Account refresh action and a shared v2.7 footer. No service worker exists in this app; reload refreshes the versioned assets and drops in-memory page caches.
+- The browser access host was unavailable in this session. Automated layout checks at 320 px, modern iPhone width, and desktop, plus live slow-network and real-device swipe/drag checks, remain pending below.
+
+### Checks completed
+- Full suite: 127 passed, 3 skipped. Added persistence coverage for edited split order/rest slots and Account version/refresh UI; updated older expectations to the currently approved Workout/Calendar/Overview layouts.
+- Python compileall, JavaScript syntax checks, template rendering through the test suite, static route checks, and `git diff --check` passed.
+- No production database was changed. No commit, push, or deployment was performed.
+- [x] Review the user's mobile screenshots and capture affected page, viewport, and visible state as a reference.
+
+### Screenshot observations (IMG_5378 to IMG_5381; iPhone captures)
+- Calendar (IMG_5378): Thursday wraps as "TH" / "U"; the date and Today badge crowd the weekday. Friday's 7-exercise label wraps to a lone "s" and SA is ambiguous. The split preview cards are tall and uneven, with a partial third card; Move the whole plan sits far below the split controls.
+- Workout (IMG_5379, rest day): substantial blank vertical space above Rest day and before Log an individual set; the date appears in multiple places; the recovery caption repeats the rest-day message. Screenshot is idle and does not confirm timer duplication.
+- Progress (IMG_5380): stats error is visible while search and recent entries remain available. Exercise label is stranded below the search controls; View progress wraps into a tall button; Recent progress items clip at the right edge; the chart note has a large gap above it.
+- Overview (IMG_5381): gray anatomy masks cover fine muscle detail and include angular shoulder regions; map/caption crowd the bottom navigation; Front and Back controls dominate; no legend is visible. Only Front is pictured, so Back alignment/switching still needs a live check.
+- These images establish visual symptoms only; they do not identify the Progress request failure or measure loading time.
+
+### Attached review document (reference, not independent authorization)
+- `Gym-Tracker-Mobile-Review.zip` contains `Styling-and-Loading-Review.md` and four original PNG screenshots. Its proposed fix order and detailed design suggestions are recorded as reference material, not additional instructions from the user.
+- In particular, confirm proposed changes such as renaming Volumetric Coverage, recency color thresholds/legend semantics, changing Recent progress to a vertical list, and altering navigation layout against the user's stated goals before treating them as requirements.
+
 ## Calendar, caching, workout controls and global weight units (2026-12-17)
 - [x] Show today and the next two days in Calendar; add a compact active-split overview below, with Edit split beside it.
 - [x] Diagnose and fix the apparent extra rest days after Shoulders & Arms without changing the intended workout order or rewriting planned dates.
@@ -28,17 +66,17 @@
 - [x] Remove the white matte behind volumetric muscle artwork with transparent PNG artwork.
 - [x] Verify targeted route/session behavior and run automated checks; browser viewport verification is unavailable in this environment.
 
-## Request
-- [ ] Match the provided shoe image: warm cream/ivory, suede beige/gray, bold athletic red, dark brown/charcoal; readable contrast and spacing.
-- [ ] Compress front/back muscle artwork for faster download.
-- [ ] Remove the legend below the muscle diagram.
-- [ ] Let users swipe horizontally between front and back muscle views in either direction, with a restrained animation.
-- [ ] Fix calendar touch drag so the workout card tracks the finger; show the target while hovering.
-- [ ] Dropping a workout where it started should not submit or reload.
-- [ ] For every page request taking over 500 ms, blur/darken the interface and show a centered rotating barbell plate. Clear it after success or failure.
-- [ ] Eagerly preload every app page possible on initial open to make switching fast.
-- [ ] Disable text selection across the app, preserving usable inputs and accessible controls.
-- [ ] Add motion where it helps taps, swipes, loading, and navigation.
+## Earlier implementation request
+- [x] Match the provided shoe image: warm cream/ivory, suede beige/gray, bold athletic red, dark brown/charcoal; readable contrast and spacing.
+- [x] Compress front/back muscle artwork for faster download.
+- [x] Remove the legend below the muscle diagram.
+- [x] Let users swipe horizontally between front and back muscle views in either direction, with a restrained animation.
+- [x] Fix calendar touch drag so the workout card tracks the finger; show the target while hovering.
+- [x] Dropping a workout where it started should not submit or reload.
+- [x] For page navigation and deferred page updates taking over 500 ms, blur/darken the interface and show a centered rotating barbell plate; clear it after success or failure.
+- [x] Eagerly preload app pages possible on initial open with bounded same-origin requests.
+- [x] Disable text selection across the app, preserving usable inputs and accessible controls.
+- [x] Add motion where it helps taps, swipes, loading, and navigation.
 
 ## Work log
 - [x] Inspect current theme, assets, calendar drag/drop, muscle views, navigation and project instructions.

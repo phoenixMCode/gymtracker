@@ -15,4 +15,4 @@
 {% if page*50 < total %}<a class="button-link" href="/imports?page={{ page+1 }}{% if exercise_id %}&exercise_id={{ exercise_id }}{% endif %}&issues_only={{ 'true' if issues_only else 'false' }}">Next</a>{% endif %}
 <section class="card"><h2>Other preserved records</h2><p>Body-weight logs, weekly plans and unmatched rows need review before mapping to live records.</p>
 {% for row in unmapped %}<details><summary>{{ row.title }}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ row.raw_json }}</pre><a href="/imports/source?key={{ row.source_key|urlencode }}">Original record</a></details>{% endfor %}</section>
-</main></body></html>
+</main>{% include 'app_footer.html' %}</body></html>

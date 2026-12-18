@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import logging
 import os
 import secrets
 import json
@@ -32,7 +33,7 @@ from app.analytics import (
     exercise_chart, exercise_group_roles, logged_sets, muscle_recency, muscle_volume,
     training_snapshot, weekly_review, METRICS,
 )
-from app.workout_calendar import calendar_days, move_schedule, prepare_schedule
+from app.workout_calendar import calendar_days, move_schedule, prepare_schedule, save_calendar_pattern
 from app.muscle_catalog import save_roles, MUSCLE_GROUPS, MUSCLE_TO_GROUP
 from app.coaching import present_proposal
 from app.videos import ALLOWED_VIDEO_TYPES, media_type, safe_upload_path, stream_upload
@@ -40,6 +41,7 @@ from app.coaching import rules_based_proposal
 from app.ollama import chat, propose_json
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 APP_DIRECTORY = Path(__file__).resolve().parent
 STATIC_DIRECTORY = APP_DIRECTORY / 'static'
 MUSCLE_REGION_AXES = {
@@ -60,6 +62,7 @@ def static_asset_version():
 
 
 ASSET_VERSION = static_asset_version()
+APP_VERSION = '2.7'
 
 
 @asynccontextmanager
@@ -189,7 +192,9 @@ def display_weight(value, source_units, target_units):
 
 
 templates.env.filters['display_weight'] = display_weight
+templates.env.globals['display_weight'] = display_weight
 templates.env.globals['asset_version'] = ASSET_VERSION
+templates.env.globals['app_version'] = APP_VERSION
 
 
 def preferred_display_units(request: Request) -> str:
@@ -993,8 +998,12 @@ def progress_visual_stats(database, units='lb'):
 
 @app.get('/progress/stats', response_class=HTMLResponse)
 def progress_stats(request: Request) -> HTMLResponse:
-    with connect(settings.database_target) as database:
-        context = progress_visual_stats(database, units=preferred_display_units(request))
+    try:
+        with connect(settings.database_target) as database:
+            context = progress_visual_stats(database, units=preferred_display_units(request))
+    except Exception as error:
+        logger.exception('Progress training stats failed')
+        raise HTTPException(status_code=500, detail='Training stats are temporarily unavailable') from error
     response = templates.TemplateResponse(request, 'training_stats.html', context)
     response.headers['Cache-Control'] = 'private, no-store'
     return response
@@ -1363,6 +1372,22 @@ def workout_calendar(
              'exercise_names': exercise_names.get(day['id'], [])}
             for day in split_days
         ]
+        pattern_row = database.execute(
+            'SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?',
+            (split['id'],),
+        ).fetchone() if split else None
+        split_days_by_id = {day['id']: day for day in split_days}
+        split_pattern = []
+        if pattern_row:
+            for index, day_id in enumerate(json.loads(pattern_row['pattern_json']), start=1):
+                if day_id is None:
+                    split_pattern.append({'token': 'rest', 'name': 'Rest day', 'slot': index})
+                elif day_id in split_days_by_id:
+                    day = split_days_by_id[day_id]
+                    split_pattern.append({
+                        'token': str(day_id), 'name': day['day_name'], 'slot': index,
+                        'exercise_count': day['exercise_count'],
+                    })
         entries = [
             {**dict(entry), 'exercise_count': exercise_counts.get(entry['split_day_id'], 0)}
             for entry in entries
@@ -1373,6 +1398,7 @@ def workout_calendar(
         'page_title': 'Workout calendar',
         'split': split,
         'split_days': split_days,
+        'split_pattern': split_pattern,
         'exercises': exercises,
         'muscle_catalog': MUSCLE_GROUPS,
         'exercise_day': exercise_day,
@@ -1386,6 +1412,26 @@ def workout_calendar(
     if not request.cookies.get('csrf_token'):
         response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
     return response
+
+
+@app.post('/calendar/split-pattern', response_class=RedirectResponse)
+def update_calendar_pattern(
+    request: Request,
+    csrf_token_value: str = Form(alias='csrf_token'),
+    pattern: str = Form(),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_target) as database, transaction(database):
+        split = database.execute('SELECT id FROM split_templates WHERE is_active=1 LIMIT 1').fetchone()
+        if not split:
+            raise HTTPException(status_code=409, detail='Create an active split first')
+        try:
+            tokens = [token.strip() for token in pattern.split(',') if token.strip()]
+            values = [None if token == 'rest' else int(token) for token in tokens]
+            save_calendar_pattern(database, split['id'], values)
+        except (ValueError, OverflowError) as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+    return RedirectResponse('/calendar?pattern_saved=1', status_code=303)
 
 
 @app.post('/calendar/move', response_class=RedirectResponse)

@@ -1,0 +1,111 @@
+(() => {
+  const boundEditors = new WeakSet();
+
+  function initSplitPatternEditors() {
+    document.querySelectorAll('[data-split-pattern-editor]').forEach(form => {
+      if (boundEditors.has(form)) return;
+      boundEditors.add(form);
+      const list = form.querySelector('[data-split-pattern-list]');
+      const value = form.querySelector('[data-split-pattern-value]');
+      const status = form.querySelector('[data-split-pattern-status]');
+      if (!list || !value) return;
+
+      const slots = () => Array.from(list.querySelectorAll('[data-split-slot]'));
+      const refresh = () => {
+        slots().forEach((slot, index) => {
+          const number = slot.querySelector('.split-slot-index');
+          const up = slot.querySelector('[data-split-move="up"]');
+          const down = slot.querySelector('[data-split-move="down"]');
+          if (number) number.textContent = String(index + 1);
+          if (up) up.disabled = index === 0;
+          if (down) down.disabled = index === slots().length - 1;
+        });
+        value.value = slots().map(slot => slot.dataset.token).join(',');
+      };
+      const say = message => { if (status) status.textContent = message; };
+      const insertRelative = (slot, target, after) => {
+        if (!target || slot === target) return;
+        if (after) list.insertBefore(slot, target.nextSibling);
+        else list.insertBefore(slot, target);
+        refresh();
+      };
+
+      let drag = null;
+      form.addEventListener('pointerdown', event => {
+        const handle = event.target.closest('[data-split-drag-handle]');
+        if (!handle || event.button !== 0) return;
+        const slot = handle.closest('[data-split-slot]');
+        if (!slot) return;
+        drag = {slot, pointerId:event.pointerId, x:event.clientX, y:event.clientY, active:false};
+      });
+      document.addEventListener('pointermove', event => {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        if (!drag.active && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+        drag.active = true;
+        event.preventDefault();
+        drag.slot.classList.add('is-dragging');
+        const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-split-slot]');
+        if (target && list.contains(target) && target !== drag.slot) {
+          const rect = target.getBoundingClientRect();
+          insertRelative(drag.slot, target, event.clientY > rect.top + rect.height / 2);
+        }
+      }, {passive:false});
+      document.addEventListener('pointerup', event => {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        const moved = drag.active;
+        drag.slot.classList.remove('is-dragging');
+        drag = null;
+        if (moved) {
+          refresh();
+          say('Workout order updated. Save split order to apply it.');
+        }
+      });
+      document.addEventListener('pointercancel', event => {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        drag.slot.classList.remove('is-dragging');
+        drag = null;
+      });
+
+      form.addEventListener('click', event => {
+        const remove = event.target.closest('[data-split-remove-rest]');
+        if (remove) {
+          remove.closest('[data-split-slot]')?.remove();
+          refresh();
+          say('Rest day removed. Save split order to apply the change.');
+          return;
+        }
+        const move = event.target.closest('[data-split-move]');
+        if (move) {
+          const slot = move.closest('[data-split-slot]');
+          const sibling = move.dataset.splitMove === 'up' ? slot.previousElementSibling : slot.nextElementSibling;
+          if (sibling) {
+            if (move.dataset.splitMove === 'up') list.insertBefore(slot, sibling);
+            else list.insertBefore(sibling, slot);
+            refresh();
+            say('Workout order updated. Save split order to apply it.');
+          }
+          return;
+        }
+        if (event.target.closest('[data-split-add-rest]')) {
+          if (slots().length >= 28) {
+            say('A cycle can contain up to 28 slots.');
+            return;
+          }
+          const slot = document.createElement('li');
+          slot.className = 'split-pattern-slot is-rest';
+          slot.dataset.splitSlot = '';
+          slot.dataset.token = 'rest';
+          slot.innerHTML = '<button class="split-drag-handle" type="button" data-split-drag-handle aria-label="Drag or reorder Rest day" title="Drag to reorder">↕</button><span class="split-slot-index"></span><strong>Rest day</strong><small>Recovery</small><button class="split-slot-remove" type="button" data-split-remove-rest aria-label="Remove rest day">×</button><div class="split-slot-keyboard"><button type="button" data-split-move="up" aria-label="Move Rest day earlier">↑</button><button type="button" data-split-move="down" aria-label="Move Rest day later">↓</button></div>';
+          list.append(slot);
+          refresh();
+          say('Rest day added. Drag it to the desired place and save split order.');
+        }
+      });
+      form.addEventListener('submit', refresh);
+      refresh();
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', initSplitPatternEditors);
+  document.addEventListener('app:navigated', initSplitPatternEditors);
+})();

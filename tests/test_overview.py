@@ -60,14 +60,14 @@ def test_overview_reads_performed_sets_once(monkeypatch):
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
-    assert 'data-muscle-recency=' in response.text
-    assert 'aria-label="Training summary"' in response.text
+    assert 'data-muscle-recency=' not in response.text
     assert 'id="overview-heavy-content"' in response.text
     assert heavy_response.status_code == 200
     assert heavy_response.headers["cache-control"] == "no-store"
-    assert 'id="overview-stats"' in heavy_response.text
+    assert 'data-muscle-recency=' in heavy_response.text
+    assert 'aria-label="Last 14 days summary"' in heavy_response.text
     initial_reads = [statement for statement in statements[:overview_end] if "FROM PERFORMED_SETS" in statement.upper()]
-    assert len(initial_reads) == 1
+    assert len(initial_reads) == 0
     initial_plan_reads = [
         statement for statement in statements[:overview_end]
         if statement.lstrip().upper().startswith("SELECT")

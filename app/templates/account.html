@@ -25,6 +25,12 @@
         {% if units_saved %}<p class="notice" role="status">Weight display preference saved.</p>{% endif %}
     </form>
 </section>
+<section class="card account-refresh" aria-labelledby="refresh-app-heading">
+    <h2 id="refresh-app-heading">Update the app</h2>
+    <p class="muted">Reload the latest app files on this device. Your workouts and preferences are kept.</p>
+    <button type="button" class="secondary" data-refresh-app>Refresh app</button>
+    {% if request.query_params.get('refreshed') %}<p class="notice" role="status">App refreshed.</p>{% endif %}
+</section>
 {% if cloud_mode %}<section class="card"><h2>Sign out</h2><p class="muted">End this account session on this device.</p><form method="post" action="/logout">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Sign out</button>
 </form></section>{% endif %}

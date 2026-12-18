@@ -11,7 +11,7 @@ function initCalendarEditor() {
       const expanded = toggle.getAttribute('aria-expanded') === 'true';
       panel.hidden = expanded;
       toggle.setAttribute('aria-expanded', String(!expanded));
-      if (label) label.textContent = expanded ? 'Edit split' : 'Close split editor';
+      if (label) label.textContent = expanded ? 'Manage exercises' : 'Close exercise editor';
     });
   });
 }

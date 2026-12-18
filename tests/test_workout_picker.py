@@ -1,4 +1,5 @@
 from datetime import date
+from html import escape
 from fastapi.testclient import TestClient
 
 import app.main as main
@@ -12,7 +13,7 @@ def test_picker_does_not_start_or_resume_workouts():
     with TestClient(main.app) as client:
         for _ in range(2):
             page = client.get('/').text
-            assert '<h1>Workout</h1>' in page
+            assert "<h1>Today's plan</h1>" in page
             assert 'workout-header-chip' in page
             assert 'What&#39;s today?' not in page
             assert 'id="quick-exercise-search"' in page
@@ -27,7 +28,7 @@ def test_picker_does_not_start_or_resume_workouts():
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 0
         response = client.get('/')
-        assert '<h1>Workout</h1>' in response.text
+        assert "<h1>Today's plan</h1>" in response.text
         assert 'id="log-set"' not in response.text
         assert 'Resume workout' not in response.text
         with connect(main.settings.database_path) as db:
@@ -66,7 +67,7 @@ def test_selected_day_persists_through_logging_and_undo():
         response = client.post('/sets/undo', data=dict(csrf_token=client.cookies['csrf_token'], session_id=session['id']), follow_redirects=False)
         assert response.headers['location'] == f"/?session_id={session['id']}#log-set"
         client.post(f"/sessions/{session['id']}/complete", data=dict(csrf_token=client.cookies['csrf_token']))
-        assert '<h1>Workout</h1>' in client.get('/').text
+        assert "<h1>Today's plan</h1>" in client.get('/').text
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 1
 
@@ -233,8 +234,13 @@ def test_workout_landing_recommendation_tracks_calendar_moves(monkeypatch):
                     db, split_id, mode='all', target_date=today.isoformat(), today=today,
                 )
 
+        with connect(main.settings.database_path) as db:
+            moved_day = db.execute(
+                'SELECT d.day_name FROM training_calendar_entries e JOIN split_days d ON d.id=e.split_day_id '
+                'WHERE e.split_id=? ORDER BY e.position LIMIT 1', (split_id,),
+            ).fetchone()['day_name']
         page = client.get('/')
-        assert '<h2 id="today-plan-heading">Shoulders &amp; Arms</h2>' in page.text
+        assert f'<h2 id="today-plan-heading">{escape(moved_day)}</h2>' in page.text
         assert "Start workout" in page.text
         assert 'action="/workouts/start"' in page.text
         assert 'Open calendar' not in page.text
@@ -248,7 +254,12 @@ def test_workout_landing_recommendation_tracks_calendar_moves(monkeypatch):
             )
         page = client.get('/')
         assert '<h2 id="today-plan-heading">Rest day</h2>' in page.text
-        assert 'Next up: <strong>Shoulders &amp; Arms</strong>' in page.text
+        with connect(main.settings.database_path) as db:
+            next_day = db.execute(
+                'SELECT d.day_name FROM training_calendar_entries e JOIN split_days d ON d.id=e.split_day_id '
+                'WHERE e.split_id=? ORDER BY e.position LIMIT 1', (split_id,),
+            ).fetchone()['day_name']
+        assert f'Next up: <strong>{escape(next_day)}</strong>' in page.text
         assert '<time datetime="2026-12-17">Tomorrow</time>' in page.text
 
 

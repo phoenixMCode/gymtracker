@@ -151,3 +151,7 @@ MIGRATIONS[12] = (
     "CREATE TABLE training_calendar_entries (split_id INTEGER NOT NULL REFERENCES split_templates(id) ON DELETE CASCADE, position INTEGER NOT NULL, sequence_index INTEGER NOT NULL, planned_date TEXT NOT NULL, split_day_id INTEGER NOT NULL REFERENCES split_days(id) ON DELETE CASCADE, PRIMARY KEY(split_id,position))",
     "CREATE INDEX training_calendar_date ON training_calendar_entries(split_id,planned_date)",
 )
+
+MIGRATIONS[13] = (
+    "CREATE TABLE training_calendar_patterns (split_id INTEGER PRIMARY KEY REFERENCES split_templates(id) ON DELETE CASCADE, pattern_json TEXT NOT NULL)",
+)

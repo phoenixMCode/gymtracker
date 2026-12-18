@@ -129,6 +129,14 @@ def test_new_screens_and_set_attachment_validation():
         assert client.get(f"/videos/{video['id']}/file").content==b'fake-video'
 
 
+def test_account_includes_refresh_action_and_app_version():
+    with TestClient(main.app) as client:
+        response = client.get('/account')
+    assert response.status_code == 200
+    assert 'data-refresh-app' in response.text
+    assert 'Gym Tracker &#183; v2.7' in response.text
+
+
 def test_progress_search_omits_blank_and_placeholder_exercises():
     with TestClient(main.app) as client:
         client.get('/')

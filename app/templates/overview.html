@@ -1,8 +1,8 @@
 {% extends 'layout.html' %}
 {% block content %}
-<header class="page-header"><div><p class="eyebrow">Your training at a glance</p><h1>Overview</h1></div><a href="/program">Program</a></header>
+<header class="page-header"><div><p class="eyebrow">Your training at a glance</p><h1>Overview</h1></div><a class="overview-program-link" href="/program">Program</a></header>
 <section class="card muscle-recency" data-region-axes="{{ muscle_region_axes|tojson|forceescape }}" aria-labelledby="muscle-recency-title" aria-busy="true">
-    <header class="muscle-recency-header"><h2 id="muscle-recency-title">Volumetric Coverage</h2></header>
+    <header class="muscle-recency-header"><h2 id="muscle-recency-title">Muscle recency</h2><p id="muscle-recency-description" class="muted">Colors show when each muscle was last trained. Neutral areas have no logged history in this app.</p></header>
     <div class="muscle-recency-toggle" role="group" aria-label="Anatomy view">
         <button type="button" data-muscle-view="front" aria-pressed="true">Front</button>
         <button type="button" data-muscle-view="back" aria-pressed="false">Back</button>
@@ -10,17 +10,15 @@
     <div class="muscle-recency-figures">
         <figure class="muscle-recency-view" data-muscle-figure="front" data-active="true">
             <div class="muscle-recency-art"><div class="muscle-recency-stage">
-                <img class="muscle-base-art" src="/static/muscles-front.png?v={{ asset_version }}" alt="" loading="lazy" decoding="async">
+                <img class="muscle-base-art" src="/static/muscles-front.webp?v={{ asset_version }}" alt="" fetchpriority="high" decoding="async">
                 {% include 'muscle-overlay-front.html' %}
             </div></div>
-            <figcaption>Front</figcaption>
         </figure>
         <figure class="muscle-recency-view" data-muscle-figure="back" data-active="false">
             <div class="muscle-recency-art"><div class="muscle-recency-stage">
-                <img class="muscle-base-art" src="/static/muscles-back.png?v={{ asset_version }}" alt="" loading="lazy" decoding="async">
+                <img class="muscle-base-art" src="/static/muscles-back.webp?v={{ asset_version }}" alt="" loading="lazy" decoding="async">
                 {% include 'muscle-overlay-back.html' %}
             </div></div>
-            <figcaption>Back</figcaption>
         </figure>
     </div>
     <div class="muscle-recency-detail" data-muscle-detail aria-live="polite" aria-atomic="true"></div>
