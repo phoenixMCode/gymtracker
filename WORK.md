@@ -313,3 +313,7 @@
 - Reworked the Workout landing around one header/date-or-elapsed chip, one active-session Resume action, today’s plan/next-up and quiet empty workout action. Added matching timer header to the active logger and kept fresh server state on Workout navigation.
 - Added reusable gum tint/chip tokens, accessible equal-width selected Workout tab, responsive card spacing, and cleared competing calendar shortcuts.
 - Validation: 125 pytest passed, 3 skipped; `node --check` for workout.js/charts.js, Python compileall and `git diff --check` passed. Browser access host was unavailable, so requested viewport screenshots and live browser interactions remain unverified. No production data or deployment touched.
+### 2026-12-17 - Loading veil timing correction
+- Moved the 500 ms threshold from page fetch completion to the full navigation operation. The veil now remains active until the page shell is replaced; slow response parsing yields a paint before replacement so the veil can show over the old screen while the update happens.
+- Background shell prefetches do not trigger the overlay. Overview detail loading remains covered through its DOM insertion; the standalone Workout picker now includes the shared veil.
+- Validation: `node --check app/static/charts.js` and `git diff --check` passed. Browser host unavailable; slow-network visual behavior remains pending. No production data or deployment changed.

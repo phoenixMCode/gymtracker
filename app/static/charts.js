@@ -277,27 +277,59 @@ let overviewDetailsRequest;
 const loading = (() => {
   let timer;
   let pending = 0;
+  let pendingStartedAt = 0;
+  let revealPromise;
   const veil = () => document.querySelector('.page-loading-veil');
+  const reveal = () => {
+    const overlay = veil();
+    if (!overlay || overlay.dataset.visible === 'true') return;
+    overlay.dataset.visible = 'true';
+    overlay.setAttribute('aria-hidden', 'false');
+    revealPromise = new Promise(resolve => {
+      window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
+    });
+  };
   const begin = () => {
+    if (!pending) {
+      pendingStartedAt = Date.now();
+      revealPromise = null;
+      timer = window.setTimeout(() => { if (pending) reveal(); }, 500);
+    }
     pending += 1;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => { if (pending && veil()) veil().dataset.visible = 'true'; }, 500);
   };
   const end = () => {
     pending = Math.max(0, pending - 1);
-    if (!pending) { window.clearTimeout(timer); if (veil()) veil().dataset.visible = 'false'; }
+    if (!pending) {
+      window.clearTimeout(timer);
+      if (veil()) {
+        veil().dataset.visible = 'false';
+        veil().setAttribute('aria-hidden', 'true');
+      }
+      revealPromise = null;
+    }
   };
-  const wrap = async promise => { begin(); try { return await promise; } finally { end(); } };
+  const beforeUpdate = async () => {
+    const overlay = veil();
+    if (!pending || Date.now() - pendingStartedAt < 500 || !overlay) return;
+    window.clearTimeout(timer);
+    reveal();
+    if (revealPromise) await revealPromise;
+  };
+  const wrap = async operation => {
+    begin();
+    try { return await (typeof operation === 'function' ? operation() : operation); }
+    finally { end(); }
+  };
   window.addEventListener('app:loading-start', begin);
   window.addEventListener('app:loading-end', end);
-  return {wrap};
+  return {wrap, beforeUpdate};
 })();
 
 function fetchOverviewDetails() {
   if (!overviewDetailsRequest) {
-    overviewDetailsRequest = loading.wrap(fetch('/overview/heavy', {
+    overviewDetailsRequest = fetch('/overview/heavy', {
       credentials: 'same-origin', cache: 'no-store', headers: {'X-App-Navigation': '1'}
-    })).then(response => {
+    }).then(response => {
       if (!response.ok || new URL(response.url, location.origin).pathname === '/login') {
         throw new Error('Overview details unavailable');
       }
@@ -318,20 +350,24 @@ const loadOverviewHeavy = () => {
   target.dataset.loading = 'true';
   target.setAttribute('aria-busy', 'true');
 
-  const request = () => fetchOverviewDetails().then(html => {
-    if (location.pathname !== '/overview' || !target.isConnected) return;
-    const parsed = new DOMParser().parseFromString(html, 'text/html');
-    const fragment = parsed.getElementById('overview-heavy-content');
-    if (!fragment) throw new Error('Overview response has no heavy content fragment');
-    target.replaceChildren(...Array.from(fragment.childNodes).map(node => document.importNode(node, true)));
-    target.dataset.loaded = 'true';
-    target.removeAttribute('aria-busy');
-    document.dispatchEvent(new CustomEvent('app:navigated'));
-  }).catch(error => {
-    if (error.message === 'Login required') return;
-    target.dataset.loading = 'false';
-    target.removeAttribute('aria-busy');
-    target.innerHTML = '<p class="muted overview-loading">Training details could not be loaded.</p>';
+  const request = () => loading.wrap(async () => {
+    try {
+      const html = await fetchOverviewDetails();
+      if (location.pathname !== '/overview' || !target.isConnected) return;
+      const parsed = new DOMParser().parseFromString(html, 'text/html');
+      const fragment = parsed.getElementById('overview-heavy-content');
+      if (!fragment) throw new Error('Overview response has no heavy content fragment');
+      await loading.beforeUpdate();
+      target.replaceChildren(...Array.from(fragment.childNodes).map(node => document.importNode(node, true)));
+      target.dataset.loaded = 'true';
+      target.removeAttribute('aria-busy');
+      document.dispatchEvent(new CustomEvent('app:navigated'));
+    } catch (error) {
+      if (error.message === 'Login required') return;
+      target.dataset.loading = 'false';
+      target.removeAttribute('aria-busy');
+      target.innerHTML = '<p class="muted overview-loading">Training details could not be loaded.</p>';
+    }
   }).finally(() => {
     target.overviewRequest = false;
     target.dataset.loading = 'false';
@@ -401,7 +437,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
     if (shellCache.has(key)) return shellCache.get(key);
     if (!preparePage.pending) preparePage.pending = new Map();
     if (preparePage.pending.has(key)) return preparePage.pending.get(key);
-    const promise = loading.wrap(fetch(url, {credentials:'same-origin', cache:'no-store', headers:{'X-App-Navigation':'1'}})
+    const promise = fetch(url, {credentials:'same-origin', cache:'no-store', headers:{'X-App-Navigation':'1'}})
       .then(response => {
         if (!response.ok) throw new Error(`Page request failed: ${response.status}`);
         if (new URL(response.url, location.origin).pathname === '/login') {
@@ -430,7 +466,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
         shellCache.set(key, state);
         return state;
       })
-      .finally(() => preparePage.pending.delete(key)));
+      .finally(() => preparePage.pending.delete(key));
     preparePage.pending.set(key, promise);
     return promise;
   }
@@ -484,10 +520,13 @@ document.addEventListener('app:navigated', initExerciseSearch);
     try {
       if (cacheCurrentPage) cacheCurrent();
       document.body.setAttribute('aria-busy', 'true');
-      const state = await preparePage(url);
-      if (push) history.pushState({appNavigation:true}, '', url);
-      restoreState(state);
-      window.scrollTo({top:0, behavior:'auto'});
+      await loading.wrap(async () => {
+        const state = await preparePage(url);
+        if (push) history.pushState({appNavigation:true}, '', url);
+        await loading.beforeUpdate();
+        restoreState(state);
+        window.scrollTo({top:0, behavior:'auto'});
+      });
     } catch (error) {
       if (error.message !== 'Login required') location.assign(url);
     } finally {

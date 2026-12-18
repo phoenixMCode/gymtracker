@@ -39,3 +39,9 @@
 - [x] Verify planned/unplanned active, scheduled and rest-day states with focused picker tests; full suite: 125 passed, 3 skipped; Python compile, JS syntax and diff checks passed.
 - [ ] Capture 320px, modern iPhone width and desktop visual checks for long names, focus, contrast, horizontal overflow, navigation/refresh/background timer. Browser host was unavailable, so live viewport inspection could not run.
 - [x] Review final diff and report changed files/checks.
+
+### Loading overlay timing follow-up
+- [x] Start the loading timer when navigation begins and keep it active through the page-shell replacement; a slow update reveals the veil before the new content is installed.
+- [x] Do not show the veil for background page prefetches. Keep Overview detail loading covered through its DOM update, and include the veil on the standalone Workout picker.
+- [x] JavaScript syntax and `git diff --check` pass.
+- [ ] Live slow-network browser interaction remains unverified because the browser host is unavailable.
