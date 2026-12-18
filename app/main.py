@@ -158,6 +158,20 @@ async def request_timing(request: Request, call_next):
     return response
 
 
+@app.middleware('http')
+async def consistent_security_headers(request: Request, call_next):
+    """Apply hardening headers even to responses returned early by middleware."""
+    response = await call_next(request)
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('Referrer-Policy', 'same-origin')
+    if request.url.path.startswith('/static/') is False:
+        response.headers.setdefault('Cache-Control', 'no-store')
+    if settings.cloud_mode:
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
+    return response
+
+
 def resume_workout_context(request: Request) -> dict:
     if request.url.path == '/login':
         return {'resume_workout': None}

@@ -128,3 +128,5 @@
 - [x] Run security review and test suite; auth, CSRF, database permissions and secrets are unchanged. Live Render confirms owner-only app routes remain behind server-side authentication.
 - [x] Validation: 127 tests passed, 3 PostgreSQL checks skipped, JavaScript syntax checks and `git diff --check` passed. One existing Starlette/httpx deprecation warning remains.
 - [x] Commit and push `96e77ee` to `main`; Render auto-deployed that commit to live, and the `/health` check returned HTTP 200.
+- [x] Security follow-up: ensure early auth/origin/worker responses also carry frame, content-type, referrer and cloud HSTS headers; regression check redirects.
+- [ ] Push and verify the final security-header follow-up deployment.

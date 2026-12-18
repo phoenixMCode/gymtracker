@@ -43,6 +43,10 @@ def test_all_private_routes_require_login(cloud_client):
         result = cloud_client.get(path)
         assert result.status_code == 303 and result.headers['location'] == '/login'
         assert result.headers['cache-control'] == 'no-store'
+        assert result.headers['x-content-type-options'] == 'nosniff'
+        assert result.headers['x-frame-options'] == 'DENY'
+        assert result.headers['referrer-policy'] == 'same-origin'
+        assert result.headers['strict-transport-security'] == 'max-age=31536000'
     assert cloud_client.get('/health').status_code == 200
     assert cloud_client.post('/body-weight', data={'weight': 80}).status_code == 303
     for path in ['/workouts/start', '/workouts/empty', '/sets', '/sets/edit']:
