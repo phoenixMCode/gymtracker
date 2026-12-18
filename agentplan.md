@@ -132,4 +132,4 @@
 - [x] Push `6c4c9d9` to `main`; Render deployed it live and the unauthenticated `/calendar` redirect now returns `no-store`, HSTS, frame, content-type and referrer headers.
 ### 2026-12-18 loading plate branding
 - [x] Restyle the shared loading spinner as a powerlifting plate using the app red token, with white PHNX marks on opposite sides.
-- [ ] Commit and push to `main`, then verify the auto-deploy.
+- [x] Pushed `1fe8a39` to `main`; Render auto-deployed it live.
