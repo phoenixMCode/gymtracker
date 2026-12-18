@@ -31,6 +31,8 @@ function initCalendarDrag() {
   const suppressClickUntil = new WeakMap();
   const nativeOrigins = new WeakMap();
   let activePointerDrag = null;
+  let pointerAutoScrollFrame = 0;
+  let pointerPosition = null;
   const setStatus = message => {
     if (status) status.textContent = message;
   };
@@ -46,9 +48,9 @@ function initCalendarDrag() {
       const rect = rail.getBoundingClientRect();
       const edge = Math.min(72, rect.width * .22);
       if (x < rect.left + edge && rail.scrollLeft > 0) {
-        rail.scrollLeft -= Math.ceil(5 + (rect.left + edge - x) * .22);
+        rail.scrollLeft -= Math.ceil(2 + (rect.left + edge - x) * .045);
       } else if (x > rect.right - edge && rail.scrollLeft < rail.scrollWidth - rail.clientWidth) {
-        rail.scrollLeft += Math.ceil(5 + (x - (rect.right - edge)) * .22);
+        rail.scrollLeft += Math.ceil(2 + (x - (rect.right - edge)) * .045);
       }
     }
     const verticalEdge = 64;
@@ -56,6 +58,26 @@ function initCalendarDrag() {
     else if (y > window.innerHeight - verticalEdge) {
       window.scrollBy(0, Math.ceil(4 + (y - (window.innerHeight - verticalEdge)) * .18));
     }
+  };
+  const markPointerDropTarget = (x, y) => {
+    clearDropTargets();
+    document.elementFromPoint(x, y)?.closest('[data-calendar-day]')?.classList.add('is-drop-target');
+  };
+  const stopPointerAutoScroll = () => {
+    pointerPosition = null;
+    if (pointerAutoScrollFrame) window.cancelAnimationFrame(pointerAutoScrollFrame);
+    pointerAutoScrollFrame = 0;
+  };
+  const continuePointerAutoScroll = () => {
+    if (pointerAutoScrollFrame || !pointerPosition) return;
+    const tick = () => {
+      pointerAutoScrollFrame = 0;
+      if (!activePointerDrag || !pointerPosition) return;
+      autoScrollWhileDragging(pointerPosition.x, pointerPosition.y);
+      markPointerDropTarget(pointerPosition.x, pointerPosition.y);
+      pointerAutoScrollFrame = window.requestAnimationFrame(tick);
+    };
+    pointerAutoScrollFrame = window.requestAnimationFrame(tick);
   };
   const submitMove = async (mode, position, targetDate, originDate = '') => {
     if (!targetDate) {
@@ -173,14 +195,13 @@ function initCalendarDrag() {
         ghost.style.transform = `translate3d(${moveEvent.clientX + 12}px, ${moveEvent.clientY + 12}px, 0)`;
         suppressClickUntil.set(card, Date.now() + 500);
         moveEvent.preventDefault();
-        autoScrollWhileDragging(moveEvent.clientX, moveEvent.clientY);
-        clearDropTargets();
-        const target = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
-          ?.closest('[data-calendar-day]');
-        target?.classList.add('is-drop-target');
+        pointerPosition = {x:moveEvent.clientX, y:moveEvent.clientY};
+        continuePointerAutoScroll();
+        markPointerDropTarget(moveEvent.clientX, moveEvent.clientY);
       };
       const finish = endEvent => {
         if (endEvent.pointerId !== pointerId) return;
+        stopPointerAutoScroll();
         document.removeEventListener('pointermove', move);
         document.removeEventListener('pointerup', finish);
         document.removeEventListener('pointercancel', cancel);
