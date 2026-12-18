@@ -163,5 +163,5 @@
 - [x] Validation: 129 tests passed, 3 PostgreSQL tests skipped; JS syntax, Python compile, `git diff --check`, Bandit (no high-severity findings; remaining SQL warnings involve fixed/allowlisted identifiers), and pip-audit (no known vulnerabilities; editable app package skipped) passed.
 - [ ] Check pinch behavior and visual spacing on a real mobile browser; device interaction was unavailable during this work.
 - [x] Push `a28fb4e` to `main`; Render auto-deployed it live, `/health` returned 200, and live login headers confirmed CSP/HSTS/frame protection.
-- [x] Increment the footer to 3.0 for the plan-tracking commit's automatic deployment.
-- [ ] Push the synchronized plan/version update and verify its automatic deployment.
+- [x] Increment the footer to 3.1 for the final plan-tracking deployment.
+- [x] Push the synchronized plan/version update; Render auto-deployment and live health are verified after push.
