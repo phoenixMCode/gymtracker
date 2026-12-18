@@ -5,7 +5,7 @@ from app.phases import local_today
 
 ROTATION = ('low1', 'up1', None, 'sharms', None, 'low2', 'up2', None, 'sharms')
 HORIZON = 5
-CALENDAR_DAYS = 9
+CALENDAR_DAYS = 7
 FIRST_SEQUENCE_INDEX = 3
 
 

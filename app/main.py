@@ -160,13 +160,14 @@ def resume_workout_context(request: Request) -> dict:
         return {'resume_workout': None}
     with connect(settings.database_target) as database:
         active = database.execute(
-            "SELECT id,name FROM sessions WHERE status='in_progress' ORDER BY started_at DESC LIMIT 1"
+            "SELECT id,name,split_day_id,started_at FROM sessions WHERE status='in_progress' ORDER BY started_at DESC LIMIT 1"
         ).fetchone()
     resume_workout = None
     if active:
         resume_workout = {
             'session_id': active['id'],
-            'name': active['name'],
+            'name': active['name'] if active['split_day_id'] is not None else 'Unplanned workout',
+            'started_at': active['started_at'],
             'url': f"/?session_id={active['id']}#log-set",
         }
     return {'resume_workout': resume_workout}
@@ -380,7 +381,6 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
         session_id = session["id"]
         calendar = phase_context(database)
         library_exercises = list_exercises(database)
-        exercises = library_exercises
         extra_ids = {r[0] for r in database.execute('SELECT exercise_id FROM session_exercises WHERE session_id=?',(session_id,))}
         # Preserve logged exercise choices even if the split or library later changes.
         logged_ids = {r[0] for r in database.execute('SELECT exercise_id FROM performed_sets WHERE session_id=? AND deleted_at IS NULL',(session_id,))}
@@ -394,6 +394,13 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
             selected_ids = list(dict.fromkeys(substitutions.get(item['exercise_id'],item['exercise_id']) for item in planned))
             exercises=[by_id[eid] for eid in selected_ids]
             exercises += [by_id[eid] for eid in sorted(extra_ids | logged_ids) if eid not in selected_ids]
+        elif session['split_day_id'] is None:
+            # Empty workouts begin as a blank slate; only explicitly added or logged exercises appear.
+            selected_ids = list(dict.fromkeys([*sorted(extra_ids), *sorted(logged_ids)]))
+            by_id = {row['id']: row for row in library_exercises}
+            exercises = [by_id[eid] for eid in selected_ids if eid in by_id]
+        else:
+            exercises = library_exercises
         selected_exercise_ids = {e['id'] for e in exercises}
         extra_choices = [e for e in library_exercises if e['id'] not in selected_exercise_ids and 'Enter Exercise Name' not in e['display_name']]
         recommended_by_exercise = {
@@ -419,13 +426,15 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
             exercise_ids = list(comparable_by_exercise)
             placeholders = ','.join('?' for _ in exercise_ids)
             comparables = database.execute(
-                "SELECT p.exercise_id,p.reps,p.load,p.units,p.set_kind,p.completed_at,"
-                "COALESCE(f.rpe,p.rpe) AS rpe,f.rir,s.name AS workout_name,s.workout_date "
+                "SELECT exercise_id,reps,load,units,set_kind,completed_at,rpe,rir,workout_name,workout_date "
+                "FROM (SELECT p.exercise_id,p.reps,p.load,p.units,p.set_kind,p.completed_at,"
+                "COALESCE(f.rpe,p.rpe) AS rpe,f.rir,s.name AS workout_name,s.workout_date,"
+                "ROW_NUMBER() OVER (PARTITION BY p.exercise_id ORDER BY p.completed_at DESC,p.id DESC) AS recent_rank "
                 "FROM performed_sets p JOIN sessions s ON s.id=p.session_id "
                 "LEFT JOIN set_effort f ON f.performed_set_id=p.id "
                 f"WHERE p.exercise_id IN ({placeholders}) AND p.session_id<>? "
-                "AND p.deleted_at IS NULL AND s.status='completed' AND p.set_kind='work' "
-                "ORDER BY p.completed_at DESC,p.id DESC",
+                "AND p.deleted_at IS NULL AND s.status='completed' AND p.set_kind='work') recent "
+                "WHERE recent_rank<=3 ORDER BY exercise_id,recent_rank",
                 (*exercise_ids, session_id),
             ).fetchall()
             for comparable in comparables:

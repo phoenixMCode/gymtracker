@@ -1,4 +1,7 @@
-<aside class="resume-workout-bar" aria-label="Resume workout">
-    <span><small>In progress</small><strong>{{ resume_workout.name }}</strong></span>
-    <a class="resume-workout-link" href="{{ resume_workout.url }}">Resume workout</a>
+<aside class="resume-workout-bar" aria-label="Current workout">
+    <a class="resume-workout-link" href="{{ resume_workout.url }}" aria-label="Resume workout: {{ resume_workout.name }}">
+        <span class="resume-workout-info"><small>In progress</small><strong>{{ resume_workout.name }}</strong></span>
+        <time class="resume-workout-timer" data-elapsed-timer data-started-at="{{ resume_workout.started_at }}" datetime="{{ resume_workout.started_at }}" aria-label="Workout elapsed time" aria-live="off">--:--:--</time>
+        <span class="resume-workout-action">Resume workout</span>
+    </a>
 </aside>

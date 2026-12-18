@@ -417,18 +417,26 @@ document.addEventListener('app:navigated', initExerciseSearch);
 (() => {
   const shellCache = new Map();
   const boundTabLinks = new WeakSet();
-  const pageKey = url => `${new URL(url, location.origin).pathname}${new URL(url, location.origin).search}`;
+  const pageKey = url => {
+    const parsed = new URL(url, location.origin);
+    const sessionId = parsed.searchParams.get('session_id');
+    if (parsed.pathname === '/' && sessionId) return `/?session_id=${sessionId}`;
+    return `${parsed.pathname}${parsed.search}`;
+  };
 
   function cacheCurrent() {
     const shell = document.querySelector('main.shell');
-    if (!shell || shell.hasAttribute('data-workout-session-id') || location.pathname === '/') return;
+    if (!shell) return;
+    const liveWorkout = shell.hasAttribute('data-workout-session-id');
     shellCache.set(pageKey(location.href), {
-      main: shell.outerHTML,
+      // Keep the live logger node itself so form values, listeners and in-flight UI state survive tab switches.
+      main: liveWorkout ? shell : shell.outerHTML,
       nav: document.querySelector('nav.tabs')?.outerHTML,
       resume: document.querySelector('.resume-workout-bar')?.outerHTML,
       account: document.querySelector('.account-toolbar')?.outerHTML,
       title: document.title,
       scripts: Array.from(document.querySelectorAll('script')).filter(script => !script.src).map(script => script.textContent),
+      scrollY: window.scrollY,
     });
   }
 
@@ -453,7 +461,6 @@ document.addEventListener('app:navigated', initExerciseSearch);
             document.head.append(document.importNode(link, true));
           }
         });
-        if (new URL(url, location.origin).pathname === '/') throw new Error('Workout page always loads fresh session state');
         const state = {
           main: parsed.querySelector('main.shell')?.outerHTML,
           nav: parsed.querySelector('nav.tabs')?.outerHTML,
@@ -461,6 +468,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
           account: parsed.querySelector('.account-toolbar')?.outerHTML,
           title: parsed.querySelector('title')?.textContent || document.title,
           scripts: Array.from(parsed.querySelectorAll('script')).filter(script => !script.src).map(script => script.textContent),
+        scrollY: 0,
         };
         if (!state.main) throw new Error('Page has no application shell');
         shellCache.set(key, state);
@@ -484,9 +492,16 @@ document.addEventListener('app:navigated', initExerciseSearch);
 
   function restoreState(state) {
     const currentMain = document.querySelector('main.shell');
-    const template = document.createElement('template');
-    template.innerHTML = state.main;
-    currentMain.replaceWith(template.content.firstElementChild);
+    let nextMain;
+    if (typeof state.main === 'string') {
+      const template = document.createElement('template');
+      template.innerHTML = state.main;
+      nextMain = template.content.firstElementChild;
+    } else {
+      nextMain = state.main;
+      nextMain.hidden = false;
+    }
+    currentMain.replaceWith(nextMain);
     if (state.account) {
       const currentAccount = document.querySelector('.account-toolbar');
       const accountTemplate = document.createElement('template');
@@ -525,7 +540,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
         if (push) history.pushState({appNavigation:true}, '', url);
         await loading.beforeUpdate();
         restoreState(state);
-        window.scrollTo({top:0, behavior:'auto'});
+        window.scrollTo({top:state.main instanceof Element ? state.scrollY || 0 : 0, behavior:'auto'});
       });
     } catch (error) {
       if (error.message !== 'Login required') location.assign(url);
@@ -535,7 +550,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
   }
 
   function bindTabLinks() {
-    document.querySelectorAll('nav.tabs a').forEach(link => {
+    document.querySelectorAll('nav.tabs a, .resume-workout-bar a').forEach(link => {
       if (boundTabLinks.has(link)) return;
       boundTabLinks.add(link);
       const prefetch = () => {
@@ -560,9 +575,11 @@ document.addEventListener('app:navigated', initExerciseSearch);
   // These stay in memory only; normal POST navigations discard this cache.
   async function preloadPages() {
     if (!document.querySelector('nav.tabs')) return;
+    const liveWorkoutUrl = document.querySelector('.resume-workout-bar a[href]')?.href;
     const urls = [...new Set([
       ...Array.from(document.querySelectorAll('nav.tabs a'), link => link.href),
       ...Array.from(document.querySelectorAll('a[href^="/"]'), link => link.href).filter(href => { const url = new URL(href); return !url.searchParams.has('session_id') && !url.pathname.includes('/file'); }),
+      ...(liveWorkoutUrl ? [liveWorkoutUrl] : []),
       ...['/program','/history','/calendar','/progress','/overview','/videos','/coaching','/coaching/chat','/imports','/account'].map(path => new URL(path, location.origin).href),
     ])];
     const worker = async () => {
@@ -585,14 +602,10 @@ document.addEventListener('app:navigated', initExerciseSearch);
   }, true);
 
   window.addEventListener('popstate', () => {
-    if (new URL(location.href).searchParams.has('session_id')) {
-      location.reload();
-      return;
-    }
     const state = shellCache.get(pageKey(location.href));
     if (state) {
       restoreState(state);
-      window.scrollTo({top:0, behavior:'auto'});
+      window.scrollTo({top:state.main instanceof Element ? state.scrollY || 0 : 0, behavior:'auto'});
     } else {
       navigate(location.href, false, false);
     }

@@ -13,12 +13,12 @@
 <body>
     <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
     {% include 'nav.html' %}
+    {% if resume_workout %}{% include 'resume_workout_bar.html' %}{% endif %}
     <main class="shell">
         <header class="workout-page-header{% if active_session %} is-live{% endif %}"><h1>Workout</h1>
             {% if active_session %}<time class="workout-header-chip" data-elapsed-timer data-started-at="{{ active_session.started_at }}" datetime="{{ active_session.started_at }}" aria-label="Workout elapsed time" aria-live="off">--:--:--</time>{% else %}<time class="workout-header-chip">{{ local_date_short }}</time>{% endif %}
         </header>
         {% if set_logged %}<p class="notice" role="status">Set saved to History.</p>{% endif %}
-        {% if active_session %}<section class="card workout-active-card" aria-labelledby="active-workout-name"><p class="eyebrow">In progress</p><h2 id="active-workout-name">{{ active_session.name if active_session.split_day_id else 'Unplanned workout' }}</h2><a class="button-link primary workout-primary-action" href="/?session_id={{ active_session.id }}#log-set">Resume workout</a></section>{% endif %}
         <section class="card workout-plan-card" aria-labelledby="today-plan-heading">
             <p class="eyebrow">Today's plan</p>
             {% if today_plan %}

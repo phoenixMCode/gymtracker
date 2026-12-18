@@ -3,19 +3,19 @@
   const storageAvailable = {value: true};
 
   function repaintElapsed() {
-    const elapsed = document.querySelector('[data-elapsed-timer]');
-    if (!elapsed) return;
-    const startedAt = Date.parse(elapsed.dataset.startedAt);
-    if (!Number.isFinite(startedAt)) {
-      elapsed.textContent = 'Time unavailable';
-      elapsed.dataset.timerState = 'failed';
-      return;
-    }
-    const totalSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    elapsed.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    document.querySelectorAll('[data-elapsed-timer]').forEach(elapsed => {
+      const startedAt = Date.parse(elapsed.dataset.startedAt);
+      if (!Number.isFinite(startedAt)) {
+        elapsed.textContent = 'Time unavailable';
+        elapsed.dataset.timerState = 'failed';
+        return;
+      }
+      const totalSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      elapsed.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    });
   }
 
   function syncElapsedClock() {
@@ -50,6 +50,7 @@
     const sessionId = page.dataset.workoutSessionId;
     const storageKey = `workout-state-${sessionId}`;
     const form = page.querySelector('[data-set-form]');
+    if (!form) return;
     const reps = form.elements.reps;
     const load = form.elements.load;
     const units = form.elements.units;

@@ -58,7 +58,7 @@ def test_selected_day_persists_through_logging_and_undo():
                     reps=5, load=50, units='lb', idempotency_key='picker-test')
         response = client.post('/sets', data=data, follow_redirects=False)
         assert response.headers['location'] == f"/?session_id={session['id']}#log-set"
-        assert client.get('/').text.count('>Resume workout</a>') == 1
+        assert client.get('/').text.count('class="resume-workout-action">Resume workout</span>') == 1
         client.get(selected_url)
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 1
@@ -84,9 +84,9 @@ def test_start_requires_csrf_and_reuses_the_active_day_session():
         first_session_id = int(first_location.split('session_id=')[1].split('#')[0])
         active_page = client.get(first_location)
         assert active_page.status_code == 200
-        assert 'class="resume-workout-bar"' not in active_page.text
+        assert 'class="resume-workout-bar"' in active_page.text
         picker = client.get('/')
-        assert 'class="resume-workout-bar"' not in picker.text
+        assert 'class="resume-workout-bar"' in picker.text
         assert f'href="{first_location}"' in picker.text
         with connect(main.settings.database_path) as db:
             started_at = db.execute('SELECT started_at FROM sessions WHERE id=?', (first_session_id,)).fetchone()[0]
@@ -317,8 +317,9 @@ def test_empty_workout_starts_a_fresh_unassigned_session():
             assert db.execute('SELECT COUNT(*) FROM performed_sets WHERE session_id=?', (session_id,)).fetchone()[0] == 0
         page = client.get(response.headers['location'])
         assert page.status_code == 200
-        assert 'Empty workout' in page.text
-        assert 'Empty workout exercise' in page.text
+        assert 'Unplanned workout' in page.text
+        assert 'No exercises yet' in page.text
+        assert 'data-exercise-name="Empty workout exercise"' not in page.text
         assert f'/?session_id={session_id}#log-set' in client.get('/').text
 
         quick_set = client.post(
@@ -352,16 +353,16 @@ def test_workout_picker_shows_one_resume_for_planned_and_unplanned_sessions():
             'csrf_token': client.cookies['csrf_token'], 'split_day_id': day,
         }, follow_redirects=False)
         picker = client.get('/').text
-        assert 'class="card workout-active-card"' in picker
-        assert picker.count('>Resume workout</a>') == 1
+        assert 'class="card workout-active-card"' not in picker
+        assert picker.count('class="resume-workout-action">Resume workout</span>') == 1
+        assert 'class="resume-workout-bar"' in picker
         assert 'Today&#39;s plan' in picker or "Today's plan" in picker
         assert 'data-elapsed-timer' in picker
         assert 'aria-live="off"' in picker
-        assert 'class="resume-workout-bar"' not in picker
         active_url = started.headers['location']
         active = client.get(active_url).text
         assert active.count('data-elapsed-timer') == 1
-        assert 'class="resume-workout-bar"' not in active
+        assert 'class="resume-workout-bar"' in active
         client.post(f"/sessions/{active_url.split('session_id=')[1].split('#')[0]}/complete",
                     data={'csrf_token': client.cookies['csrf_token']})
 
@@ -370,7 +371,7 @@ def test_workout_picker_shows_one_resume_for_planned_and_unplanned_sessions():
         empty = client.post('/workouts/empty', data={'csrf_token': client.cookies['csrf_token']}, follow_redirects=False)
         picker = client.get('/').text
         assert 'Unplanned workout' in picker
-        assert picker.count('>Resume workout</a>') == 1
+        assert picker.count('class="resume-workout-action">Resume workout</span>') == 1
         assert 'data-elapsed-timer' in picker
         assert 'Start empty workout</button>' not in picker
 

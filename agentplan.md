@@ -1,5 +1,15 @@
 # Workout Tracker polish
 
+## Active workout persistence and compact navigation request (2026-12-17)
+- [x] Show a sticky current-workout banner throughout the app with workout name, live elapsed time and Resume Workout; use a cream/gum midpoint tint.
+- [x] Route the Workout tab back to the live workout and preserve the active workout shell in memory while switching tabs; eagerly warm the daily workout when one is scheduled.
+- [x] Keep the loading veil as a fallback only when a required navigation/update exceeds 500 ms.
+- [x] Start empty workouts with no exercises; add exercises only when requested.
+- [x] Condense Add exercise, Replace exercise and Logged sets controls into a more compact horizontal tools area.
+- [x] Change the schedule to seven days and fit it cleanly on mobile.
+- [x] Remove the white matte behind volumetric muscle artwork with transparent PNG artwork.
+- [x] Verify targeted route/session behavior and run automated checks; browser viewport verification is unavailable in this environment.
+
 ## Request
 - [ ] Match the provided shoe image: warm cream/ivory, suede beige/gray, bold athletic red, dark brown/charcoal; readable contrast and spacing.
 - [ ] Compress front/back muscle artwork for faster download.
