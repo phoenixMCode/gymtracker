@@ -171,6 +171,8 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert 'Five-day split' not in response.text
         assert '<strong title="Shoulders &amp; Arms">SA</strong>' not in response.text
         assert 'id="calendar-week"' in response.text
+        assert 'href="/program#split-overview"' in response.text
+        assert 'href="/program#edit-split"' in response.text
         assert '<summary class="calendar-workout-card" draggable="true"' in response.text
         assert 'calendar-workout-details' in response.text
         assert 'aria-label="Options for' in response.text

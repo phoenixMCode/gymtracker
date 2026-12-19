@@ -2,6 +2,10 @@
 {% block content %}
 <header class="page-header calendar-page-header">
     <div><p class="eyebrow">Today and what’s next</p><h1>Program</h1></div>
+    <div class="calendar-program-actions" aria-label="Program controls">
+        <a class="button-link" href="/program#split-overview">Split overview</a>
+        <a class="button-link" href="/program#edit-split">Edit split</a>
+    </div>
 </header>
 {% if warning %}
 <section class="card"><p class="empty-state">{{ warning }}</p><a href="/program#edit-split">Review your active split</a></section>

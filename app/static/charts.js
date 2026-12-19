@@ -159,7 +159,9 @@ function initMuscleRecency() {
     try { axes = JSON.parse(section.dataset.regionAxes || '{}'); }
     catch (error) { console.error('Invalid muscle view alignment metadata.', error); }
     views.forEach(figure => {
-      figure.setAttribute('aria-hidden', String(figure.dataset.active !== 'true'));
+      const inactive = figure.dataset.active !== 'true';
+      figure.setAttribute('aria-hidden', String(inactive));
+      figure.inert = inactive;
       const stage = figure.querySelector('.muscle-recency-stage');
       const box = stage?.querySelector('svg')?.viewBox.baseVal;
       const axis = axes[figure.dataset.muscleFigure];
@@ -172,11 +174,13 @@ function initMuscleRecency() {
       boundMuscleRecency.add(section);
       let activeView = Math.max(0, views.findIndex(figure => figure.dataset.active === 'true'));
       const showView = (next, direction) => {
+        if (!views.length) return;
         activeView = (next + views.length) % views.length;
         views.forEach((figure, index) => {
           figure.dataset.active = String(index === activeView);
           figure.dataset.direction = direction;
           figure.setAttribute('aria-hidden', String(index !== activeView));
+          figure.inert = index !== activeView;
         });
       };
       const viewport = section.querySelector('.muscle-recency-figures');
@@ -185,6 +189,7 @@ function initMuscleRecency() {
         if (event.touches.length === 1) swipeStart = {x:event.touches[0].clientX,y:event.touches[0].clientY};
         else swipeStart = null;
       }, {passive:true});
+      viewport?.addEventListener('touchcancel', () => { swipeStart = null; }, {passive:true});
       viewport?.addEventListener('touchend', event => {
         if (!swipeStart || !event.changedTouches.length) return;
         const dx = event.changedTouches[0].clientX - swipeStart.x;

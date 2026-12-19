@@ -963,7 +963,7 @@ nav.tabs a.active::before { content:none; }
 @media(prefers-reduced-motion:reduce) { .calendar-workout-card.is-dragging,.calendar-drag-ghost,.calendar-split-edit-list .split-pattern-slot.is-holding,.calendar-split-edit-list .split-pattern-slot.is-dragging { animation:none; } }
 @media(max-width:699px) {
   .shell-overview { padding-bottom:calc(7.5rem + env(safe-area-inset-bottom)); }
-  .shell-overview > .overview-heavy { margin-top:clamp(4.5rem,8svh,4.75rem); }
+  .shell-overview > .overview-heavy { margin-top:1.25rem; }
 }
 
 /* Progress and Workout mobile layout fixes, scoped to those pages. */
@@ -979,12 +979,21 @@ nav.tabs a.active::before { content:none; }
 .shell-overview > .muscle-recency { display:grid; align-content:start; gap:.25rem; margin-top:.5rem; padding:.5rem; }
 .shell-overview .muscle-recency-header { margin:0; }
 .shell-overview .muscle-recency-header h2 { margin:0; }
-.shell-overview .muscle-recency-figures { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-items:center; gap:0; width:100%; min-height:0; }
-.shell-overview .muscle-recency-view { display:none!important; width:100%; max-width:none; margin:0; opacity:0; }
-.shell-overview .muscle-recency-view[data-active="true"] { display:block!important; opacity:1; transform:translateX(0); }
-.shell-overview .muscle-recency-view[data-active="false"][data-direction="next"] { display:block!important; transform:translateX(-1rem); }
-.shell-overview .muscle-recency-view[data-active="false"][data-direction="previous"] { display:block!important; transform:translateX(1rem); }
-.shell-overview .muscle-recency-art,.shell-overview .muscle-recency-stage { width:100%; max-width:none; }
+/* Both maps share one grid cell. The outgoing map must never create a second row. */
+.shell-overview .muscle-recency-figures { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-items:start; gap:0; width:100%; min-height:0; container-type:inline-size; }
+.shell-overview .muscle-recency-view { grid-area:1 / 1; display:block!important; width:100%; max-width:none; margin:0; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .22s ease,transform .22s ease,visibility 0s linear .22s; }
+.shell-overview .muscle-recency-view[data-active="true"] { opacity:1; visibility:visible; pointer-events:auto; transform:translateX(0); transition-delay:0s; }
+.shell-overview .muscle-recency-view[data-active="false"] svg { pointer-events:none; }
+.shell-overview .muscle-recency-view[data-active="false"][data-direction="next"] { transform:translateX(-1rem); }
+.shell-overview .muscle-recency-view[data-active="false"][data-direction="previous"] { transform:translateX(1rem); }
+.shell-overview .muscle-recency-art { --art-height:min(calc((100svh - 24rem) * 1.1), calc(100svh - 16rem - env(safe-area-inset-bottom))); width:100%; width:min(110cqw, calc(var(--art-height) * .75)); max-height:none; left:50%; transform:translateX(-50%); margin-inline:0; }
+.shell-overview .muscle-recency-stage { width:100%; max-width:none; }
+@media(max-width:699px) {
+  .shell-overview .muscle-recency-art { --art-height:min(calc((100svh - 20rem) * 1.1), calc(100svh - 15rem - env(safe-area-inset-bottom))); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .shell-overview .muscle-recency-view { transition:none; }
+}
 .progress-page .progress-link { justify-items:center; text-align:center; padding:1rem; }
 .progress-page .progress-link small { justify-content:center; text-align:center; }
 .progress-page .progress-exercise-name { text-align:center; }
@@ -1059,4 +1068,15 @@ nav.tabs a.active::before { content:none; }
   .progress-search-form button { grid-column:1; grid-row:auto; width:100%; }
   .progress-link { grid-template-columns:minmax(0,1fr); }
   .progress-link small { text-align:left; }
+}
+
+
+/* Keep the schedule compact and the actual split controls reachable. */
+.calendar-page-header { flex-wrap:wrap; gap:.55rem 1rem; }
+.calendar-program-actions { display:flex; flex-wrap:wrap; gap:.45rem; }
+.calendar-program-actions .button-link { margin:0; }
+.calendar-grid#calendar-week > .calendar-day,
+.calendar-grid#calendar-week > .calendar-day.is-today {
+  flex-basis:clamp(9rem,57vw,13rem); width:clamp(9rem,57vw,13rem);
+  aspect-ratio:auto; min-height:7rem; height:auto;
 }

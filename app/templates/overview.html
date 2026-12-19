@@ -10,9 +10,9 @@
                 {% include 'muscle-overlay-front.html' %}
             </div></div>
         </figure>
-        <figure class="muscle-recency-view" data-muscle-figure="back" data-active="false" aria-label="Back muscle map" aria-hidden="true">
+        <figure class="muscle-recency-view" data-muscle-figure="back" data-active="false" aria-label="Back muscle map" aria-hidden="true" inert>
             <div class="muscle-recency-art"><div class="muscle-recency-stage">
-                <img class="muscle-base-art" src="/static/muscles-back.webp?v={{ asset_version }}" alt="" loading="lazy" decoding="async">
+                <img class="muscle-base-art" src="/static/muscles-back.webp?v={{ asset_version }}" alt="" decoding="async" fetchpriority="low">
                 {% include 'muscle-overlay-back.html' %}
             </div></div>
         </figure>
