@@ -57,10 +57,13 @@
     function startGhost(state) {
       const rect = state.item.getBoundingClientRect();
       const style = getComputedStyle(state.item);
+      state.anchorLeft = rect.left;
+      state.anchorTop = state.startY - rect.top;
       state.ghost = state.item.cloneNode(true);
       state.ghost.classList.remove('is-holding', 'is-dragging');
       state.ghost.classList.add('calendar-drag-ghost');
       state.ghost.setAttribute('aria-hidden', 'true');
+      state.ghost.setAttribute('inert', '');
       state.ghost.removeAttribute('id');
       state.ghost.style.boxSizing = 'border-box';
       state.ghost.style.width = `${rect.width}px`;
@@ -80,12 +83,16 @@
     }
 
     function update(state, event, isFrame = false) {
+      const vertical = config.axis === 'vertical';
       if (!state.dragging) {
-        if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) < 8) return;
+        const distance = vertical ? Math.abs(event.clientY - state.startY) : Math.hypot(event.clientX - state.startX, event.clientY - state.startY);
+        if (distance < 8) return;
         startGhost(state);
       }
-      state.point = {x:event.clientX, y:event.clientY};
-      state.ghost.style.transform = `translate3d(${event.clientX + 12}px, ${event.clientY + 12}px, 0)`;
+      state.point = {x:vertical ? state.startX : event.clientX, y:event.clientY};
+      const x = vertical ? state.anchorLeft : event.clientX + 12;
+      const y = vertical ? event.clientY - state.anchorTop : event.clientY + 12;
+      state.ghost.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0)';
       if (!isFrame) event.preventDefault();
       config.onMove?.(state.item, state.point, event, state);
       if (!frame) {
@@ -107,7 +114,7 @@
       if (config.accept && !config.accept(item, event)) return;
       const state = {
         item, pointerId:event.pointerId, startX:event.clientX, startY:event.clientY,
-        point:{x:event.clientX, y:event.clientY}, held:event.pointerType !== 'touch',
+        point:{x:event.clientX, y:event.clientY}, held:event.pointerType !== 'touch' || Boolean(config.immediate?.(item, event)),
         dragging:false, ghost:null, timer:0,
       };
       state.move = moveEvent => {

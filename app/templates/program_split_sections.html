@@ -11,17 +11,27 @@
             <button class="secondary" type="button" data-split-cancel data-edit-only hidden>Cancel</button>
             <button class="primary" type="submit" data-split-save data-edit-only hidden>Save split</button>
         </div>
-        <ol class="split-pattern-list program-split-cycle-list" data-split-pattern-list data-split-axis="vertical" data-split-option-swipe="horizontal" aria-label="Workout cycle order">
+        <ol class="split-pattern-list program-split-cycle-list" data-split-pattern-list data-split-axis="vertical" aria-label="Workout cycle order">
             {% for slot in split_pattern %}<li class="split-pattern-slot program-split-cycle-slot{% if slot.token == 'rest' %} is-rest{% endif %}" data-split-slot data-token="{{ slot.token }}" tabindex="0" aria-label="Day {{ loop.index }}: {{ slot.name }}">
-                <span class="split-slot-index">{{ loop.index }}</span><strong>{{ slot.name }}</strong>
-                {% if slot.token != 'rest' %}<small>{{ slot.exercise_count }} exercises</small>{% if slot.exercise_names %}<ul class="calendar-slot-exercises">{% for name in slot.exercise_names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}{% else %}<small>Recovery</small>{% endif %}
+                <span class="split-slot-index">{{ loop.index }}</span>
+                <div class="split-slot-copy">
+                    <strong>{{ slot.name }}</strong>
+                    {% if slot.token == 'rest' %}<small>Recovery</small>
+                    {% elif slot.exercise_names %}
+                    <details class="split-slot-exercise-preview">
+                        <summary>{{ slot.exercise_count }} {{ 'exercise' if slot.exercise_count == 1 else 'exercises' }}</summary>
+                        <ul>{% for name in slot.exercise_names %}<li>{{ name }}</li>{% endfor %}</ul>
+                    </details>
+                    {% else %}<small>{{ slot.exercise_count }} exercises</small>{% endif %}
+                </div>
+                <span class="split-slot-grip" data-split-grip aria-hidden="true">⠿</span>
                 <div class="split-slot-options" aria-label="Options for {{ slot.name }}">
                     {% if slot.token == 'rest' %}<button class="split-slot-remove" type="button" data-split-remove-rest>Remove rest day</button>
                     {% else %}<button class="danger" type="submit" form="delete-split-day-{{ slot.token }}">Delete day</button>{% endif %}
                 </div>
             </li>{% endfor %}
         </ol>
-        <p class="muted split-pattern-status" data-split-pattern-status data-edit-only hidden aria-live="polite">Hold and drag to reorder. Swipe a day left to reveal its options.</p>
+        <p class="muted split-pattern-status" data-split-pattern-status data-edit-only hidden aria-live="polite">Drag the grip up or down to reorder. With a keyboard, use the arrow keys.</p>
     </form>
     {% for slot in split_pattern if slot.token != 'rest' %}<form id="delete-split-day-{{ slot.token }}" method="post" action="/program/days/{{ slot.token }}/delete" class="split-day-delete-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}</form>{% endfor %}
     {% else %}<p class="muted">Create a split to see its workout and recovery days.</p><a class="button-link" href="#edit-split">Create split</a>{% endif %}

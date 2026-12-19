@@ -16,7 +16,7 @@
         slots().forEach((slot, index) => {
           const number = slot.querySelector('.split-slot-index');
           if (number) number.textContent = String(index + 1);
-          slot.setAttribute('aria-label', `Day ${index + 1}: ${slot.querySelector(':scope > strong')?.textContent || 'Rest day'}`);
+          slot.setAttribute('aria-label', `Day ${index + 1}: ${slot.querySelector('.split-slot-copy > strong, :scope > strong')?.textContent || 'Rest day'}`);
         });
         value.value = slots().map(slot => slot.dataset.token).join(',');
       };
@@ -95,8 +95,13 @@
         if (event.touches.length === 2) document.dispatchEvent(new Event('calendar:pinchstart'));
       }, {passive:true});
       window.GymPointerDrag?.bind(document, '[data-split-slot]', {
-        ignore:'button,a,input,select,textarea,[contenteditable="true"]',
-        accept:slot => form.dataset.editing === 'true' && slot.closest('[data-split-pattern-editor]') === form,
+        ignore:'button,a,input,select,textarea,summary,[contenteditable="true"]',
+        axis:list.dataset.splitAxis === 'vertical' ? 'vertical' : undefined,
+        immediate:(_slot, event) => Boolean(event.target.closest('[data-split-grip]')),
+        accept:(slot, event) => form.dataset.editing === 'true'
+          && slot.closest('[data-split-pattern-editor]') === form
+          && (list.dataset.splitAxis !== 'vertical' || event?.pointerType !== 'touch'
+              || Boolean(event.target.closest('[data-split-grip]'))),
         onPendingMove:pendingMove,
         autoScroll,
         onStart:slot => {
@@ -135,7 +140,7 @@
           uneditedOrder = slots();
           setEditing(true);
           form.querySelector('[data-split-cancel]')?.focus();
-          say('Hold and drag to reorder. Swipe a day left to reveal its options.');
+          say('Drag the grip up or down to reorder. With a keyboard, use the arrow keys.');
           return;
         }
         if (form.dataset.editing !== 'true') return;
@@ -160,11 +165,11 @@
             return;
           }
           const slot = document.createElement('li');
-          slot.className = 'split-pattern-slot is-rest';
+          slot.className = 'split-pattern-slot program-split-cycle-slot is-rest';
           slot.dataset.splitSlot = '';
           slot.dataset.token = 'rest';
           slot.setAttribute('tabindex', '0');
-          slot.innerHTML = '<span class="split-slot-index"></span><strong>Rest day</strong><small>Recovery</small><div class="split-slot-options"><button class="split-slot-remove" type="button" data-split-remove-rest>Remove rest day</button></div>';
+          slot.innerHTML = '<span class="split-slot-index"></span><div class="split-slot-copy"><strong>Rest day</strong><small>Recovery</small></div><span class="split-slot-grip" data-split-grip aria-hidden="true">⠿</span><div class="split-slot-options"><button class="split-slot-remove" type="button" data-split-remove-rest>Remove rest day</button></div>';
           list.append(slot);
           refresh();
           say('Rest day added. Drag it to the desired place, then select Save split.');

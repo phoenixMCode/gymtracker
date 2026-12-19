@@ -12,17 +12,17 @@ function makeTarget(onRemove) {
     style: {}, dataset: {}, attributes: {},
     closest(selector) { return selector === '[data-split-slot]' ? this : null; },
     cloneNode() { return makeTarget(onRemove); },
-    getBoundingClientRect() { return {width:120,height:80}; },
+    getBoundingClientRect() { return {left:5,top:10,width:120,height:80}; },
     setAttribute(name,value) { this.attributes[name]=value; }, removeAttribute(name) { delete this.attributes[name]; },
     querySelectorAll() { return []; }, remove() { onRemove(); }, contains(node) { return node===this; },
   };
 }
 function makeRig(options={}) {
   const listeners = new Map();
-  let ghostCount=0, dropCount=0, cancelReason='', pendingCount=0;
+  let ghostCount=0, dropCount=0, cancelReason='', pendingCount=0, ghost, lastPoint;
   const item=makeTarget(()=>{ghostCount--;});
   const doc = {
-    nodeType:9, body:{append(){ghostCount++;}},
+    nodeType:9, body:{append(node){ghost=node;ghostCount++;}},
     addEventListener(name,fn){const set=listeners.get(name)||new Set();set.add(fn);listeners.set(name,set);},
     removeEventListener(name,fn){listeners.get(name)?.delete(fn);},
     emit(name,event={}){for(const fn of [...(listeners.get(name)||[])])fn({...event,type:name});},
@@ -38,14 +38,15 @@ function makeRig(options={}) {
   const ctx={window:win,document:doc,Element:item.constructor,getComputedStyle:()=>({borderRadius:'8px',border:'1px solid black',background:'white'})};
   vm.runInNewContext(helper,ctx);
   win.GymPointerDrag.bind(doc,'[data-split-slot]',{
+    axis:options.axis, immediate:options.immediate,
     onPendingMove:options.onPendingMove ? (_item,point,event,drag)=>{pendingCount++;return options.onPendingMove(point,event,drag);} : undefined,
     onStart:(_item,drag)=>{drag.originalOrder=[...order];},
-    onMove:(_item,point,_event,drag)=>{if(point.x>10){order.splice(0,2,'B','A');drag.moved=true;}},
+    onMove:(_item,point,_event,drag)=>{lastPoint=point;if((options.axis==='vertical' ? point.y : point.x)>10){order.splice(0,2,'B','A');drag.moved=true;}},
     onDrop:()=>{dropCount++;},
     onCancel:(_item,reason,drag)=>{cancelReason=reason;if(drag.dragging&&drag.originalOrder)order.splice(0,2,...drag.originalOrder);},
   });
   const pointer=(x,y,type='touch')=>({target:item,button:0,pointerType:type,pointerId:4,clientX:x,clientY:y,preventDefault(){this.prevented=true;}});
-  return {doc,item,win,timers,frames,order,pointer,hold(){for(const fn of [...timers.values()])fn();},move(x=30,y=10){doc.emit('pointermove',pointer(x,y));},up(x=30,y=10){doc.emit('pointerup',pointer(x,y));},cancel(){doc.emit('pointercancel',pointer(30,10));},pinch(){doc.emit('calendar:pinchstart');},stats:()=>({ghostCount,dropCount,cancelReason,pendingCount,frames:frames.size})};
+  return {doc,item,win,timers,frames,order,pointer,hold(){for(const fn of [...timers.values()])fn();},move(x=30,y=10){doc.emit('pointermove',pointer(x,y));},up(x=30,y=10){doc.emit('pointerup',pointer(x,y));},cancel(){doc.emit('pointercancel',pointer(30,10));},pinch(){doc.emit('calendar:pinchstart');},lastMove:()=>({x:lastPoint?.x,y:lastPoint?.y,transform:ghost?.style.transform}),stats:()=>({ghostCount,dropCount,cancelReason,pendingCount,frames:frames.size})};
 }
 
 test('touch hold creates a ghost and commits a split reorder on drop',()=>{
@@ -91,4 +92,17 @@ test('pinching during a touch drag cancels without saving a reorder',()=>{
   assert.equal(rig.stats().ghostCount,0);
   assert.equal(rig.stats().frames,0);
   assert.equal(rig.stats().dropCount,0);
+});
+
+
+test('vertical grip ignores horizontal motion and keeps the dragged row in its column',()=>{
+  const rig=makeRig({axis:'vertical',immediate:()=>true});
+  rig.doc.emit('pointerdown',rig.pointer(40,25));
+  assert.equal(rig.timers.size,0);
+  rig.move(100,25);
+  assert.equal(rig.stats().ghostCount,0);
+  rig.move(115,55);
+  assert.deepEqual(rig.lastMove(),{x:40,y:55,transform:'translate3d(5px, 40px, 0)'});
+  rig.up(115,55);
+  assert.equal(rig.stats().dropCount,1);
 });
