@@ -93,7 +93,13 @@ def test_new_screens_and_set_attachment_validation():
         assert 'id="overview-stats"' not in heavy
         progress_stats=client.get('/progress/stats')
         assert progress_stats.status_code == 200
-        assert progress_stats.text.strip() == ''
+        assert 'id="overview-stats"' in progress_stats.text
+        assert 'data-overview-slide="Training consistency"' in progress_stats.text
+        assert 'data-overview-slide="Muscle volume"' in progress_stats.text
+        assert 'data-overview-slide="Recent win"' in progress_stats.text
+        assert '<h2>Progress</h2>' in progress_stats.text
+        assert 'Your last two weeks' not in progress_stats.text
+        assert 'Training at a glance' not in progress_stats.text
         assert 'id="weekly-review"' in heavy
         overview_nav=overview.split('<nav class="tabs"',1)[1].split('</nav>',1)[0]
         assert overview_nav.index('href="/overview"') < overview_nav.index('href="/progress"') < overview_nav.index('href="/workout"') < overview_nav.index('href="/calendar"') < overview_nav.index('href="/account"')

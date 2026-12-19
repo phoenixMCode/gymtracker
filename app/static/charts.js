@@ -159,6 +159,7 @@ function initMuscleRecency() {
     try { axes = JSON.parse(section.dataset.regionAxes || '{}'); }
     catch (error) { console.error('Invalid muscle view alignment metadata.', error); }
     views.forEach(figure => {
+      figure.setAttribute('aria-hidden', String(figure.dataset.active !== 'true'));
       const stage = figure.querySelector('.muscle-recency-stage');
       const box = stage?.querySelector('svg')?.viewBox.baseVal;
       const axis = axes[figure.dataset.muscleFigure];
@@ -169,6 +170,29 @@ function initMuscleRecency() {
 
     if (!boundMuscleRecency.has(section)) {
       boundMuscleRecency.add(section);
+      let activeView = Math.max(0, views.findIndex(figure => figure.dataset.active === 'true'));
+      const showView = (next, direction) => {
+        activeView = (next + views.length) % views.length;
+        views.forEach((figure, index) => {
+          figure.dataset.active = String(index === activeView);
+          figure.dataset.direction = direction;
+          figure.setAttribute('aria-hidden', String(index !== activeView));
+        });
+      };
+      const viewport = section.querySelector('.muscle-recency-figures');
+      let swipeStart = null;
+      viewport?.addEventListener('touchstart', event => {
+        if (event.touches.length === 1) swipeStart = {x:event.touches[0].clientX,y:event.touches[0].clientY};
+        else swipeStart = null;
+      }, {passive:true});
+      viewport?.addEventListener('touchend', event => {
+        if (!swipeStart || !event.changedTouches.length) return;
+        const dx = event.changedTouches[0].clientX - swipeStart.x;
+        const dy = event.changedTouches[0].clientY - swipeStart.y;
+        swipeStart = null;
+        if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+        showView(activeView + (dx < 0 ? 1 : -1), dx < 0 ? 'next' : 'previous');
+      }, {passive:true});
       const ageText = days => days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`;
       const selectRegion = (region, groupName) => {
         const entry = section._muscleRecency?.[groupName];
@@ -411,6 +435,7 @@ function loadProgressStats() {
           .catch(error => { progressStatsResponse = null; throw error; });
       }
       const html = progressStatsMarkup || await progressStatsResponse;
+      if (!html.trim()) throw new Error('Progress stats response was empty');
       if (!target.isConnected || location.pathname !== '/progress') return;
       const parsed = new DOMParser().parseFromString(html, 'text/html');
       await loading.beforeUpdate();

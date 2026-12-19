@@ -120,17 +120,19 @@ def static_asset_version():
 
 ASSET_VERSION = static_asset_version()
 def commit_version():
+    commit = os.getenv('RENDER_GIT_COMMIT') or os.getenv('GIT_COMMIT')
     try:
         commit_count = int(subprocess.check_output(
             ['git', 'rev-list', '--count', 'HEAD'],
-            cwd=APP_DIRECTORY.parent,
+            cwd=Path(__file__).resolve().parents[1],
             stderr=subprocess.DEVNULL,
             text=True,
         ).strip())
         return f'{commit_count // 10}.{commit_count % 10}'
     except (OSError, subprocess.CalledProcessError):
-        commit = os.getenv('RENDER_GIT_COMMIT') or os.getenv('GIT_COMMIT') or ''
-        return commit[:7] or 'dev'
+        if commit:
+            return commit[:7]
+        return os.getenv('APP_VERSION', '6.4')
 
 
 APP_VERSION = commit_version()

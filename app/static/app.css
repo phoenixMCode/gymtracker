@@ -979,8 +979,11 @@ nav.tabs a.active::before { content:none; }
 .shell-overview > .muscle-recency { display:grid; align-content:start; gap:.25rem; margin-top:.5rem; padding:.5rem; }
 .shell-overview .muscle-recency-header { margin:0; }
 .shell-overview .muscle-recency-header h2 { margin:0; }
-.shell-overview .muscle-recency-figures { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:.25rem; width:100%; }
-.shell-overview .muscle-recency-view,.shell-overview .muscle-recency-view[data-active="false"] { display:block!important; width:100%; max-width:none; margin:0; opacity:1; transform:none; }
+.shell-overview .muscle-recency-figures { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-items:center; gap:0; width:100%; min-height:0; }
+.shell-overview .muscle-recency-view { display:none!important; width:100%; max-width:none; margin:0; opacity:0; }
+.shell-overview .muscle-recency-view[data-active="true"] { display:block!important; opacity:1; transform:translateX(0); }
+.shell-overview .muscle-recency-view[data-active="false"][data-direction="next"] { display:block!important; transform:translateX(-1rem); }
+.shell-overview .muscle-recency-view[data-active="false"][data-direction="previous"] { display:block!important; transform:translateX(1rem); }
 .shell-overview .muscle-recency-art,.shell-overview .muscle-recency-stage { width:100%; max-width:none; }
 .progress-page .progress-link { justify-items:center; text-align:center; padding:1rem; }
 .progress-page .progress-link small { justify-content:center; text-align:center; }
