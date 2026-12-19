@@ -27,6 +27,10 @@ class Settings:
 
 
 def get_settings() -> Settings:
+    app_url = (
+        os.getenv('APP_URL')
+        or (f"https://{os.getenv('VERCEL_URL')}" if os.getenv('VERCEL_URL') else '')
+    ).rstrip('/')
     return Settings(
         app_host=os.getenv("APP_HOST", "127.0.0.1"),
         app_port=int(os.getenv("APP_PORT", "8000")),
@@ -39,15 +43,13 @@ def get_settings() -> Settings:
         supabase_url=os.getenv('SUPABASE_URL', '').rstrip('/'),
         supabase_key=os.getenv('SUPABASE_PUBLISHABLE_KEY', ''),
         owner_user_id=os.getenv('OWNER_USER_ID', ''),
-        app_url=os.getenv('APP_URL', os.getenv('RENDER_EXTERNAL_URL', '')).rstrip('/'),
+        app_url=app_url,
         worker_token=os.getenv('PC_WORKER_TOKEN', ''),
         pc_dashboard_url=os.getenv('PC_DASHBOARD_URL', '').rstrip('/'),
     )
 
 
 def validate_configuration(settings):
-    if os.getenv('RENDER') and not settings.cloud_mode:
-        raise ValueError('Set APP_MODE=cloud on Render; local SQLite mode is not persistent there')
     if not settings.cloud_mode:
         return
     if not settings.database_url.startswith(('postgresql://', 'postgres://')):
@@ -57,7 +59,7 @@ def validate_configuration(settings):
     if not settings.supabase_url.startswith('https://') or not settings.supabase_key or not settings.owner_user_id:
         raise ValueError('Cloud mode requires SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and OWNER_USER_ID')
     if not settings.app_url.startswith('https://') or urlparse(settings.app_url).path:
-        raise ValueError('APP_URL must be the HTTPS origin of your Render service')
+        raise ValueError('APP_URL must be the HTTPS origin of this deployment')
     if settings.worker_token and len(settings.worker_token) < 32:
         raise ValueError('PC_WORKER_TOKEN must contain at least 32 random characters')
     if settings.pc_dashboard_url and urlparse(settings.pc_dashboard_url).scheme not in {'http', 'https'}:

@@ -22,21 +22,26 @@ def test_cloud_requires_postgres_and_auth_configuration():
         validate_configuration(replace(main.settings, cloud_mode=True))
 
 
-def test_render_configuration_requires_tls_and_uses_service_origin(monkeypatch):
-    monkeypatch.setenv('RENDER', 'true')
-    with pytest.raises(ValueError, match='APP_MODE'):
-        validate_configuration(main.settings)
-    monkeypatch.setenv('RENDER_EXTERNAL_URL', 'https://gymtracker.onrender.com')
+def test_vercel_preview_uses_generated_https_origin_when_app_url_is_unset(monkeypatch):
     monkeypatch.delenv('APP_URL', raising=False)
-    assert get_settings().app_url == 'https://gymtracker.onrender.com'
-    configured = replace(main.settings, cloud_mode=True, database_url='postgresql://example/db?sslmode=require',
-        supabase_url='https://example.supabase.co', supabase_key='publishable', owner_user_id='owner',
-        app_url='https://gymtracker.onrender.com')
+    monkeypatch.setenv('VERCEL_URL', 'gymtracker-git-feature-example.vercel.app')
+    assert get_settings().app_url == 'https://gymtracker-git-feature-example.vercel.app'
+
+    configured = replace(main.settings, cloud_mode=True,
+        database_url='postgresql://example/db?sslmode=require',
+        supabase_url='https://example.supabase.co', supabase_key='publishable',
+        owner_user_id='owner', app_url=get_settings().app_url)
     validate_configuration(configured)
     with pytest.raises(ValueError, match='sslmode'):
         validate_configuration(replace(configured, database_url='postgresql://example/db'))
     with pytest.raises(ValueError, match='OWNER_USER_ID'):
         validate_configuration(replace(configured, owner_user_id=''))
+
+
+def test_explicit_app_url_overrides_vercel_preview_host(monkeypatch):
+    monkeypatch.setenv('APP_URL', 'https://gymtracker.example.com/')
+    monkeypatch.setenv('VERCEL_URL', 'gymtracker-preview.vercel.app')
+    assert get_settings().app_url == 'https://gymtracker.example.com'
 
 
 def test_all_private_routes_require_login(cloud_client):
