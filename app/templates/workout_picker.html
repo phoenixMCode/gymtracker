@@ -67,7 +67,7 @@
                 <label>Minutes<input type="number" name="minutes" value="20" min="1" max="1440" required inputmode="numeric"></label>
                 <label>Activity (optional)<input type="text" name="activity" maxlength="80" placeholder="Walk, bike…"></label>
                 <label class="cardio-date-field">Date<input type="date" name="cardio_date" value="{{ cardio_today }}" min="{{ week_start }}" max="{{ cardio_today }}" required></label>
-                <button class="secondary" type="submit">Add cardio</button>
+                <button class="secondary" type="submit" aria-label="Add cardio">Add</button>
             </form>
         </section>
         <details class="card">

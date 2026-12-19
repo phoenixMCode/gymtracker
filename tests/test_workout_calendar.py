@@ -154,7 +154,7 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
             )
         response = client.get('/calendar')
         assert response.status_code == 200
-        assert 'data-split-pattern-editor' in response.text
+        assert 'data-split-pattern-editor' not in response.text
         assert 'datetime="2026-12-16"' in response.text
         assert 'aria-label="Wednesday 2026-12-16">12-16</time>' in response.text
         assert 'datetime="2026-12-17"' in response.text
@@ -162,27 +162,15 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert '<span class="calendar-today-label">Today</span>' in response.text
         assert response.text.count('data-calendar-day') == 7
         assert response.text.count('class="calendar-day') == 7
-        assert 'class="card calendar-split-overview"' in response.text
-        assert '<div class="calendar-pattern-details">' in response.text
-        assert '<details class="calendar-pattern-details">' not in response.text
-        assert 'calendar-split-edit-list' in response.text
-        assert 'data-split-move="up"' not in response.text
-        assert 'data-split-move="down"' not in response.text
-        assert 'Delete day' in response.text
-        assert 'Swipe a day up to reveal its options.' in response.text
-        assert 'calendar-slot-exercises' in response.text
+
         assert 'data-calendar-zoom' not in response.text
         assert 'Day size' not in response.text
-        assert '<a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit workout days</a>' in response.text
-        assert '<span data-calendar-editor-toggle-label>Manage exercises</span>' in response.text
-        assert 'aria-expanded="false"' in response.text
+        assert '<h1>Program</h1>' in response.text
+        assert 'calendar-split-overview' not in response.text
         assert 'Five upcoming workouts' not in response.text
         assert 'Five-day split' not in response.text
         assert '<strong title="Shoulders &amp; Arms">SA</strong>' not in response.text
-        assert 'Shoulders &amp; Arms' in response.text
         assert 'id="calendar-week"' in response.text
-        assert 'data-calendar-drag="all"' in response.text
-        assert response.text.index('<section class="calendar-grid"') < response.text.index('<details class="calendar-controls">')
         assert '<summary class="calendar-workout-card" draggable="true"' in response.text
         assert 'calendar-workout-details' in response.text
         assert 'aria-label="Options for' in response.text
@@ -212,12 +200,12 @@ def test_split_pattern_can_save_reordered_days_and_rest_slots():
                 'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,)
             ).fetchall()]
         new_pattern = [day_ids[-1], None, *day_ids[:-1], None]
-        response = client.post('/calendar/split-pattern', data={
+        response = client.post('/program/split-pattern', data={
             'csrf_token': token,
             'pattern': ','.join('rest' if item is None else str(item) for item in new_pattern),
         }, follow_redirects=False)
         assert response.status_code == 303
-        assert response.headers['location'] == '/calendar?pattern_saved=1'
+        assert response.headers['location'] == '/program?pattern_saved=1#split-overview'
         with connect(main.settings.database_path) as database:
             stored = database.execute(
                 'SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?', (split_id,)
@@ -228,88 +216,16 @@ def test_split_pattern_can_save_reordered_days_and_rest_slots():
                 ).fetchall()
             }
         assert json.loads(stored) == new_pattern
-        page = client.get('/calendar?pattern_saved=1')
-        assert 'Split order and rest days saved.' in page.text
+        page = client.get('/program?pattern_saved=1')
+        assert 'Split changes saved' in page.text
         assert 'data-split-pattern-editor' in page.text
-        split_rail = page.text.split('class="split-pattern-list calendar-split-edit-list"', 1)[1].split('</ol>', 1)[0]
+        assert 'data-split-axis="vertical"' in page.text
+        assert 'data-split-edit-toggle' in page.text
+        assert 'calendar-split-edit-list' not in page.text
+        split_rail = page.text.split('class="split-pattern-list program-split-cycle-list"', 1)[1].split('</ol>', 1)[0]
         expected_names = ['Rest day' if day_id is None else names[day_id] for day_id in new_pattern]
         cursor = 0
         for name in expected_names:
             rendered_name = 'Rest day' if name == 'Rest day' else f'<strong>{name}</strong>'
             position = split_rail.index(rendered_name, cursor)
             cursor = position + len(name)
-
-
-def test_calendar_editor_can_add_existing_and_create_new_exercises(monkeypatch):
-    today = date(2026, 12, 16)
-    monkeypatch.setattr(main, 'local_today', lambda: today)
-    monkeypatch.setattr(workout_calendar, 'local_today', lambda: today)
-    with TestClient(main.app) as client:
-        client.get('/workout')
-        token = client.cookies['csrf_token']
-        with connect(main.settings.database_path) as database:
-            split_id = _calendar_split(database)
-            with transaction(database):
-                day_id = database.execute(
-                    'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order LIMIT 1',
-                    (split_id,),
-                ).fetchone()['id']
-                existing_id = add_exercise(database, 'Calendar library exercise')['id']
-
-        page = client.get('/calendar')
-        assert page.status_code == 200
-        assert 'data-calendar-editor-toggle-label>Manage exercises</span>' in page.text
-        assert 'Add an exercise to a day' in page.text
-        assert 'Create a new exercise' in page.text
-        assert 'data-exercise-search' in page.text
-        assert 'name="primary_group"' in page.text
-        assert 'name="target_reps_min"' in page.text
-        assert 'Calendar library exercise' in page.text
-
-        created = client.post(f'/program/days/{day_id}/custom-exercise', data={
-            'csrf_token': token,
-            'return_to': 'calendar',
-            'name': 'Calendar-created cable raise',
-            'primary_group': next(iter(main.MUSCLE_GROUPS)),
-            'equipment': 'Cable',
-            'units': 'kg',
-            'target_sets': '4',
-            'target_reps_min': '8',
-            'target_reps_max': '12',
-        }, follow_redirects=False)
-        assert created.status_code == 303
-        assert created.headers['location'] == (
-            f'/calendar?exercise_day={day_id}&exercise_notice=added#calendar-exercise-editor'
-        )
-        editor = client.get(created.headers['location'])
-        assert 'Exercise saved to your library and added to this day.' in editor.text
-        with connect(main.settings.database_path) as database:
-            created_id = database.execute(
-                'SELECT id FROM exercises WHERE display_name=?',
-                ('Calendar-created cable raise',),
-            ).fetchone()['id']
-            prescription = database.execute(
-                'SELECT target_sets,target_reps_min,target_reps_max FROM template_exercises '
-                'WHERE split_day_id=? AND exercise_id=?',
-                (day_id, created_id),
-            ).fetchone()
-            assert tuple(prescription) == (4, 8, 12)
-
-        added = client.post('/program/template-exercise', data={
-            'csrf_token': token,
-            'return_to': 'calendar',
-            'split_day_id': day_id,
-            'exercise_id': existing_id,
-            'target_sets': 3,
-            'target_reps_min': 6,
-            'target_reps_max': 10,
-        }, follow_redirects=False)
-        assert added.status_code == 303
-        assert added.headers['location'] == (
-            f'/calendar?exercise_day={day_id}&exercise_notice=assigned#calendar-exercise-editor'
-        )
-        with connect(main.settings.database_path) as database:
-            assert database.execute(
-                'SELECT 1 FROM template_exercises WHERE split_day_id=? AND exercise_id=?',
-                (day_id, existing_id),
-            ).fetchone()

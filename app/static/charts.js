@@ -169,45 +169,6 @@ function initMuscleRecency() {
 
     if (!boundMuscleRecency.has(section)) {
       boundMuscleRecency.add(section);
-      const selectView = name => {
-        views.forEach(view => {
-          view.dataset.direction = name === 'back' ? 'next' : 'previous';
-          view.dataset.active = String(view.dataset.muscleFigure === name);
-        });
-        section.querySelectorAll('[data-muscle-view]').forEach(button => {
-          button.setAttribute('aria-pressed', String(button.dataset.muscleView === name));
-        });
-      };
-      section.querySelectorAll('[data-muscle-view]').forEach(button => {
-        button.addEventListener('click', () => selectView(button.dataset.muscleView));
-      });
-
-      let start = null;
-      let suppressClickUntil = 0;
-      const figures = section.querySelector('.muscle-recency-figures');
-      figures?.addEventListener('pointerdown', event => {
-        if (event.pointerType === 'mouse') return;
-        start = {x:event.clientX, y:event.clientY};
-      }, {passive:true});
-      figures?.addEventListener('pointerup', event => {
-        if (!start) return;
-        const dx = event.clientX - start.x;
-        const dy = event.clientY - start.y;
-        start = null;
-        if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-        const active = views.findIndex(view => view.dataset.active === 'true');
-        const next = (active + (dx < 0 ? 1 : -1) + views.length) % views.length;
-        suppressClickUntil = Date.now() + 450;
-        selectView(views[next].dataset.muscleFigure);
-      }, {passive:true});
-      figures?.addEventListener('pointercancel', () => { start = null; }, {passive:true});
-      figures?.addEventListener('click', event => {
-        if (Date.now() > suppressClickUntil) return;
-        event.preventDefault();
-        event.stopPropagation();
-        event.stopImmediatePropagation();
-      }, true);
-
       const ageText = days => days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`;
       const selectRegion = (region, groupName) => {
         const entry = section._muscleRecency?.[groupName];

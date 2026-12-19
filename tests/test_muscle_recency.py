@@ -82,8 +82,10 @@ def test_overview_places_inline_muscle_views_before_stats_and_keeps_mobile_contr
 
     assert response.status_code == 200
     assert response.text.index('Muscle recency') < response.text.index('overview-heavy-content')
-    assert 'data-muscle-view="front"' in response.text
-    assert 'data-muscle-view="back"' in response.text
+    assert 'data-muscle-figure="front"' in response.text
+    assert 'data-muscle-figure="back"' in response.text
+    assert 'data-muscle-view=' not in response.text
+    assert 'data-muscle-view-toggle' not in response.text
     assert 'data-muscle="chest"' in response.text
     assert 'class="muscle-base-art"' in response.text
     assert 'viewBox="0 0 360 480"' in response.text

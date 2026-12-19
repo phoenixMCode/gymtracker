@@ -975,6 +975,37 @@ nav.tabs a.active::before { content:none; }
 .progress-page .progress-link small { display:flex; flex-wrap:wrap; align-items:baseline; gap:.25rem .45rem; min-width:0; text-align:left; font-size:.82rem; line-height:1.35; }
 .progress-page .progress-chart-action { display:inline-flex; align-items:center; min-height:2rem; color:var(--subtle); font-size:inherit; }
 .progress-page .progress-link:focus-visible .progress-chart-action,.progress-page .progress-link:hover .progress-chart-action { text-decoration:underline; }
+.overview-page-header h1,.progress-page-header h1 { margin:0; font-size:clamp(2.5rem,11vw,4rem); line-height:1; letter-spacing:-.045em; }
+.shell-overview > .muscle-recency { display:grid; align-content:start; gap:.25rem; margin-top:.5rem; padding:.5rem; }
+.shell-overview .muscle-recency-header { margin:0; }
+.shell-overview .muscle-recency-header h2 { margin:0; }
+.shell-overview .muscle-recency-figures { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:.25rem; width:100%; }
+.shell-overview .muscle-recency-view,.shell-overview .muscle-recency-view[data-active="false"] { display:block!important; width:100%; max-width:none; margin:0; opacity:1; transform:none; }
+.shell-overview .muscle-recency-art,.shell-overview .muscle-recency-stage { width:100%; max-width:none; }
+.progress-page .progress-link { justify-items:center; text-align:center; padding:1rem; }
+.progress-page .progress-link small { justify-content:center; text-align:center; }
+.progress-page .progress-exercise-name { text-align:center; }
+.program-split-cycle-list { display:grid; grid-template-columns:minmax(0,1fr); overflow:visible; gap:.55rem; }
+.program-split-cycle-slot { min-height:0; grid-template-columns:2rem minmax(0,1fr) auto; grid-template-rows:auto auto 1fr; align-items:start; gap:.25rem .65rem; padding:.7rem; touch-action:pan-y; }
+.program-split-cycle-slot > strong { grid-column:2; grid-row:1; }
+.program-split-cycle-slot > small { grid-column:2; grid-row:2; }
+.program-split-cycle-slot > .split-slot-index { grid-column:1; grid-row:1/3; }
+.program-split-cycle-slot > .calendar-slot-exercises { grid-column:2/4; grid-row:3; }
+.program-split-cycle-slot .split-slot-options { position:static; display:none; grid-column:1/-1; grid-row:4; opacity:1; transform:none; pointer-events:auto; }
+.program-split-cycle-slot.is-options-open .split-slot-options,.split-pattern-editor.is-editing .program-split-cycle-slot .split-slot-options { display:flex; justify-content:flex-end; }
+.program-split-cycle-slot.is-holding,.program-split-cycle-slot.is-dragging { animation:workout-card-wiggle .16s ease-in-out infinite alternate; }
+.program-split-cycle-slot.is-dragging { z-index:2; opacity:.86; box-shadow:0 .65rem 1.5rem color-mix(in srgb,var(--accent) 26%,transparent); }
+.split-pattern-editor:not(.is-editing) .split-pattern-slot { cursor:default; }
+.split-pattern-editor:not(.is-editing) .split-slot-options { display:none!important; }
+.split-pattern-actions [hidden],.split-pattern-status[hidden] { display:none!important; }
+.program-split-cycle-list .split-pattern-slot.is-shifting { z-index:1; }
+.cardio-entry-list { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; margin:.1rem 0; padding:0; list-style:none; }
+.cardio-entry-list li { display:flex; align-items:center; gap:.3rem; margin:0; white-space:nowrap; font-size:.78rem; }
+.cardio-entry-list time { color:var(--muted); }
+.cardio-log-form { grid-template-columns:minmax(2.7rem,.55fr) minmax(4rem,1fr) minmax(5.7rem,.9fr) auto; gap:.35rem; }
+.cardio-log-form label { min-width:0; font-size:.68rem; }
+.cardio-log-form input { width:100%; min-width:0; min-height:2.25rem; padding:.35rem; font-size:.75rem; }
+.cardio-log-form button { min-height:2.25rem; padding:.35rem .55rem; }
 .workout-landing-page .workout-page-header { min-height:0; margin:0 0 .45rem; }
 .workout-landing-page .shell { padding-top:max(.65rem,env(safe-area-inset-top)); }
 .workout-landing-page .resume-workout-timer { display:none; }
@@ -990,6 +1021,10 @@ nav.tabs a.active::before { content:none; }
 .workout-landing-page .workout-plan-actions .workout-rest-action { min-height:3rem; }
 .workout-landing-page .cardio-tracker { gap:.35rem .65rem; margin:.5rem 0 .75rem; padding:.7rem; }
 @media(max-width:480px) {
+  .cardio-log-form { grid-template-columns:minmax(2.35rem,.55fr) minmax(3.5rem,1fr) minmax(5rem,.9fr) auto; }
+  .cardio-log-form button { grid-column:auto; }
+  .cardio-log-form label { font-size:.62rem; }
+  .cardio-log-form input { font-size:.7rem; }
   .progress-page .shell { padding-left:1rem; padding-right:1rem; }
   .progress-page .progress-link { padding:.75rem; }
   .progress-page .progress-link small { column-gap:.4rem; }

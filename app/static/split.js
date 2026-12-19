@@ -51,33 +51,44 @@
         const target = document.elementFromPoint(point.x, point.y)?.closest('[data-split-slot]');
         if (!target || !list.contains(target) || target === slot) return false;
         const rect = target.getBoundingClientRect();
-        return insertRelative(slot, target, point.x > rect.left + rect.width / 2);
+        const vertical = list.dataset.splitAxis === 'vertical';
+        return insertRelative(slot, target, vertical ? point.y > rect.top + rect.height / 2 : point.x > rect.left + rect.width / 2);
       };
       const autoScroll = point => {
         const rect = list.getBoundingClientRect();
         const edge = 58;
         if (point.y < edge) window.scrollBy(0, -Math.ceil(3 + (edge - point.y) * .18));
         else if (point.y > window.innerHeight - edge) window.scrollBy(0, Math.ceil(3 + (point.y - (window.innerHeight - edge)) * .18));
-        if (point.x < rect.left + edge && list.scrollLeft > 0) list.scrollBy({left:-Math.ceil(3 + (rect.left + edge - point.x) * .2),behavior:'auto'});
-        else if (point.x > rect.right - edge && list.scrollLeft < list.scrollWidth - list.clientWidth) list.scrollBy({left:Math.ceil(3 + (point.x - (rect.right - edge)) * .2),behavior:'auto'});
+        if (list.dataset.splitAxis !== 'vertical' && point.x < rect.left + edge && list.scrollLeft > 0) list.scrollBy({left:-Math.ceil(3 + (rect.left + edge - point.x) * .2),behavior:'auto'});
+        else if (list.dataset.splitAxis !== 'vertical' && point.x > rect.right - edge && list.scrollLeft < list.scrollWidth - list.clientWidth) list.scrollBy({left:Math.ceil(3 + (point.x - (rect.right - edge)) * .2),behavior:'auto'});
       };
       const pendingMove = (slot, point, event, state) => {
         const dx = point.x - state.startX;
         const dy = point.y - state.startY;
         if (!state.gesture) {
-          state.gesture = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'options' : 'page') : 'rail';
+          const swipeAxis = list.dataset.splitOptionSwipe || 'vertical';
+          state.gesture = swipeAxis === 'horizontal'
+            ? (Math.abs(dx) > Math.abs(dy) ? 'options' : 'page')
+            : (Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'options' : 'page') : 'rail');
           state.gestureLastY = state.startY;
           state.gestureStartScroll = list.scrollLeft;
+          state.gestureStartX = state.startX;
         }
         if (state.gesture === 'rail') list.scrollLeft = state.gestureStartScroll - dx;
         else if (state.gesture === 'options') {
-          if (dy < -24) slot.classList.add('is-options-open');
-          if (dy > 24) slot.classList.remove('is-options-open');
+          const swipeAxis = list.dataset.splitOptionSwipe || 'vertical';
+          if (swipeAxis === 'horizontal') {
+            if (dx < -24) slot.classList.add('is-options-open');
+            if (dx > 24) slot.classList.remove('is-options-open');
+          } else {
+            if (dy < -24) slot.classList.add('is-options-open');
+            if (dy > 24) slot.classList.remove('is-options-open');
+          }
         } else {
           window.scrollBy(0, state.gestureLastY - point.y);
           state.gestureLastY = point.y;
         }
-        event.preventDefault();
+        if (event.cancelable) event.preventDefault();
         return true;
       };
       list.addEventListener('touchstart', event => {
@@ -85,6 +96,7 @@
       }, {passive:true});
       window.GymPointerDrag?.bind(document, '[data-split-slot]', {
         ignore:'button,a,input,select,textarea,[contenteditable="true"]',
+        accept:slot => form.dataset.editing === 'true' && slot.closest('[data-split-pattern-editor]') === form,
         onPendingMove:pendingMove,
         autoScroll,
         onStart:slot => {
@@ -96,7 +108,7 @@
         onDrop:slot => {
           if (drag?.slot === slot && drag.moved) {
             refresh();
-            say('Workout order updated. Save split order to apply it.');
+            say('Workout order updated. Select Done to save the split.');
           }
           drag = null;
           slot.classList.remove('is-options-open');
@@ -112,10 +124,18 @@
       });
       form.addEventListener('click', event => {
         const remove = event.target.closest('[data-split-remove-rest]');
+        if (event.target.closest('[data-split-edit-toggle]')) {
+          form.dataset.editing = 'true';
+          form.classList.add('is-editing');
+          form.querySelectorAll('[data-edit-only]').forEach(control => { control.hidden = false; });
+          event.target.closest('[data-split-edit-toggle]').hidden = true;
+          say('Hold and drag to reorder. Swipe a day left to reveal its options.');
+          return;
+        }
         if (remove) {
           remove.closest('[data-split-slot]')?.remove();
           refresh();
-          say('Rest day removed. Save split order to apply the change.');
+          say('Rest day removed. Select Done to save the split.');
           return;
         }
         if (event.target.closest('[data-split-add-rest]')) {
@@ -131,23 +151,24 @@
           slot.innerHTML = '<span class="split-slot-index"></span><strong>Rest day</strong><small>Recovery</small><div class="split-slot-options"><button class="split-slot-remove" type="button" data-split-remove-rest>Remove rest day</button></div>';
           list.append(slot);
           refresh();
-          say('Rest day added. Drag it to the desired place and save split order.');
+          say('Rest day added. Drag it to the desired place, then select Done.');
         }
-      });
-      list.addEventListener('keydown', event => {
-        const slot = event.target.closest('[data-split-slot]');
-        if (!slot || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-        const target = event.key === 'ArrowLeft' ? slot.previousElementSibling : slot.nextElementSibling;
-        if (!target) return;
-        event.preventDefault();
-        insertRelative(slot, target, event.key === 'ArrowRight');
-        slot.focus();
-        say('Workout order updated. Save split order to apply it.');
       });
       form.addEventListener('submit', () => {
         refresh();
         window.dispatchEvent(new CustomEvent('app:loading-start'));
       });
+      list.addEventListener('keydown', event => {
+        const slot = event.target.closest('[data-split-slot]');
+        if (!slot || form.dataset.editing !== 'true' || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+        const target = event.key === 'ArrowUp' ? slot.previousElementSibling : slot.nextElementSibling;
+        if (!target) return;
+        event.preventDefault();
+        insertRelative(slot, target, event.key === 'ArrowDown');
+        slot.focus();
+        say('Workout order updated. Select Done to save the split.');
+      });
+
       refresh();
     });
   }

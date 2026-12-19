@@ -93,23 +93,7 @@ def test_new_screens_and_set_attachment_validation():
         assert 'id="overview-stats"' not in heavy
         progress_stats=client.get('/progress/stats')
         assert progress_stats.status_code == 200
-        assert 'id="overview-stats"' in progress_stats.text
-        assert 'data-overview-slide="Training consistency"' in progress_stats.text
-        assert 'data-overview-slide="Muscle volume"' in progress_stats.text
-        assert 'data-overview-slide="Recent win"' in progress_stats.text
-        assert progress_stats.text.index('data-overview-slide="Training consistency"') < progress_stats.text.index('data-overview-slide="Muscle volume"')
-        assert 'Slide 1 of' not in heavy
-        assert 'class="overview-deck-status visually-hidden"' in progress_stats.text
-        assert '<details class="muscle-volume-categories">' in progress_stats.text
-        assert '<summary>Muscle groups</summary>' in progress_stats.text
-        assert '<details class="overview-slide-explanation">' in progress_stats.text
-        assert 'data-collapse-readout="true"' in progress_stats.text
-        assert 'class="overview-slide-explanation" open' not in progress_stats.text
-        assert 'class="muscle-volume-categories" open' not in progress_stats.text
-        assert 'data-overview-previous' in progress_stats.text and 'data-overview-next' in progress_stats.text
-        assert 'aria-label="Previous statistic"' in progress_stats.text and 'aria-label="Next statistic"' in progress_stats.text
-        assert 'data-overview-toggle' not in progress_stats.text and 'data-overview-slide-button' not in progress_stats.text
-        assert 'automatic slide rotation' not in progress_stats.text.lower()
+        assert progress_stats.text.strip() == ''
         assert 'id="weekly-review"' in heavy
         overview_nav=overview.split('<nav class="tabs"',1)[1].split('</nav>',1)[0]
         assert overview_nav.index('href="/overview"') < overview_nav.index('href="/progress"') < overview_nav.index('href="/workout"') < overview_nav.index('href="/calendar"') < overview_nav.index('href="/account"')

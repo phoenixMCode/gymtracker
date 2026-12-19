@@ -1,81 +1,8 @@
 {% extends 'layout.html' %}
 {% block content %}
 <header class="page-header calendar-page-header">
-    <div><p class="eyebrow">Today and what’s next</p><h1>Calendar</h1></div>
+    <div><p class="eyebrow">Today and what’s next</p><h1>Program</h1></div>
 </header>
-<section class="card calendar-exercise-editor" id="calendar-exercise-editor"{% if not exercise_notice %} hidden{% endif %}>
-    {% if exercise_notice %}<p role="status" aria-live="polite">{{ exercise_notice }}</p>{% endif %}
-    {% if split_days %}
-    <p class="muted">Add an exercise from your library or create a new exercise and assign it to a workout day.</p>
-    <div class="calendar-editor-grid">
-        <form method="post" action="/program/template-exercise" class="calendar-editor-form">
-            <h3>Add an exercise to a day</h3>
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <input type="hidden" name="return_to" value="calendar">
-            <label for="calendar-template-day">Workout day</label>
-            <select id="calendar-template-day" name="split_day_id" required>
-                {% for day in split_days %}<option value="{{ day.id }}">{{ day.day_name }}</option>{% endfor %}
-            </select>
-            <label for="calendar-exercise-search">Find an exercise</label>
-            <input id="calendar-exercise-search" type="search" data-exercise-search aria-controls="calendar-exercise-select" data-status-target="calendar-exercise-search-status" autocomplete="off" placeholder="Type to filter exercises">
-            <p id="calendar-exercise-search-status" class="exercise-search-status" role="status" aria-live="polite"></p>
-            <label for="calendar-exercise-select">Exercise</label>
-            <select id="calendar-exercise-select" name="exercise_id" data-prompt="Choose an exercise" required>
-                <option value="" disabled selected>Choose an exercise</option>
-                {% for exercise in exercises %}<option value="{{ exercise.id }}">{{ exercise.display_name }}</option>{% endfor %}
-            </select>
-            <div class="field-grid">
-                <label>Sets<input name="target_sets" type="number" inputmode="numeric" min="1" max="100" value="3" required></label>
-                <label>Min reps<input name="target_reps_min" type="number" inputmode="numeric" min="1" max="1000" value="6" required></label>
-                <label>Max reps<input name="target_reps_max" type="number" inputmode="numeric" min="1" max="1000" value="10" required></label>
-            </div>
-            <button class="primary" type="submit">Add to workout day</button>
-        </form>
-        <section class="calendar-editor-form">
-            <h3>Create a new exercise</h3>
-            {% for day in split_days %}
-            <details class="calendar-create-exercise">
-                <summary>Create for {{ day.day_name }}</summary>
-                <form method="post" action="/program/days/{{ day.id }}/custom-exercise">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="return_to" value="calendar">
-                    <label for="calendar-exercise-name-{{ day.id }}">Exercise name</label>
-                    <input id="calendar-exercise-name-{{ day.id }}" name="name" required maxlength="120" placeholder="e.g. Cable lateral raise">
-                    <label for="calendar-primary-group-{{ day.id }}">Primary muscle group</label>
-                    <select id="calendar-primary-group-{{ day.id }}" name="primary_group" required>
-                        <option value="">Choose a muscle group</option>
-                        {% for group in muscle_catalog %}<option value="{{ group }}">{{ group }}</option>{% endfor %}
-                    </select>
-                    <details>
-                        <summary>Specific muscle and equipment</summary>
-                        <label for="calendar-focus-{{ day.id }}">Specific primary muscle (optional)</label>
-                        <select id="calendar-focus-{{ day.id }}" name="focus">
-                            <option value="">Use the muscle group</option>
-                            {% for group, choices in muscle_catalog.items() %}
-                            <optgroup label="{{ group }}">{% for muscle in choices %}<option value="{{ muscle }}">{{ muscle }}</option>{% endfor %}</optgroup>
-                            {% endfor %}
-                        </select>
-                        <label for="calendar-equipment-{{ day.id }}">Equipment (optional)</label>
-                        <input id="calendar-equipment-{{ day.id }}" name="equipment" maxlength="120" placeholder="e.g. Cable">
-                    </details>
-                    <div class="field-grid">
-                        <label>Load units<select name="units" data-display-unit required><option>lb</option><option>kg</option></select></label>
-                        <label>Sets<input name="target_sets" type="number" inputmode="numeric" min="1" max="100" value="3" required></label>
-                        <label>Min reps<input name="target_reps_min" type="number" inputmode="numeric" min="1" max="1000" value="6" required></label>
-                        <label>Max reps<input name="target_reps_max" type="number" inputmode="numeric" min="1" max="1000" value="10" required></label>
-                    </div>
-                    <button class="primary" type="submit">Save and add to {{ day.day_name }}</button>
-                </form>
-            </details>
-            {% endfor %}
-        </section>
-    </div>
-    <a class="button-link" href="/program#edit-split">Edit workout days or split name</a>
-    {% else %}
-    <p class="muted">Create a workout split before adding exercises to a day.</p>
-    <a class="button-link" href="/program#edit-split">Create a workout split</a>
-    {% endif %}
-</section>
 {% if warning %}
 <section class="card"><p class="empty-state">{{ warning }}</p><a href="/program#edit-split">Review your active split</a></section>
 {% elif entries %}
@@ -109,44 +36,6 @@
         {% else %}<p class="calendar-rest">Rest</p>{% endif %}
     </article>
     {% endfor %}
-</section>
-<section class="card calendar-split-overview" aria-labelledby="calendar-split-heading">
-    <header class="section-heading"><div><p class="eyebrow">Repeating training cycle</p><h2 id="calendar-split-heading">Split overview</h2><p class="calendar-split-caption">Workouts and recovery days in saved order.</p></div>
-        <a class="button-link secondary calendar-editor-toggle" href="/program#edit-split">Edit workout days</a>
-    </header>
-    <div class="calendar-split-actions">
-    <button class="button-link secondary calendar-editor-toggle" type="button" data-calendar-editor-toggle aria-controls="calendar-exercise-editor" aria-expanded="{{ 'true' if exercise_notice else 'false' }}"><span data-calendar-editor-toggle-label>{{ 'Close exercise editor' if exercise_notice else 'Manage exercises' }}</span></button>
-    {% if request.query_params.get('pattern_saved') %}<p class="notice" role="status">Split order and rest days saved.</p>{% endif %}
-    {% if split_pattern %}<div class="calendar-pattern-details">
-    <form class="split-pattern-editor" method="post" action="/calendar/split-pattern" data-split-pattern-editor>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="pattern" value="{{ split_pattern|map(attribute='token')|join(',') }}" data-split-pattern-value>
-        <ol class="split-pattern-list calendar-split-edit-list" data-split-pattern-list aria-label="Workout cycle order">
-            {% for slot in split_pattern %}<li class="split-pattern-slot{% if slot.token == 'rest' %} is-rest{% endif %}" data-split-slot data-token="{{ slot.token }}" tabindex="0" aria-label="Day {{ loop.index }}: {{ slot.name }}">
-                <span class="split-slot-index">{{ loop.index }}</span><strong>{{ slot.name }}</strong>
-                {% if slot.token != 'rest' %}<small>{{ slot.exercise_count }} exercises</small>{% if slot.exercise_names %}<ul class="calendar-slot-exercises">{% for name in slot.exercise_names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}{% else %}<small>Recovery</small>{% endif %}
-                <div class="split-slot-options" aria-label="Options for {{ slot.name }}">
-                    {% if slot.token == 'rest' %}<button class="split-slot-remove" type="button" data-split-remove-rest>Remove rest day</button>
-                    {% else %}<button class="danger" type="submit" form="delete-split-day-{{ slot.token }}">Delete day</button>{% endif %}
-                </div>
-            </li>{% endfor %}
-        </ol>
-        <div class="split-pattern-actions"><button class="secondary" type="button" data-split-add-rest>Add rest day</button><button class="primary" type="submit">Save split order</button></div>
-        <p class="muted split-pattern-status" data-split-pattern-status aria-live="polite">Hold and drag days to reorder them. Swipe a day up to reveal its options. Add or remove rest days, then save the split order.</p>
-    </form>
-    {% for slot in split_pattern if slot.token != 'rest' %}<form id="delete-split-day-{{ slot.token }}" method="post" action="/program/days/{{ slot.token }}/delete" class="split-day-delete-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>{% endfor %}
-    </div>
-    {% else %}<p class="muted">Create a workout split to edit its order and rest days.</p>{% endif %}
-    {% if entries %}<details class="calendar-controls">
-        <summary class="calendar-plan-summary" draggable="true" data-calendar-drag="all" data-origin-date="{{ entries[0].planned_date }}">Move the whole plan</summary>
-        <form method="post" action="/calendar/move" class="calendar-move-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <input type="hidden" name="mode" value="all">
-            <label for="move-plan-date">Set first workout date</label>
-            <div class="field-grid"><input id="move-plan-date" type="date" name="target_date" min="{{ today }}" value="{{ entries[0].planned_date }}" required><button type="submit">Shift whole plan</button></div>
-        </form>
-    </details>{% endif %}
-    </div>
 </section>
 <p id="calendar-move-status" class="calendar-move-status" role="status" aria-live="polite"></p>
 <form id="calendar-drop-form" method="post" action="/calendar/move" hidden>

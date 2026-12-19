@@ -1,6 +1,6 @@
 {% extends 'layout.html' %}
 {% block content %}
-<header class="page-header"><div><p class="eyebrow">Your training, over time</p><h1>Progress</h1></div></header>
+<header class="page-header progress-page-header"><h1>Progress</h1></header>
 {% if selected %}
 <p><a href="/progress">All exercises</a></p>
 <section class="card">
@@ -47,7 +47,7 @@
 </form></section>
 <section class="progress-exercises" aria-label="Exercises with logged progress">
     <h2>Recent progress</h2>
-    <div class="progress-list" role="list">{% for item in history %}<a role="listitem" class="card progress-link button-link" href="/progress?exercise_id={{ item.exercise.id }}"><span>{{ item.exercise.display_name }}</span><small>{{ item.samples }} working sets &middot; View chart &rarr;</small></a>{% else %}<p class="muted">Log working sets to start building your charts.</p>{% endfor %}</div>
+    <div class="progress-list" role="list">{% for item in history %}<a role="listitem" class="card progress-link button-link" href="/progress?exercise_id={{ item.exercise.id }}"><span class="progress-exercise-name">{{ item.exercise.display_name }}</span><small><span>{{ item.samples }} working sets</span><span class="progress-chart-action">View chart &rarr;</span></small></a>{% else %}<p class="muted">Log working sets to start building your charts.</p>{% endfor %}</div>
 </section>
 {% endif %}
 <p class="muted">Charts use workouts logged in this app. Unreviewed imported records are not mixed into these trends.</p>

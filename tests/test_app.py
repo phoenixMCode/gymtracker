@@ -57,6 +57,20 @@ def test_calendar_tiles_are_square_and_touch_drag_waits_for_hold():
     assert 'config.autoScroll?.(active.point, active)' in js
 
 
+def test_progress_and_workout_mobile_layout_rules_are_page_scoped():
+    root = Path(__file__).resolve().parent.parent / 'app'
+    css = (root / 'static' / 'app.css').read_text()
+    progress = (root / 'templates' / 'progress.html').read_text()
+    workout = (root / 'templates' / 'workout_picker.html').read_text()
+    assert '.progress-page .progress-link { display:grid; grid-template-columns:minmax(0,1fr);' in css
+    assert '.progress-page .progress-link small { display:flex; flex-wrap:wrap;' in css
+    assert 'class="progress-exercise-name"' in progress
+    assert 'class="progress-chart-action"' in progress
+    assert '.workout-landing-page .workout-plan-hero,' in css
+    assert 'class="workout-header-chip" data-elapsed-timer' in workout
+    assert '.workout-landing-page .resume-workout-timer { display:none; }' in css
+
+
 def test_strict_script_policy_and_external_coach_chat_asset():
     response = client.get('/coaching/chat')
     assert response.status_code == 200

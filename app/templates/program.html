@@ -18,7 +18,7 @@
                 <p class="eyebrow">Training setup</p>
                 <h1>Program</h1>
             </div>
-            <a href="#edit-split">Edit split</a>
+            <a href="#split-overview">Split overview</a>
         </header>
 
         <details class="card" id="phases">
@@ -89,6 +89,30 @@
             {% endif %}
         </details>
 
+        <section class="card program-split-overview" id="split-overview" aria-labelledby="split-overview-heading">
+            <header class="section-heading"><div><h2 id="split-overview-heading">Split overview</h2><p class="muted">Your workout days and recovery days in order.</p></div></header>
+            {% if pattern_saved %}<p class="notice" role="status">Split changes saved ✓</p>{% endif %}
+            {% if split_pattern %}
+            <form class="split-pattern-editor" method="post" action="/program/split-pattern" data-split-pattern-editor data-editing="false">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="pattern" value="{{ split_pattern|map(attribute='token')|join(',') }}" data-split-pattern-value>
+                <ol class="split-pattern-list program-split-cycle-list" data-split-pattern-list data-split-axis="vertical" data-split-option-swipe="horizontal" aria-label="Workout cycle order">
+                    {% for slot in split_pattern %}<li class="split-pattern-slot program-split-cycle-slot{% if slot.token == 'rest' %} is-rest{% endif %}" data-split-slot data-token="{{ slot.token }}" tabindex="0" aria-label="Day {{ loop.index }}: {{ slot.name }}">
+                        <span class="split-slot-index">{{ loop.index }}</span><strong>{{ slot.name }}</strong>
+                        {% if slot.token != 'rest' %}<small>{{ slot.exercise_count }} exercises</small>{% if slot.exercise_names %}<ul class="calendar-slot-exercises">{% for name in slot.exercise_names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}{% else %}<small>Recovery</small>{% endif %}
+                        <div class="split-slot-options" aria-label="Options for {{ slot.name }}">
+                            {% if slot.token == 'rest' %}<button class="split-slot-remove" type="button" data-split-remove-rest>Remove rest day</button>
+                            {% else %}<button class="danger" type="submit" form="delete-split-day-{{ slot.token }}">Delete day</button>{% endif %}
+                        </div>
+                    </li>{% endfor %}
+                </ol>
+                <div class="split-pattern-actions"><button class="secondary" type="button" data-split-edit-toggle>Edit Split</button><button class="secondary" type="button" data-split-add-rest data-edit-only hidden>Add rest day</button><button class="primary" type="submit" data-split-save data-edit-only hidden>✓ Done</button></div>
+                <p class="muted split-pattern-status" data-split-pattern-status data-edit-only hidden aria-live="polite">Hold and drag to reorder. Swipe a day left to reveal its options.</p>
+            </form>
+            {% for slot in split_pattern if slot.token != 'rest' %}<form id="delete-split-day-{{ slot.token }}" method="post" action="/program/days/{{ slot.token }}/delete" class="split-day-delete-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>{% endfor %}
+            {% else %}<p class="muted">Create a split to see its workout and recovery days.</p><a class="button-link" href="#edit-split">Create split</a>{% endif %}
+        </section>
+
         <section class="card split-editor" id="edit-split" aria-labelledby="split-heading">
             <h2 id="split-heading">Weekly split</h2>
             {% if active_split %}
@@ -97,17 +121,11 @@
                 <label>Split name<input name="name" maxlength="120" required value="{{ active_split.name }}"></label>
                 <button class="secondary" type="submit">Rename split</button>
             </form>
-            <p class="muted">Hold and drag days to reorder them. Save order to apply it; the Calendar rest-day pattern stays in its saved positions. The Move up/down buttons remain available as a keyboard fallback.</p>
-            <form method="post" action="/program/split-order" class="program-split-order-form" data-program-split-order-form>
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="day_ids" value="{{ split_days|map(attribute='id')|join(',') }}" data-program-split-order-value>
-                <button class="secondary" type="submit">Save day order</button>
-                <p class="muted" data-program-split-order-status aria-live="polite">Open a day to see its exercises. Tap an exercise to edit its targets.</p>
-            </form>
-            <div class="program-split-day-list" data-program-split-days aria-label="Workout days in split order">
+            <p class="muted">Open a day to see its exercises. Tap an exercise to edit its targets.</p>
+            <div class="program-split-day-list" aria-label="Workout days">
             {% for day in split_days %}
-            <details class="card split-day" id="split-day-{{ day.id }}" data-program-split-day data-day-id="{{ day.id }}"{% if exercise_day == day.id %} open{% endif %}>
-                <summary><span class="program-split-order-number" data-program-split-order-number>{{ loop.index }}</span><span class="program-split-drag-handle" aria-hidden="true">⠿</span>{{ day.day_name }}</summary>
+            <details class="card split-day" id="split-day-{{ day.id }}"{% if exercise_day == day.id %} open{% endif %}>
+                <summary>{{ day.day_name }}</summary>
                 {% if exercise_day == day.id and exercise_notice %}<p role="status">{{ exercise_notice }}</p>{% endif %}
                 <details class="card custom-exercise"{% if exercise_day == day.id and exercise_notice and not exercise_added %} open{% endif %}>
                     <summary>+ Create exercise for {{ day.day_name }}</summary>
@@ -153,11 +171,6 @@
                         <label>Day {{ day.day_order }}<input name="name" maxlength="120" required value="{{ day.day_name }}"></label>
                         <button class="secondary" type="submit">Rename day</button>
                     </form>
-                    <div class="day-actions">
-                        <form method="post" action="/program/days/{{ day.id }}/move"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="direction" value="-1"><button type="submit">Move up</button></form>
-                        <form method="post" action="/program/days/{{ day.id }}/move"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="direction" value="1"><button type="submit">Move down</button></form>
-                        <form method="post" action="/program/days/{{ day.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="danger" type="submit">Delete day</button></form>
-                    </div>
                 </details>
             </details>
             {% endfor %}

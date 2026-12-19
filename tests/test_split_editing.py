@@ -75,21 +75,23 @@ def test_program_split_order_post_persists_without_changing_calendar_rest_slots(
     assert page.status_code == 200
     token = client.cookies['csrf_token']
     reordered = [ids[-1], *ids[:-1]]
-    response = client.post('/program/split-order', data={
-        'csrf_token':token, 'day_ids':','.join(map(str, reordered)),
+    response = client.post('/program/split-pattern', data={
+        'csrf_token':token, 'pattern':','.join(map(str, reordered)),
     }, follow_redirects=False)
     assert response.status_code == 303
-    assert response.headers['location'] == '/program#edit-split'
+    assert response.headers['location'] == '/program?pattern_saved=1#split-overview'
     with connect(main.settings.database_path) as db:
         saved_ids = [row['id'] for row in db.execute('SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,))]
         saved_pattern = json.loads(db.execute('SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?', (split_id,)).fetchone()['pattern_json'])
     assert saved_ids == reordered
-    assert saved_pattern == calendar_pattern
+    assert saved_pattern == reordered
     reloaded = client.get('/program')
     assert reloaded.status_code == 200
     ordered_value = ','.join(map(str, reordered))
-    assert f'name="day_ids" value="{ordered_value}"' in reloaded.text
-    assert 'data-program-split-day' in reloaded.text
+    assert f'name="pattern" value="{','.join(map(str, reordered))}"' in reloaded.text
+    assert 'data-split-pattern-editor' in reloaded.text
+    assert 'data-split-edit-toggle' in reloaded.text
+    assert 'data-program-split-order-form' not in reloaded.text
 
 
 
@@ -105,7 +107,7 @@ def test_edit_split_links_and_save_return_to_open_day():
     assert overview.status_code == 200
     assert overview_details.status_code == 200
     assert "<h1>Today's plan</h1>" in picker.text
-    assert 'href="/program">Program</a>' in overview.text
+    assert '<h1>Overview</h1>' in overview.text
     assert 'href="/program#edit-split">Edit split</a>' in overview_details.text
 
     program = client.get("/program")
@@ -116,8 +118,8 @@ def test_edit_split_links_and_save_return_to_open_day():
     }, follow_redirects=False)
     assert created.headers["location"] == "/program#edit-split"
     program = client.get("/program")
-    assert 'name="direction" value="-1"' in program.text
-    assert 'name="direction" value="1"' in program.text
+    assert 'name="direction" value="-1"' not in program.text
+    assert 'name="direction" value="1"' not in program.text
     with connect(main.settings.database_path) as db:
         day = db.execute("SELECT id FROM split_days").fetchone()["id"]
 
@@ -128,8 +130,9 @@ def test_edit_split_links_and_save_return_to_open_day():
     assert renamed.headers["location"] == f"/program?exercise_day={day}#split-day-{day}"
     editor = client.get(renamed.headers["location"])
     assert f'id="split-day-{day}"' in editor.text
-    assert f'data-day-id="{day}" open>' in editor.text
-    assert 'program-split-drag-handle' in editor.text
+    assert f'id="split-day-{day}" open>' in editor.text
+    assert 'program-split-drag-handle' not in editor.text
+    assert 'data-split-pattern-editor' in editor.text
     assert "Push strength" in editor.text
 
     created_exercise = client.post(f"/program/days/{day}/custom-exercise", data={

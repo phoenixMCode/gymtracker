@@ -9,7 +9,7 @@
     {% if page_title == 'Overview' %}<link rel="stylesheet" href="/static/muscle-monochrome.css?v={{ asset_version }}">{% endif %}
     {% include 'app_shell_scripts.html' %}
 </head>
-<body>
+<body{% if page_title == 'Progress' %} class="progress-page"{% endif %}>
     <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
     {% include 'nav.html' %}
     {% if resume_workout %}
