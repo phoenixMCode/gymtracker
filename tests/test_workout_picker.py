@@ -456,6 +456,15 @@ def test_cardio_logs_and_weekly_progress(monkeypatch):
         assert '20 / 140 min' in updated
         assert '120 minutes to go this week' in updated
         assert '20 min · Walk' in updated
+        assert 'aria-label="Cardio minutes by day this week:' in updated
+        assert '2026-12-17 20 minutes' in updated
+        assert '2026-12-18 0 minutes' in updated
+        client.post('/cardio', data={
+            'csrf_token': client.cookies['csrf_token'], 'minutes': 15,
+            'cardio_date': today.isoformat(), 'activity': 'Bike',
+        })
+        summed = client.get('/workout').text
+        assert '2026-12-17 35 minutes' in summed
         response = client.post('/cardio', data={
             'csrf_token': client.cookies['csrf_token'],
             'minutes': 20,

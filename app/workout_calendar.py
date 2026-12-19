@@ -367,6 +367,7 @@ def calendar_days(entries, today=None):
         days.append({
             'date': key,
             'weekday': current.strftime('%a'),
+            'weekday_full': current.strftime('%A'),
             'entry': entry,
             'is_today': current == today,
         })

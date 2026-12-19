@@ -119,6 +119,7 @@ function initCalendarDrag() {
       currentWeek.replaceWith(document.importNode(nextWeek, true));
       if (nextControls && currentControls) currentControls.replaceWith(document.importNode(nextControls, true));
       setStatus('Workout moved. Your week is up to date.');
+      document.dispatchEvent(new CustomEvent('app:calendar-moved'));
       document.dispatchEvent(new CustomEvent('app:navigated'));
     } catch (error) {
       console.error('Unable to submit the calendar move.', error);
@@ -197,8 +198,7 @@ function initCalendarDrag() {
       const rail = document.getElementById('calendar-week');
       const cancelForPinch = () => {
         pinchCancelled = true;
-        ghost?.remove();
-        ghost = null;
+        finish({pointerId, type:'pointercancel'});
       };
       document.addEventListener('calendar:pinchstart', cancelForPinch);
       const move = moveEvent => {

@@ -155,8 +155,10 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         response = client.get('/calendar')
         assert response.status_code == 200
         assert 'data-split-pattern-editor' in response.text
-        assert '<time datetime="2026-12-16" title="2026-12-16">12-16</time>' in response.text
-        assert '<time datetime="2026-12-17" title="2026-12-17">12-17</time>' in response.text
+        assert 'datetime="2026-12-16"' in response.text
+        assert 'aria-label="Wednesday 2026-12-16">12-16</time>' in response.text
+        assert 'datetime="2026-12-17"' in response.text
+        assert 'aria-label="Thursday 2026-12-17">12-17</time>' in response.text
         assert '<span class="calendar-today-label">Today</span>' in response.text
         assert response.text.count('data-calendar-day') == 7
         assert response.text.count('class="calendar-day') == 7

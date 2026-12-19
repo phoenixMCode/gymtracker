@@ -358,7 +358,7 @@ const loading = (() => {
 
 function fetchOverviewDetails() {
   if (!overviewDetailsRequest) {
-    overviewDetailsRequest = fetch('/overview/heavy', {
+    const request = fetch('/overview/heavy', {
       credentials: 'same-origin', cache: 'no-store', headers: {'X-App-Navigation': '1'}
     }).then(response => {
       if (!response.ok || new URL(response.url, location.origin).pathname === '/login') {
@@ -367,12 +367,13 @@ function fetchOverviewDetails() {
       return response.text();
     }).then(html => {
       // Keep a successful response even when the Overview tab is no longer active.
-      overviewDetailsMarkup = html;
+      if (overviewDetailsRequest === request) overviewDetailsMarkup = html;
       return html;
     }).catch(error => {
-      overviewDetailsRequest = null;
+      if (overviewDetailsRequest === request) overviewDetailsRequest = null;
       throw error;
     });
+    overviewDetailsRequest = request;
   }
   return overviewDetailsRequest;
 }
@@ -474,9 +475,9 @@ function loadProgressStats() {
 document.addEventListener('DOMContentLoaded', loadProgressStats);
 document.addEventListener('app:navigated', loadProgressStats);
 document.addEventListener('click', event => {
-  if (!event.target.closest('[data-retry-progress-stats]')) return;
+  if (!event.target.closest('[data-retry-progress-stats], [data-retry-progress-stats-inline]')) return;
   const target = document.getElementById('progress-visual-stats');
-  if (!target) return;
+  if (!target || target.progressRequest) return;
   progressStatsResponse = null;
   target.dataset.error = 'false';
   target.dataset.loaded = 'false';
@@ -557,6 +558,8 @@ document.addEventListener('app:navigated', initExerciseSearch);
 (() => {
   const shellCache = new Map();
   const boundTabLinks = new WeakSet();
+  let navigationToken = 0;
+  let cacheGeneration = 0;
   const tabIndicatorClass = 'tab-selection-indicator';
   function tabIndicatorTarget(nav, link) {
     const navRect = nav.getBoundingClientRect();
@@ -620,8 +623,23 @@ document.addEventListener('app:navigated', initExerciseSearch);
     });
   }
 
+  document.addEventListener('app:calendar-moved', () => {
+    cacheGeneration++;
+    preparePage.pending?.clear();
+    overviewDetailsRequest = null;
+    overviewDetailsMarkup = null;
+    overviewCoverageMarkup = null;
+    shellCache.forEach((state, key) => {
+      const url = new URL(key, location.origin);
+      const liveWorkout = state.main instanceof Element && state.main.hasAttribute('data-workout-session-id');
+      if (!liveWorkout && (url.pathname === '/calendar' || url.pathname === '/overview' || url.pathname === '/workout' || url.pathname === '/')) shellCache.delete(key);
+    });
+    cacheCurrent();
+  });
+
   async function preparePage(url) {
     const key = pageKey(url);
+    const generation = cacheGeneration;
     if (shellCache.has(key)) return shellCache.get(key);
     if (!preparePage.pending) preparePage.pending = new Map();
     if (preparePage.pending.has(key)) return preparePage.pending.get(key);
@@ -647,13 +665,15 @@ document.addEventListener('app:navigated', initExerciseSearch);
           resume: parsed.querySelector('.resume-workout-bar')?.outerHTML,
           account: parsed.querySelector('.account-toolbar')?.outerHTML,
           title: parsed.querySelector('title')?.textContent || document.title,
-        scrollY: 0,
+          scrollY: 0,
         };
         if (!state.main) throw new Error('Page has no application shell');
-        shellCache.set(key, state);
+        if (generation === cacheGeneration) shellCache.set(key, state);
         return state;
       })
-      .finally(() => preparePage.pending.delete(key));
+      .finally(() => {
+        if (preparePage.pending.get(key) === promise) preparePage.pending.delete(key);
+      });
     preparePage.pending.set(key, promise);
     return promise;
   }
@@ -699,20 +719,24 @@ document.addEventListener('app:navigated', initExerciseSearch);
   }
 
   async function navigate(url, push = true, cacheCurrentPage = true) {
+    const token = ++navigationToken;
     try {
       if (cacheCurrentPage) cacheCurrent();
       document.body.setAttribute('aria-busy', 'true');
       await loading.wrap(async () => {
         const state = await preparePage(url);
-        if (push) history.pushState({appNavigation:true}, '', url);
+        if (token !== navigationToken) return;
         await loading.beforeUpdate();
+        if (token !== navigationToken) return;
+        if (push) history.pushState({appNavigation:true}, '', url);
         restoreState(state);
         window.scrollTo({top:state.main instanceof Element ? state.scrollY || 0 : 0, behavior:'auto'});
       });
     } catch (error) {
+      if (token !== navigationToken) return;
       if (error.message !== 'Login required') location.assign(url);
     } finally {
-      document.body.removeAttribute('aria-busy');
+      if (token === navigationToken) document.body.removeAttribute('aria-busy');
     }
   }
 
@@ -746,17 +770,15 @@ document.addEventListener('app:navigated', initExerciseSearch);
     const liveWorkoutUrl = document.querySelector('.resume-workout-bar a[href]')?.href;
     const urls = [...new Set([
       ...Array.from(document.querySelectorAll('nav.tabs a'), link => link.href),
-      ...Array.from(document.querySelectorAll('a[href^="/"]'), link => link.href).filter(href => { const url = new URL(href); return !url.searchParams.has('session_id') && !url.pathname.includes('/file'); }),
       ...(liveWorkoutUrl ? [liveWorkoutUrl] : []),
-      ...['/program','/history','/calendar','/progress','/overview','/videos','/coaching','/coaching/chat','/imports','/account'].map(path => new URL(path, location.origin).href),
-    ])];
+    ])].filter(url => new URL(url, location.origin).pathname !== location.pathname || new URL(url, location.origin).search !== location.search);
     const worker = async () => {
       while (urls.length) {
         const url = urls.shift();
         try { await preparePage(url); } catch (_) { /* Navigation can retry. */ }
       }
     };
-    await Promise.all([worker(), worker(), worker()]);
+    await Promise.all([worker(), worker()]);
     // Warm the data behind Overview as well as its shell, so muscle colors and
     // training details are ready when the user switches to that tab.
     try { await fetchOverviewDetails(); } catch (_) { /* Overview retries when opened. */ }
@@ -777,8 +799,11 @@ document.addEventListener('app:navigated', initExerciseSearch);
   }, true);
 
   window.addEventListener('popstate', () => {
+    const token = ++navigationToken;
     const state = shellCache.get(pageKey(location.href));
     if (state) {
+      if (token !== navigationToken) return;
+      document.body.removeAttribute('aria-busy');
       restoreState(state);
       window.scrollTo({top:state.main instanceof Element ? state.scrollY || 0 : 0, behavior:'auto'});
     } else {

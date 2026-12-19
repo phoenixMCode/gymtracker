@@ -6,10 +6,7 @@
     {% include 'theme_meta.html' %}
     <title>Workout - Gym Tracker</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
-    <script src="/static/units.js?v={{ asset_version }}" defer></script>
-    <script src="/static/charts.js?v={{ asset_version }}" defer></script>
-    <script src="/static/calendar.js?v={{ asset_version }}" defer></script>
-    <script src="/static/workout.js?v={{ asset_version }}" defer></script>
+    {% include 'app_shell_scripts.html' %}
 </head>
 <body class="workout-landing-page">
     <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
@@ -58,6 +55,10 @@
                 <span class="cardio-visual-spark cardio-spark-one">✦</span><span class="cardio-visual-spark cardio-spark-two">✦</span>
             </div>
             <div class="cardio-progress-track" role="progressbar" aria-label="Weekly cardio goal" aria-valuemin="0" aria-valuemax="{{ cardio_goal }}" aria-valuenow="{{ [cardio_minutes, cardio_goal]|min }}"><span style="width:{{ [cardio_percent, 100]|min }}%"></span></div>
+            <div class="cardio-week-chart" role="img" aria-label="Cardio minutes by day this week: {% for day in cardio_daily %}{{ day.date }} {{ day.minutes }} minutes{% if not loop.last %}, {% endif %}{% endfor %}">
+                {% if cardio_minutes == 0 %}<p class="cardio-chart-empty">No cardio logged this week yet.</p>{% endif %}
+                {% for day in cardio_daily %}{% set bar_height = [day.minutes * 100 // cardio_goal, 100]|min %}<div class="cardio-day"><div class="cardio-day-track"><span style="height:{{ bar_height }}%"></span></div><strong>{{ day.minutes }}</strong><small>{{ day.date[5:] }}</small></div>{% endfor %}
+            </div>
             {% if cardio_entries %}<ul class="cardio-entry-list" aria-label="Cardio logged this week">
                 {% for entry in cardio_entries %}<li><time datetime="{{ entry.cardio_date }}">{{ entry.cardio_date[5:] }}</time><span>{{ entry.minutes }} min{% if entry.activity %} · {{ entry.activity }}{% endif %}</span></li>{% endfor %}
             </ul>{% endif %}

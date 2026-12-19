@@ -6,14 +6,8 @@
     {% include 'theme_meta.html' %}
     <title>{{ page_title }} — Workout</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
-    <script src="/static/units.js?v={{ asset_version }}" defer></script>
     {% if page_title == 'Overview' %}<link rel="stylesheet" href="/static/muscle-monochrome.css?v={{ asset_version }}">{% endif %}
-    <script src="/static/charts.js?v={{ asset_version }}" defer></script>
-    <script src="/static/split.js?v={{ asset_version }}" defer></script>
-    <script src="/static/workout.js?v={{ asset_version }}" defer></script>
-    <script src="/static/calendar.js?v={{ asset_version }}" defer></script>
-    <script src="/static/coaching-chat.js?v={{ asset_version }}" defer></script>
-    <script src="/static/program.js?v={{ asset_version }}" defer></script>
+    {% include 'app_shell_scripts.html' %}
 </head>
 <body>
     <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>

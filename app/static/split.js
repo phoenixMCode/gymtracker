@@ -63,10 +63,10 @@
         edgeFrame = requestAnimationFrame(reorderAtPointer);
       }
       form.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || event.target.closest('button,a,input,select,textarea,form')) return;
+        if (event.button !== 0 || event.target.closest('button,a,input,select,textarea,[contenteditable="true"]')) return;
         const slot = event.target.closest('[data-split-slot]');
         if (!slot) return;
-        drag = {slot, pointerId:event.pointerId, x:event.clientX, y:event.clientY, startX:event.clientX, startY:event.clientY, startScroll:list.scrollLeft, active:false, held:event.pointerType !== 'touch', gesture:'', timer:null, point:{x:event.clientX,y:event.clientY}};
+        drag = {slot, pointerId:event.pointerId, x:event.clientX, y:event.clientY, startX:event.clientX, startY:event.clientY, startScroll:list.scrollLeft, originalOrder:slots(), active:false, held:event.pointerType !== 'touch', gesture:'', timer:null, point:{x:event.clientX,y:event.clientY}};
         if (!drag.held) drag.timer = window.setTimeout(() => {
           if (drag?.slot === slot) {
             drag.held = true;
@@ -126,6 +126,9 @@
         edgeFrame = 0;
         drag.slot.classList.remove('is-holding');
         drag.slot.classList.remove('is-dragging');
+        drag.slot.classList.remove('is-options-open');
+        drag.originalOrder.forEach(slot => list.append(slot));
+        refresh();
         drag = null;
       });
 

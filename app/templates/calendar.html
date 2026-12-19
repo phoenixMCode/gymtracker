@@ -83,8 +83,8 @@
     {% for day in days %}
     <article class="calendar-day{% if day.is_today %} is-today{% endif %}" data-calendar-day data-date="{{ day.date }}">
         <header>
-            <span class="calendar-weekday">{{ day.weekday }}</span>
-            <time datetime="{{ day.date }}" title="{{ day.date }}">{{ day.date[5:] }}</time>
+            <span class="calendar-weekday" aria-label="{{ day.weekday_full }}">{{ day.weekday[:3] }}</span>
+            <time datetime="{{ day.date }}" title="{{ day.date }}" aria-label="{{ day.weekday_full }} {{ day.date }}">{{ day.date[5:] }}</time>
             {% if day.is_today %}<span class="calendar-today-label">Today</span>{% endif %}
         </header>
         {% if day.entry %}
@@ -92,7 +92,7 @@
             <details class="calendar-workout-details">
                 <summary class="calendar-workout-card" draggable="true" data-calendar-drag="one" data-origin-date="{{ day.date }}" data-position="{{ day.entry.position }}" aria-label="Options for {{ day.entry.day_name }}">
                     <strong title="{{ day.entry.day_name }}">{{ day.entry.day_name }}</strong>
-                    {% if day.is_today %}<span class="calendar-workout-meta">{{ day.entry.exercise_count }} exercises · Today's focus</span>{% else %}<span class="calendar-workout-meta">{{ day.entry.exercise_count }} exercises</span>{% endif %}
+                    <span class="calendar-workout-meta"><span>{{ day.entry.exercise_count }} exercises</span>{% if day.is_today %}<span class="calendar-today-focus">Today's focus</span>{% endif %}</span>
                 </summary>
                 <div class="calendar-workout-actions">
                 <a class="button-link" href="/?split_day_id={{ day.entry.split_day_id }}#log-set">Open workout</a>

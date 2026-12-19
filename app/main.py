@@ -530,6 +530,14 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 (week_start.isoformat(), week_end.isoformat()),
             ).fetchall()
             cardio_minutes = sum(row['minutes'] for row in cardio_entries)
+            cardio_by_date = {day.isoformat(): 0 for day in (week_start + timedelta(days=offset) for offset in range(7))}
+            for entry in cardio_entries:
+                cardio_by_date[entry['cardio_date']] += entry['minutes']
+            cardio_daily = [
+                {'date': (week_start + timedelta(days=offset)).isoformat(),
+                 'minutes': cardio_by_date[(week_start + timedelta(days=offset)).isoformat()]}
+                for offset in range(7)
+            ]
             token = csrf_token(request)
             response = templates.TemplateResponse(request, 'workout_picker.html', {
                 'page_title': 'Workout', 'splits': splits, 'ongoing': ongoing,
@@ -538,6 +546,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 'today_plan': today_plan, 'next_workout': next_workout,
                 'today_plan_completed': today_plan_completed,
                 'cardio_entries': cardio_entries, 'cardio_minutes': cardio_minutes,
+                'cardio_daily': cardio_daily,
                 'cardio_goal': 140, 'week_start': week_start.isoformat(), 'week_end': week_end.isoformat(),
                 'cardio_today': today_date.isoformat(),
                 'yesterday_summary': yesterday_summary,
