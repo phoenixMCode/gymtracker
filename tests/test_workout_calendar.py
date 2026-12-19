@@ -154,7 +154,7 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
             )
         response = client.get('/calendar')
         assert response.status_code == 200
-        assert 'data-split-pattern-editor' not in response.text
+        assert 'data-split-pattern-editor' in response.text
         assert 'datetime="2026-12-16"' in response.text
         assert 'aria-label="Wednesday 2026-12-16">12-16</time>' in response.text
         assert 'datetime="2026-12-17"' in response.text
@@ -171,8 +171,14 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         assert 'Five-day split' not in response.text
         assert '<strong title="Shoulders &amp; Arms">SA</strong>' not in response.text
         assert 'id="calendar-week"' in response.text
-        assert 'href="/program#split-overview"' in response.text
-        assert 'href="/program#edit-split"' in response.text
+        assert 'href="#split-overview"' in response.text
+        assert 'href="#edit-split"' in response.text
+        assert response.text.index('id="calendar-week"') < response.text.index('id="split-overview"') < response.text.index('id="edit-split"')
+        assert 'name="return_to" value="calendar"' in response.text
+        assert 'data-split-pattern-editor data-editing="false"' in response.text
+        assert response.text.index('data-split-edit-toggle') < response.text.index('data-split-pattern-list')
+        assert 'data-split-cancel data-edit-only hidden' in response.text
+        assert 'data-split-save data-edit-only hidden' in response.text
         assert '<summary class="calendar-workout-card" draggable="true"' in response.text
         assert 'calendar-workout-details' in response.text
         assert 'aria-label="Options for' in response.text
@@ -231,3 +237,30 @@ def test_split_pattern_can_save_reordered_days_and_rest_slots():
             rendered_name = 'Rest day' if name == 'Rest day' else f'<strong>{name}</strong>'
             position = split_rail.index(rendered_name, cursor)
             cursor = position + len(name)
+
+
+def test_calendar_split_forms_return_to_calendar_and_keep_saved_order():
+    with TestClient(main.app) as client:
+        client.get('/calendar')
+        token = client.cookies['csrf_token']
+        with connect(main.settings.database_path) as database:
+            days = database.execute('SELECT d.id FROM split_days d JOIN split_templates t ON t.id=d.split_id WHERE t.is_active=1 ORDER BY d.day_order').fetchall()
+        ordered = [str(day['id']) for day in reversed(days)]
+        ordered.insert(1, 'rest')
+        saved = client.post('/program/split-pattern', data={
+            'csrf_token': token, 'pattern': ','.join(ordered), 'return_to':'calendar',
+        }, follow_redirects=False)
+        assert saved.status_code == 303
+        assert saved.headers['location'] == '/calendar?pattern_saved=1#split-overview'
+        calendar = client.get(saved.headers['location']).text
+        assert 'Split changes saved' in calendar
+        rail = calendar.split('data-split-pattern-list', 1)[1].split('</ol>', 1)[0]
+        assert sorted(rail.index(f'data-token="{value}"') for value in ordered) == [
+            rail.index(f'data-token="{value}"') for value in ordered
+        ]
+        day_id = days[0]['id']
+        renamed = client.post(f'/program/days/{day_id}/rename', data={
+            'csrf_token':token, 'name':'Inline split day', 'return_to':'calendar',
+        }, follow_redirects=False)
+        assert renamed.headers['location'] == f'/calendar?exercise_day={day_id}#split-day-{day_id}'
+        assert f'id="split-day-{day_id}" open' in client.get(renamed.headers['location']).text

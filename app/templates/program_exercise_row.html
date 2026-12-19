@@ -16,7 +16,7 @@
     <div class="program-exercise-controls">
         {% if template.classification %}<p class="muted program-exercise-classification">{{ template.classification }}</p>{% endif %}
         <form id="targets-{{ template.id }}" method="post" action="/program/template-exercises/{{ template.id }}/edit">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}
             <div class="program-exercise-fields">
                 <label>Sets<input name="target_sets" type="number" inputmode="numeric" min="1" value="{{ template.target_sets if template.target_sets is not none else '' }}"></label>
                 <label>Min reps<input name="target_reps_min" type="number" inputmode="numeric" min="1" value="{{ template.target_reps_min if template.target_reps_min is not none else '' }}"></label>
@@ -25,7 +25,7 @@
             {% if template.fixed_sets %}<label class="program-fixed-approval"><input type="checkbox" name="approve_fixed_change" value="true"> Approve changing the fixed set count</label>{% endif %}
         </form>
         <form id="remove-{{ template.id }}" method="post" action="/program/template-exercises/{{ template.id }}/delete">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}
         </form>
         <div class="program-exercise-actions">
             <button class="primary" type="submit" form="targets-{{ template.id }}">Save targets</button>

@@ -887,6 +887,36 @@ def edit_set(
     return workout_redirect(session_id)
 
 
+def split_editor_context(database, active_split):
+    split_days = database.execute("SELECT id,day_name,day_order,split_id FROM split_days WHERE split_id=? ORDER BY day_order", (active_split["id"],)).fetchall() if active_split else []
+    template_exercises = database.execute("SELECT te.*,e.display_name FROM template_exercises te JOIN exercises e ON e.id=te.exercise_id WHERE te.split_day_id IN (SELECT id FROM split_days WHERE split_id=?) ORDER BY te.split_day_id,te.exercise_order", (active_split["id"],)).fetchall() if active_split else []
+    exercises_by_day = {day['id']: [] for day in split_days}
+    for item in template_exercises:
+        exercises_by_day[item['split_day_id']].append(item['display_name'])
+    split_days_by_id = {day['id']: day for day in split_days}
+    pattern_row = database.execute(
+        'SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?',
+        (active_split['id'],),
+    ).fetchone() if active_split else None
+    pattern_tokens = json.loads(pattern_row['pattern_json']) if pattern_row else [day['id'] for day in split_days]
+    split_pattern = []
+    for index, day_id in enumerate(pattern_tokens, start=1):
+        if day_id is None:
+            split_pattern.append({'token':'rest','name':'Rest day','slot':index})
+        elif day_id in split_days_by_id:
+            day = split_days_by_id[day_id]
+            names = exercises_by_day.get(day_id, [])
+            split_pattern.append({
+                'token':str(day_id), 'name':day['day_name'], 'slot':index,
+                'exercise_count':len(names), 'exercise_names':names,
+            })
+    # Read order from the saved pattern without rewriting data during a page load.
+    ranks = {token: index for index, token in enumerate(pattern_tokens) if token is not None}
+    split_days = sorted(split_days, key=lambda day: (ranks.get(day["id"], len(ranks)), day["day_order"]))
+    return {"active_split": active_split, "split_days": split_days,
+            "template_exercises": template_exercises, "split_pattern": split_pattern}
+
+
 @app.get("/program", response_class=HTMLResponse)
 def program(request: Request, exercise_day: int | None = None, exercise_notice: str = "") -> HTMLResponse:
     with connect(settings.database_target) as database:
@@ -899,37 +929,7 @@ def program(request: Request, exercise_day: int | None = None, exercise_notice: 
         phases = database.execute('SELECT * FROM training_phases ORDER BY starts_on').fetchall()
         calendar = phase_context(database)
         active_split = database.execute("SELECT id,name FROM split_templates WHERE is_active=1 LIMIT 1").fetchone()
-        split_days = database.execute("SELECT id,day_name,day_order,split_id FROM split_days WHERE split_id=? ORDER BY day_order", (active_split["id"],)).fetchall() if active_split else []
-        template_exercises = database.execute("SELECT te.*,e.display_name FROM template_exercises te JOIN exercises e ON e.id=te.exercise_id WHERE te.split_day_id IN (SELECT id FROM split_days WHERE split_id=?) ORDER BY te.split_day_id,te.exercise_order", (active_split["id"],)).fetchall() if active_split else []
-        exercises_by_day = {day['id']: [] for day in split_days}
-        for item in template_exercises:
-            exercises_by_day[item['split_day_id']].append(item['display_name'])
-        split_days_by_id = {day['id']: day for day in split_days}
-        pattern_row = database.execute(
-            'SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?',
-            (active_split['id'],),
-        ).fetchone() if active_split else None
-        pattern_tokens = json.loads(pattern_row['pattern_json']) if pattern_row else [day['id'] for day in split_days]
-        split_pattern = []
-        for index, day_id in enumerate(pattern_tokens, start=1):
-            if day_id is None:
-                split_pattern.append({'token':'rest','name':'Rest day','slot':index})
-            elif day_id in split_days_by_id:
-                day = split_days_by_id[day_id]
-                names = exercises_by_day.get(day_id, [])
-                split_pattern.append({
-                    'token':str(day_id), 'name':day['day_name'], 'slot':index,
-                    'exercise_count':len(names), 'exercise_names':names,
-                })
-        # Keep the editor in Program aligned with the displayed workout order.
-        ordered_pattern_days = [token for token in pattern_tokens if token is not None]
-        if ordered_pattern_days != [day['id'] for day in split_days]:
-            with transaction(database):
-                reorder_split_days(database, active_split['id'], ordered_pattern_days)
-            split_days = database.execute(
-                'SELECT id,day_name,day_order,split_id FROM split_days WHERE split_id=? ORDER BY day_order',
-                (active_split['id'],),
-            ).fetchall()
+        split_context = split_editor_context(database, active_split)
     token = csrf_token(request)
     response = templates.TemplateResponse(request, "program.html", {
         "page_title": "Program", "exercises": exercises, "splits": splits, "csrf_token": token,
@@ -939,8 +939,7 @@ def program(request: Request, exercise_day: int | None = None, exercise_notice: 
         "exercise_added": exercise_notice == "added",
         "exercise_details":exercise_details, "tag_reviews":tag_reviews,
         "phases":phases,"calendar":calendar,"phase_kinds":KINDS,"phase_presets":PHASE_TARGETS,
-        "active_split":active_split,"split_days":split_days,"template_exercises":template_exercises,
-        "split_pattern":split_pattern,"pattern_saved":request.query_params.get('pattern_saved'),
+        **split_context, "pattern_saved":request.query_params.get('pattern_saved'),
     })
     if not request.cookies.get("csrf_token"):
         response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
@@ -984,7 +983,7 @@ CUSTOM_EXERCISE_NOTICES = {
 
 def exercise_editor_redirect(return_to: str, day_id: int, notice: str) -> str:
     if return_to == "calendar":
-        return f"/calendar?exercise_day={day_id}&exercise_notice={notice}#calendar-exercise-editor"
+        return f"/calendar?exercise_day={day_id}&exercise_notice={notice}#split-day-{day_id}"
     return f"/program?exercise_day={day_id}&exercise_notice={notice}#split-day-{day_id}"
 
 
@@ -1105,47 +1104,51 @@ def import_source(key: str):
         return {'source_key':key,'original':json.loads(row['raw_json']),'normalized':json.loads(row['normalized_json']),'review_reason':row['review_reason']}
 
 
+def split_page(return_to: str) -> str:
+    return "/calendar" if return_to == "calendar" else "/program"
+
+
 @app.post("/program/split", response_class=RedirectResponse)
-def create_program_split(request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form(), days: str = Form()) -> RedirectResponse:
+def create_program_split(request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form(), days: str = Form(), return_to: str = Form(default="program")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     day_names = [line.strip() for line in days.splitlines() if line.strip()]
     if not name.strip() or not day_names:
         raise HTTPException(status_code=422, detail="Split name and at least one day are required")
     with connect(settings.database_target) as database, transaction(database):
         create_split(database, name, day_names)
-    return RedirectResponse("/program#edit-split", status_code=303)
+    return RedirectResponse(f"{split_page(return_to)}#edit-split", status_code=303)
 
 
 @app.post("/program/splits/{split_id}/rename", response_class=RedirectResponse)
-def rename_program_split(split_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form()) -> RedirectResponse:
+def rename_program_split(split_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form(), return_to: str = Form(default="program")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     with connect(settings.database_target) as db, transaction(db):
         rename_split(db, split_id, name)
-    return RedirectResponse("/program#edit-split", status_code=303)
+    return RedirectResponse(f"{split_page(return_to)}#edit-split", status_code=303)
 
 
 @app.post("/program/days/{split_day_id}/rename", response_class=RedirectResponse)
-def rename_program_day(split_day_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form()) -> RedirectResponse:
+def rename_program_day(split_day_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form(), return_to: str = Form(default="program")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     with connect(settings.database_target) as db, transaction(db):
         rename_split_day(db, split_day_id, name)
-    return split_day_redirect(split_day_id)
+    return split_day_redirect(split_day_id, return_to)
 
 
 @app.post("/program/days/{split_day_id}/delete", response_class=RedirectResponse)
-def delete_program_day(split_day_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
+def delete_program_day(split_day_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), return_to: str = Form(default="program")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     with connect(settings.database_target) as db, transaction(db):
         delete_split_day(db, split_day_id)
-    return RedirectResponse("/program#split-overview", status_code=303)
+    return RedirectResponse(f"{split_page(return_to)}#split-overview", status_code=303)
 
 
-def split_day_redirect(day_id: int) -> RedirectResponse:
-    return RedirectResponse(f"/program?exercise_day={day_id}#split-day-{day_id}", status_code=303)
+def split_day_redirect(day_id: int, return_to: str = "program") -> RedirectResponse:
+    return RedirectResponse(f"{split_page(return_to)}?exercise_day={day_id}#split-day-{day_id}", status_code=303)
 
 
 @app.post("/program/template-exercises/{template_id}/edit", response_class=RedirectResponse)
-def edit_program_template(template_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), target_sets: int | None = Form(default=None), target_reps_min: int | None = Form(default=None), target_reps_max: int | None = Form(default=None), approve_fixed_change: bool = Form(default=False)) -> RedirectResponse:
+def edit_program_template(template_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), target_sets: int | None = Form(default=None), target_reps_min: int | None = Form(default=None), target_reps_max: int | None = Form(default=None), approve_fixed_change: bool = Form(default=False), return_to: str = Form(default="program")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     with connect(settings.database_target) as db, transaction(db):
         try:
@@ -1155,15 +1158,15 @@ def edit_program_template(template_id: int, request: Request, csrf_token_value: 
         day = db.execute("SELECT split_day_id FROM template_exercises WHERE id=?", (template_id,)).fetchone()
     if day is None:
         raise HTTPException(status_code=404, detail="Exercise not found in the split")
-    return split_day_redirect(day["split_day_id"])
+    return split_day_redirect(day["split_day_id"], return_to)
 
 
 @app.post("/program/template-exercises/{template_id}/delete", response_class=RedirectResponse)
-def delete_program_template(template_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token")) -> RedirectResponse:
+def delete_program_template(template_id: int, request: Request, csrf_token_value: str = Form(alias="csrf_token"), return_to: str = Form(default="program")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     with connect(settings.database_target) as db, transaction(db):
         delete_template_exercise(db, template_id)
-    return RedirectResponse("/program", status_code=303)
+    return RedirectResponse("/calendar#edit-split" if return_to == "calendar" else "/program", status_code=303)
 
 
 @app.get("/progress", response_class=HTMLResponse)
@@ -1572,7 +1575,7 @@ def overview_heavy(request: Request) -> HTMLResponse:
 
 
 @app.get('/calendar', response_class=HTMLResponse)
-def workout_calendar(request: Request) -> HTMLResponse:
+def workout_calendar(request: Request, exercise_day: int | None = None, exercise_notice: str = '') -> HTMLResponse:
     entries = []
     warning = None
     with connect(settings.database_target) as database:
@@ -1587,14 +1590,11 @@ def workout_calendar(request: Request) -> HTMLResponse:
                 warning = str(error)
         else:
             warning = 'Create an active split in Program before planning workouts.'
-        exercise_counts = {
-            row['split_day_id']: row['exercise_count']
-            for row in database.execute(
-                'SELECT t.split_day_id,COUNT(*) AS exercise_count FROM template_exercises t '
-                'JOIN split_days d ON d.id=t.split_day_id WHERE d.split_id=? GROUP BY t.split_day_id',
-                (split['id'],),
-            ).fetchall()
-        } if split else {}
+        split_context = split_editor_context(database, split)
+        exercise_counts = {}
+        for exercise in split_context['template_exercises']:
+            day_id = exercise['split_day_id']
+            exercise_counts[day_id] = exercise_counts.get(day_id, 0) + 1
         entries = [
             {**dict(entry), 'exercise_count': exercise_counts.get(entry['split_day_id'], 0)}
             for entry in entries
@@ -1606,6 +1606,12 @@ def workout_calendar(request: Request) -> HTMLResponse:
         'entries': entries,
         'warning': warning,
         'today': local_today().isoformat(),
+        **split_context,
+        'muscle_catalog': MUSCLE_GROUPS,
+        'pattern_saved': request.query_params.get('pattern_saved'),
+        'exercise_day': exercise_day,
+        'exercise_notice': CUSTOM_EXERCISE_NOTICES.get(exercise_notice),
+        'exercise_added': exercise_notice == 'added',
         'csrf_token': token,
     })
     if not request.cookies.get('csrf_token'):
@@ -1618,6 +1624,7 @@ def update_program_pattern(
     request: Request,
     csrf_token_value: str = Form(alias='csrf_token'),
     pattern: str = Form(),
+    return_to: str = Form(default="program"),
 ) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     with connect(settings.database_target) as database, transaction(database):
@@ -1632,7 +1639,7 @@ def update_program_pattern(
             reorder_split_days(database, split['id'], ordered_ids)
         except (ValueError, OverflowError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
-    return RedirectResponse('/program?pattern_saved=1#split-overview', status_code=303)
+    return RedirectResponse(f'{split_page(return_to)}?pattern_saved=1#split-overview', status_code=303)
 
 
 @app.post('/calendar/move', response_class=RedirectResponse)

@@ -2,13 +2,9 @@
 {% block content %}
 <header class="page-header calendar-page-header">
     <div><p class="eyebrow">Today and what’s next</p><h1>Program</h1></div>
-    <div class="calendar-program-actions" aria-label="Program controls">
-        <a class="button-link" href="/program#split-overview">Split overview</a>
-        <a class="button-link" href="/program#edit-split">Edit split</a>
-    </div>
 </header>
 {% if warning %}
-<section class="card"><p class="empty-state">{{ warning }}</p><a href="/program#edit-split">Review your active split</a></section>
+<section class="card"><p class="empty-state">{{ warning }}</p><a href="#edit-split">Review your active split</a></section>
 {% elif entries %}
 <section class="calendar-grid" id="calendar-week" aria-label="Upcoming workout schedule" tabindex="0">
     {% for day in days %}
@@ -51,4 +47,9 @@
 {% else %}
 <section class="card"><p>No future workouts are planned yet.</p></section>
 {% endif %}
+    <div class="calendar-program-actions" aria-label="Program controls">
+        <a class="button-link" href="#split-overview">Split overview</a>
+        <a class="button-link" href="#edit-split">Edit split</a>
+    </div>
+{% include 'program_split_sections.html' %}
 {% endblock %}

@@ -108,7 +108,7 @@
         onDrop:slot => {
           if (drag?.slot === slot && drag.moved) {
             refresh();
-            say('Workout order updated. Select Done to save the split.');
+            say('Workout order updated. Select Save split to keep the new order.');
           }
           drag = null;
           slot.classList.remove('is-options-open');
@@ -122,20 +122,36 @@
           if (reason !== 'scroll') drag = null;
         },
       });
+      const editButton = form.querySelector('[data-split-edit-toggle]');
+      let uneditedOrder = [];
+      const setEditing = editing => {
+        form.dataset.editing = String(editing);
+        form.classList.toggle('is-editing', editing);
+        form.querySelectorAll('[data-edit-only]').forEach(control => { control.hidden = !editing; });
+        if (editButton) editButton.hidden = editing;
+      };
       form.addEventListener('click', event => {
-        const remove = event.target.closest('[data-split-remove-rest]');
         if (event.target.closest('[data-split-edit-toggle]')) {
-          form.dataset.editing = 'true';
-          form.classList.add('is-editing');
-          form.querySelectorAll('[data-edit-only]').forEach(control => { control.hidden = false; });
-          event.target.closest('[data-split-edit-toggle]').hidden = true;
+          uneditedOrder = slots();
+          setEditing(true);
+          form.querySelector('[data-split-cancel]')?.focus();
           say('Hold and drag to reorder. Swipe a day left to reveal its options.');
           return;
         }
+        if (form.dataset.editing !== 'true') return;
+        if (event.target.closest('[data-split-cancel]')) {
+          list.replaceChildren(...uneditedOrder);
+          uneditedOrder.forEach(slot => slot.classList.remove('is-options-open'));
+          refresh();
+          setEditing(false);
+          editButton?.focus();
+          return;
+        }
+        const remove = event.target.closest('[data-split-remove-rest]');
         if (remove) {
           remove.closest('[data-split-slot]')?.remove();
           refresh();
-          say('Rest day removed. Select Done to save the split.');
+          say('Rest day removed. Select Save split to keep the new order.');
           return;
         }
         if (event.target.closest('[data-split-add-rest]')) {
@@ -151,10 +167,11 @@
           slot.innerHTML = '<span class="split-slot-index"></span><strong>Rest day</strong><small>Recovery</small><div class="split-slot-options"><button class="split-slot-remove" type="button" data-split-remove-rest>Remove rest day</button></div>';
           list.append(slot);
           refresh();
-          say('Rest day added. Drag it to the desired place, then select Done.');
+          say('Rest day added. Drag it to the desired place, then select Save split.');
         }
       });
-      form.addEventListener('submit', () => {
+      form.addEventListener('submit', event => {
+        if (form.dataset.editing !== 'true') { event.preventDefault(); return; }
         refresh();
         window.dispatchEvent(new CustomEvent('app:loading-start'));
       });
@@ -166,7 +183,7 @@
         event.preventDefault();
         insertRelative(slot, target, event.key === 'ArrowDown');
         slot.focus();
-        say('Workout order updated. Select Done to save the split.');
+        say('Workout order updated. Select Save split to keep the new order.');
       });
 
       refresh();
