@@ -98,7 +98,7 @@
         ignore:'button,a,input,select,textarea,summary,[contenteditable="true"]',
         axis:list.dataset.splitAxis === 'vertical' ? 'vertical' : undefined,
         immediate:(_slot, event) => Boolean(event.target.closest('[data-split-grip]')),
-        accept:(slot, event) => form.dataset.editing === 'true'
+        accept:(slot, event) => !saving && form.dataset.editing === 'true'
           && slot.closest('[data-split-pattern-editor]') === form
           && (list.dataset.splitAxis !== 'vertical' || event?.pointerType !== 'touch'
               || Boolean(event.target.closest('[data-split-grip]'))),
@@ -143,7 +143,7 @@
           say('Drag the grip up or down to reorder. With a keyboard, use the arrow keys.');
           return;
         }
-        if (form.dataset.editing !== 'true') return;
+        if (saving || form.dataset.editing !== 'true') return;
         if (event.target.closest('[data-split-cancel]')) {
           list.replaceChildren(...uneditedOrder);
           uneditedOrder.forEach(slot => slot.classList.remove('is-options-open'));
@@ -175,14 +175,54 @@
           say('Rest day added. Drag it to the desired place, then select Save split.');
         }
       });
-      form.addEventListener('submit', event => {
-        if (form.dataset.editing !== 'true') { event.preventDefault(); return; }
+      let saving = false;
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (form.dataset.editing !== 'true' || saving) return;
         refresh();
-        window.dispatchEvent(new CustomEvent('app:loading-start'));
+        saving = true;
+        const save = form.querySelector('[data-split-save]');
+        const cancel = form.querySelector('[data-split-cancel]');
+        if (save) save.disabled = true;
+        if (cancel) cancel.disabled = true;
+        say('Saving split…');
+        let redirecting = false;
+        try {
+          const response = await fetch(form.action, {
+            method:'POST', headers:{Accept:'application/json'}, body:new FormData(form),
+          });
+          if (response.redirected && new URL(response.url).pathname === '/login') {
+            say('Your session expired. Sign in again in another tab, then retry saving.');
+            return;
+          }
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.redirect) {
+            const guidance = response.status === 403 ? 'Reload Program and try again.' : 'Your edits are still here. Try saving again.';
+            say(typeof result.detail === 'string' && response.status === 422
+              ? 'Split not saved. ' + result.detail
+              : 'Split not saved. ' + guidance);
+            return;
+          }
+          const destination = new URL(result.redirect, location.origin);
+          if (destination.origin !== location.origin || !['/program','/calendar'].includes(destination.pathname)) {
+            say('The split was saved. Reload Program to see it.');
+            return;
+          }
+          redirecting = true;
+          location.assign(destination.href);
+        } catch {
+          say('Could not confirm the save. Your edits are still here. Try again.');
+        } finally {
+          if (!redirecting) {
+            saving = false;
+            if (save) save.disabled = false;
+            if (cancel) cancel.disabled = false;
+          }
+        }
       });
       list.addEventListener('keydown', event => {
         const slot = event.target.closest('[data-split-slot]');
-        if (!slot || form.dataset.editing !== 'true' || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+        if (saving || !slot || form.dataset.editing !== 'true' || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
         const target = event.key === 'ArrowUp' ? slot.previousElementSibling : slot.nextElementSibling;
         if (!target) return;
         event.preventDefault();

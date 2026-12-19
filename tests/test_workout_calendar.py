@@ -264,3 +264,63 @@ def test_calendar_split_forms_return_to_calendar_and_keep_saved_order():
         }, follow_redirects=False)
         assert renamed.headers['location'] == f'/calendar?exercise_day={day_id}#split-day-{day_id}'
         assert f'id="split-day-{day_id}" open' in client.get(renamed.headers['location']).text
+
+
+def test_save_split_accepts_repeated_workouts_and_keeps_invalid_edits_off_disk():
+    with TestClient(main.app) as client:
+        client.get('/calendar')
+        token = client.cookies['csrf_token']
+        with connect(main.settings.database_path) as database:
+            split_id = database.execute('SELECT id FROM split_templates WHERE is_active=1').fetchone()['id']
+            days = [row['id'] for row in database.execute(
+                'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,),
+            )]
+        repeated_cycle = [days[1], None, days[0], days[1], *days[2:]]
+        fields = {'csrf_token':token, 'return_to':'calendar'}
+        headers = {'Accept':'application/json'}
+        result = client.post('/program/split-pattern', headers=headers, data={
+            **fields, 'pattern': ','.join('rest' if item is None else str(item) for item in repeated_cycle),
+        })
+        assert result.status_code == 200
+        assert result.json()['redirect'] == '/calendar?pattern_saved=1#split-overview'
+        page = client.get(result.json()['redirect']).text
+        assert page.count(f'data-token="{days[1]}"') == 2
+        invalid = client.post('/program/split-pattern', headers=headers, data={
+            **fields, 'pattern': str(days[0]),
+        })
+        assert invalid.status_code == 422
+        assert 'Keep every workout day' in invalid.json()['detail']
+        with connect(main.settings.database_path) as database:
+            saved = database.execute('SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?', (split_id,)).fetchone()
+            ordered_ids = [row['id'] for row in database.execute(
+                'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,),
+            )]
+        assert json.loads(saved['pattern_json']) == repeated_cycle
+        assert ordered_ids == [days[1], days[0], *days[2:]]
+
+
+def test_calendar_edit_buttons_update_synthetic_days_and_preserve_return_route():
+    with TestClient(main.app) as client:
+        client.get('/calendar')
+        data = {'csrf_token':client.cookies['csrf_token'], 'return_to':'calendar'}
+        def click(url, fields):
+            reply = client.post(url, data={**data, **fields}, follow_redirects=False)
+            assert reply.status_code == 303
+            assert reply.headers['location'].startswith('/calendar')
+            rendered = client.get(reply.headers['location'])
+            assert rendered.status_code == 200
+            return rendered.text
+        click('/program/split', {'name':'QA split', 'days':'QA Upper\nQA Lower'})
+        with connect(main.settings.database_path) as database:
+            split_id = database.execute('SELECT id FROM split_templates WHERE is_active=1').fetchone()['id']
+            upper, lower = [row['id'] for row in database.execute(
+                'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,),
+            )]
+        assert 'QA renamed split' in click(f'/program/splits/{split_id}/rename', {'name':'QA renamed split'})
+        assert 'QA changed day' in click(f'/program/days/{upper}/rename', {'name':'QA changed day'})
+        assert 'QA demo curl' in click(f'/program/days/{upper}/custom-exercise', {'name':'QA demo curl', 'primary_group':'Biceps'})
+        with connect(main.settings.database_path) as database:
+            item = database.execute('SELECT id FROM template_exercises WHERE split_day_id=?', (upper,)).fetchone()['id']
+        assert '8&ndash;10 reps' in click(f'/program/template-exercises/{item}/edit', {'target_sets':3,'target_reps_min':8,'target_reps_max':10})
+        assert 'QA demo curl' not in click(f'/program/template-exercises/{item}/delete', {})
+        assert 'QA Lower' not in click(f'/program/days/{lower}/delete', {})

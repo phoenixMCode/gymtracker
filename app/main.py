@@ -911,7 +911,7 @@ def split_editor_context(database, active_split):
                 'exercise_count':len(names), 'exercise_names':names,
             })
     # Read order from the saved pattern without rewriting data during a page load.
-    ranks = {token: index for index, token in enumerate(pattern_tokens) if token is not None}
+    ranks = {token: index for index, token in enumerate(dict.fromkeys(token for token in pattern_tokens if token is not None))}
     split_days = sorted(split_days, key=lambda day: (ranks.get(day["id"], len(ranks)), day["day_order"]))
     return {"active_split": active_split, "split_days": split_days,
             "template_exercises": template_exercises, "split_pattern": split_pattern}
@@ -1625,21 +1625,28 @@ def update_program_pattern(
     csrf_token_value: str = Form(alias='csrf_token'),
     pattern: str = Form(),
     return_to: str = Form(default="program"),
-) -> RedirectResponse:
+):
     validate_csrf(request, csrf_token_value)
-    with connect(settings.database_target) as database, transaction(database):
-        split = database.execute('SELECT id FROM split_templates WHERE is_active=1 LIMIT 1').fetchone()
-        if not split:
-            raise HTTPException(status_code=409, detail='Create an active split first')
-        try:
+    try:
+        with connect(settings.database_target) as database, transaction(database):
+            split = database.execute('SELECT id FROM split_templates WHERE is_active=1 LIMIT 1').fetchone()
+            if not split:
+                raise HTTPException(status_code=409, detail='Create an active split first')
             tokens = [token.strip() for token in pattern.split(',') if token.strip()]
+            if any(token != 'rest' and (not token.isdecimal() or len(token) > 18) for token in tokens):
+                raise ValueError('The split contains an invalid workout day. Reload Program and try again.')
             values = [None if token == 'rest' else int(token) for token in tokens]
             save_calendar_pattern(database, split['id'], values)
-            ordered_ids = [token for token in values if token is not None]
+            # The calendar permits repeat visits to a workout. Only the day editor
+            # needs a unique order; retain the full cycle, including repeated days.
+            ordered_ids = list(dict.fromkeys(token for token in values if token is not None))
             reorder_split_days(database, split['id'], ordered_ids)
-        except (ValueError, OverflowError) as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
-    return RedirectResponse(f'{split_page(return_to)}?pattern_saved=1#split-overview', status_code=303)
+    except (ValueError, OverflowError) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    redirect = f'{split_page(return_to)}?pattern_saved=1#split-overview'
+    if request.headers.get('accept') == 'application/json':
+        return JSONResponse({'redirect': redirect})
+    return RedirectResponse(redirect, status_code=303)
 
 
 @app.post('/calendar/move', response_class=RedirectResponse)

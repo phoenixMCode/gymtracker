@@ -27,13 +27,13 @@
                 <span class="split-slot-grip" data-split-grip aria-hidden="true">⠿</span>
                 <div class="split-slot-options" aria-label="Options for {{ slot.name }}">
                     {% if slot.token == 'rest' %}<button class="split-slot-remove" type="button" data-split-remove-rest>Remove rest day</button>
-                    {% else %}<button class="danger" type="submit" form="delete-split-day-{{ slot.token }}">Delete day</button>{% endif %}
+                    {% else %}<button class="danger" type="submit" form="delete-split-day-{{ slot.slot }}">Delete day</button>{% endif %}
                 </div>
             </li>{% endfor %}
         </ol>
         <p class="muted split-pattern-status" data-split-pattern-status data-edit-only hidden aria-live="polite">Drag the grip up or down to reorder. With a keyboard, use the arrow keys.</p>
     </form>
-    {% for slot in split_pattern if slot.token != 'rest' %}<form id="delete-split-day-{{ slot.token }}" method="post" action="/program/days/{{ slot.token }}/delete" class="split-day-delete-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}</form>{% endfor %}
+    {% for slot in split_pattern if slot.token != 'rest' %}<form id="delete-split-day-{{ slot.slot }}" method="post" action="/program/days/{{ slot.token }}/delete" class="split-day-delete-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}</form>{% endfor %}
     {% else %}<p class="muted">Create a split to see its workout and recovery days.</p><a class="button-link" href="#edit-split">Create split</a>{% endif %}
 </section>
 

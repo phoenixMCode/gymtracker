@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-test('split stays rendered in view mode, permits drag after Edit, and Cancel restores the saved order', () => {
+test('split stays rendered in view mode, permits drag after Edit, and Cancel restores the saved order', async () => {
   const ready = {};
   const events = {};
   const handlers = {};
@@ -11,12 +11,15 @@ test('split stays rendered in view mode, permits drag after Edit, and Cancel res
   const cancel = {hidden:true, focus() {}};
   const save = {hidden:true};
   const value = {value:'1,2'};
+  const status = {textContent:''};
+  let fetches = 0;
   const form = {
     dataset: {editing:'false'}, classList:{toggle() {}},
     addEventListener(type, fn) { events[type] = fn; },
     querySelector(selector) {
       return {'[data-split-pattern-list]':list,'[data-split-pattern-value]':value,
-        '[data-split-edit-toggle]':edit,'[data-split-cancel]':cancel}[selector];
+        '[data-split-edit-toggle]':edit,'[data-split-cancel]':cancel,
+        '[data-split-save]':save,'[data-split-pattern-status]':status}[selector];
     },
     querySelectorAll() { return [cancel, save]; },
   };
@@ -39,7 +42,10 @@ test('split stays rendered in view mode, permits drag after Edit, and Cancel res
     addEventListener(type, fn) { (ready[type] ??= []).push(fn); },
   };
   const window = {GymPointerDrag:{bind(_root, _selector, actions) { Object.assign(handlers,actions); }}};
-  vm.runInNewContext(fs.readFileSync('app/static/split.js','utf8'), {document,window});
+  vm.runInNewContext(fs.readFileSync('app/static/split.js','utf8'), {document,window,FormData:class {},fetch:async () => {
+    fetches++;
+    return {ok:false,status:422,json:async()=>({detail:'Test rejection'})};
+  }});
   ready.DOMContentLoaded.forEach(fn => fn());
   const click = (selector, button) => events.click({target:{closest:s => s === selector ? button : null}});
   assert.equal(handlers.accept(first), false);
@@ -48,6 +54,11 @@ test('split stays rendered in view mode, permits drag after Edit, and Cancel res
   assert.equal(handlers.accept(first), true);
   assert.equal(save.hidden,false);
   slots = [second,first];
+  await events.submit({preventDefault() {}});
+  assert.equal(fetches,1);
+  assert.equal(status.textContent,'Split not saved. Test rejection');
+  assert.deepEqual(slots,[second,first]);
+  assert.equal(save.disabled,false);
   click('[data-split-cancel]',cancel);
   assert.equal(handlers.accept(first),false);
   assert.deepEqual(slots,[first,second]);
