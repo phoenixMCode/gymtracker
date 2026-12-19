@@ -7,6 +7,7 @@ ENTRY_POINTS = ("layout.html", "program.html", "today.html", "workout_picker.htm
 EXPECTED_SCRIPTS = (
     "units.js",
     "charts.js",
+    "pointer-drag.js",
     "split.js",
     "workout.js",
     "calendar.js",

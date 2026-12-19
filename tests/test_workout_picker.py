@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 from html import escape
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -472,3 +473,12 @@ def test_cardio_logs_and_weekly_progress(monkeypatch):
             'activity': '',
         }, follow_redirects=False)
         assert response.status_code == 422
+
+
+def test_cardio_chart_uses_full_card_width_and_compact_day_numbers():
+    root = Path(__file__).resolve().parents[1]
+    css = (root / 'app' / 'static' / 'app.css').read_text(encoding='utf-8')
+    template = (root / 'app' / 'templates' / 'workout_picker.html').read_text(encoding='utf-8')
+    assert '.cardio-week-chart { grid-column:1/-1; width:100%; min-width:0; grid-template-columns:repeat(7,minmax(0,1fr)); }' in css
+    assert '<small aria-hidden="true">{{ day.date[8:] }}</small>' in template
+    assert 'aria-label="Cardio minutes by day this week:' in template

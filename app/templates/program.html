@@ -97,10 +97,17 @@
                 <label>Split name<input name="name" maxlength="120" required value="{{ active_split.name }}"></label>
                 <button class="secondary" type="submit">Rename split</button>
             </form>
-            <p class="muted">Open a day to see its exercises. Tap an exercise to edit its targets.</p>
+            <p class="muted">Hold and drag days to reorder them. Save order to apply it; the Calendar rest-day pattern stays in its saved positions. The Move up/down buttons remain available as a keyboard fallback.</p>
+            <form method="post" action="/program/split-order" class="program-split-order-form" data-program-split-order-form>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="day_ids" value="{{ split_days|map(attribute='id')|join(',') }}" data-program-split-order-value>
+                <button class="secondary" type="submit">Save day order</button>
+                <p class="muted" data-program-split-order-status aria-live="polite">Open a day to see its exercises. Tap an exercise to edit its targets.</p>
+            </form>
+            <div class="program-split-day-list" data-program-split-days aria-label="Workout days in split order">
             {% for day in split_days %}
-            <details class="card split-day" id="split-day-{{ day.id }}"{% if exercise_day == day.id %} open{% endif %}>
-                <summary>{{ day.day_name }}</summary>
+            <details class="card split-day" id="split-day-{{ day.id }}" data-program-split-day data-day-id="{{ day.id }}"{% if exercise_day == day.id %} open{% endif %}>
+                <summary><span class="program-split-order-number" data-program-split-order-number>{{ loop.index }}</span><span class="program-split-drag-handle" aria-hidden="true">⠿</span>{{ day.day_name }}</summary>
                 {% if exercise_day == day.id and exercise_notice %}<p role="status">{{ exercise_notice }}</p>{% endif %}
                 <details class="card custom-exercise"{% if exercise_day == day.id and exercise_notice and not exercise_added %} open{% endif %}>
                     <summary>+ Create exercise for {{ day.day_name }}</summary>
@@ -154,6 +161,7 @@
                 </details>
             </details>
             {% endfor %}
+            </div>
             {% else %}<p class="muted">No active split yet.</p>{% endif %}
 
             <details>

@@ -37,10 +37,7 @@ function initCalendarDrag() {
   const dragType = 'application/x-gymtracker-calendar-move';
   const status = document.getElementById('calendar-move-status');
   const suppressClickUntil = new WeakMap();
-  const nativeOrigins = new WeakMap();
   let activePointerDrag = null;
-  let pointerAutoScrollFrame = 0;
-  let pointerPosition = null;
   const setStatus = message => {
     if (status) status.textContent = message;
   };
@@ -70,22 +67,6 @@ function initCalendarDrag() {
   const markPointerDropTarget = (x, y) => {
     clearDropTargets();
     document.elementFromPoint(x, y)?.closest('[data-calendar-day]')?.classList.add('is-drop-target');
-  };
-  const stopPointerAutoScroll = () => {
-    pointerPosition = null;
-    if (pointerAutoScrollFrame) window.cancelAnimationFrame(pointerAutoScrollFrame);
-    pointerAutoScrollFrame = 0;
-  };
-  const continuePointerAutoScroll = () => {
-    if (pointerAutoScrollFrame || !pointerPosition) return;
-    const tick = () => {
-      pointerAutoScrollFrame = 0;
-      if (!activePointerDrag || !pointerPosition) return;
-      autoScrollWhileDragging(pointerPosition.x, pointerPosition.y);
-      markPointerDropTarget(pointerPosition.x, pointerPosition.y);
-      pointerAutoScrollFrame = window.requestAnimationFrame(tick);
-    };
-    pointerAutoScrollFrame = window.requestAnimationFrame(tick);
   };
   const submitMove = async (mode, position, targetDate, originDate = '') => {
     if (!targetDate) {
@@ -183,107 +164,33 @@ function initCalendarDrag() {
       document.getElementById('calendar-week')?.classList.remove('is-calendar-dragging');
       suppressClickUntil.set(card, Date.now() + 500);
     });
-    card.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      const startX = event.clientX;
-      const startY = event.clientY;
-      const originDate = card.dataset.originDate || '';
-      const originRect = card.getBoundingClientRect();
-      let ghost;
-      const pointerId = event.pointerId;
-      let dragging = false;
-      let pinchCancelled = false;
-      let holdReady = event.pointerType !== 'touch';
-      let holdTimer = null;
-      const rail = document.getElementById('calendar-week');
-      const cancelForPinch = () => {
-        pinchCancelled = true;
-        finish({pointerId, type:'pointercancel'});
-      };
-      document.addEventListener('calendar:pinchstart', cancelForPinch);
-      const move = moveEvent => {
-        if (moveEvent.pointerId !== pointerId) return;
-        if (!holdReady) {
-          if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 8) cancel(moveEvent);
-          return;
-        }
-        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 8) return;
-        dragging = true;
-        if (!ghost) {
-          card.classList.add('is-dragging');
-          rail?.classList.add('is-calendar-dragging');
-          ghost = card.cloneNode(true);
-          ghost.classList.add('calendar-drag-ghost');
-          ghost.style.boxSizing = 'border-box';
-          ghost.style.width = `${originRect.width}px`;
-          ghost.style.height = `${originRect.height}px`;
-          ghost.style.borderRadius = getComputedStyle(card).borderRadius;
-          ghost.style.border = getComputedStyle(card).border;
-          ghost.style.background = getComputedStyle(card).background;
-          ghost.style.left = '0';
-          ghost.style.top = '0';
-          ghost.removeAttribute('draggable');
-          document.body.append(ghost);
-          activePointerDrag = {originDate};
-        }
-        ghost.style.transform = `translate3d(${moveEvent.clientX + 12}px, ${moveEvent.clientY + 12}px, 0)`;
-        suppressClickUntil.set(card, Date.now() + 500);
-        moveEvent.preventDefault();
-        pointerPosition = {x:moveEvent.clientX, y:moveEvent.clientY};
-        continuePointerAutoScroll();
-        markPointerDropTarget(moveEvent.clientX, moveEvent.clientY);
-      };
-      const finish = endEvent => {
-        if (endEvent.pointerId !== pointerId) return;
-        if (holdTimer) window.clearTimeout(holdTimer);
-        stopPointerAutoScroll();
-        document.removeEventListener('pointermove', move);
-        document.removeEventListener('pointermove', watchHold);
-        document.removeEventListener('pointerup', finish);
-        document.removeEventListener('pointercancel', cancel);
-        document.removeEventListener('calendar:pinchstart', cancelForPinch);
-        if (!dragging || pinchCancelled || endEvent.type === 'pointercancel') {
-          clearDropTargets();
-          card.classList.remove('is-dragging');
-          rail?.classList.remove('is-calendar-dragging');
-          ghost?.remove();
-          activePointerDrag = null;
-          return;
-        }
-        suppressClickUntil.set(card, Date.now() + 500);
-        const ghostTarget = document.elementFromPoint(endEvent.clientX, endEvent.clientY)
-          ?.closest('[data-calendar-day]');
-        const target = ghostTarget;
-        clearDropTargets();
-        card.classList.remove('is-dragging');
-        rail?.classList.remove('is-calendar-dragging');
-        ghost?.remove();
-        activePointerDrag = null;
-        if (target) submitMove(card.dataset.calendarDrag, card.dataset.position || '', target.dataset.date, originDate);
-        else setStatus('Workout unchanged. Select a calendar date.');
-      };
-      const cancel = endEvent => finish(endEvent);
-      const watchHold = moveEvent => {
-        if (moveEvent.pointerId !== pointerId || holdReady) return;
-        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 8) cancel(moveEvent);
-      };
-      const startDragListeners = () => {
-        if (holdTimer) window.clearTimeout(holdTimer);
-        holdTimer = null;
-        holdReady = true;
-        document.removeEventListener('pointermove', watchHold);
-        document.addEventListener('pointermove', move, {passive:false});
-      };
-      document.addEventListener('pointerup', finish);
-      document.addEventListener('pointercancel', cancel);
-      if (holdReady) startDragListeners();
-      else {
-        document.addEventListener('pointermove', watchHold, {passive:true});
-        holdTimer = window.setTimeout(startDragListeners, 220);
-      }
-    });
   });
 
+  window.GymPointerDrag?.bind(document, '[data-calendar-drag]', {
+    accept:(_card, event) => event.pointerType === 'touch',
+    autoScroll: point => autoScrollWhileDragging(point.x, point.y),
+    onStart: card => {
+      activePointerDrag = {originDate:card.dataset.originDate || ''};
+      document.getElementById('calendar-week')?.classList.add('is-calendar-dragging');
+      setStatus('');
+    },
+    onMove: (_card, point) => {
+      markPointerDropTarget(point.x, point.y);
+    },
+    onDrop: (card, point) => {
+      const target = document.elementFromPoint(point.x, point.y)?.closest('[data-calendar-day]');
+      clearDropTargets();
+      document.getElementById('calendar-week')?.classList.remove('is-calendar-dragging');
+      activePointerDrag = null;
+      if (target) submitMove(card.dataset.calendarDrag, card.dataset.position || '', target.dataset.date, card.dataset.originDate || '');
+      else setStatus('Workout unchanged. Select a calendar date.');
+    },
+    onCancel: () => {
+      clearDropTargets();
+      document.getElementById('calendar-week')?.classList.remove('is-calendar-dragging');
+      activePointerDrag = null;
+    },
+  });
   if (boundCalendarForms.has(document)) return;
   boundCalendarForms.add(document);
   document.addEventListener('dragstart', event => {

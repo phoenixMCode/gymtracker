@@ -57,7 +57,7 @@
             <div class="cardio-progress-track" role="progressbar" aria-label="Weekly cardio goal" aria-valuemin="0" aria-valuemax="{{ cardio_goal }}" aria-valuenow="{{ [cardio_minutes, cardio_goal]|min }}"><span style="width:{{ [cardio_percent, 100]|min }}%"></span></div>
             <div class="cardio-week-chart" role="img" aria-label="Cardio minutes by day this week: {% for day in cardio_daily %}{{ day.date }} {{ day.minutes }} minutes{% if not loop.last %}, {% endif %}{% endfor %}">
                 {% if cardio_minutes == 0 %}<p class="cardio-chart-empty">No cardio logged this week yet.</p>{% endif %}
-                {% for day in cardio_daily %}{% set bar_height = [day.minutes * 100 // cardio_goal, 100]|min %}<div class="cardio-day"><div class="cardio-day-track"><span style="height:{{ bar_height }}%"></span></div><strong>{{ day.minutes }}</strong><small>{{ day.date[5:] }}</small></div>{% endfor %}
+                {% for day in cardio_daily %}{% set bar_height = [day.minutes * 100 // cardio_goal, 100]|min %}<div class="cardio-day"><div class="cardio-day-track"><span style="height:{{ bar_height }}%"></span></div><strong>{{ day.minutes }}</strong><small aria-hidden="true">{{ day.date[8:] }}</small></div>{% endfor %}
             </div>
             {% if cardio_entries %}<ul class="cardio-entry-list" aria-label="Cardio logged this week">
                 {% for entry in cardio_entries %}<li><time datetime="{{ entry.cardio_date }}">{{ entry.cardio_date[5:] }}</time><span>{{ entry.minutes }} min{% if entry.activity %} · {{ entry.activity }}{% endif %}</span></li>{% endfor %}

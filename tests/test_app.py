@@ -50,10 +50,11 @@ def test_static_asset_urls_are_content_versioned():
 
 def test_calendar_tiles_are_square_and_touch_drag_waits_for_hold():
     css = (Path(__file__).resolve().parent.parent / 'app' / 'static' / 'app.css').read_text()
-    js = (Path(__file__).resolve().parent.parent / 'app' / 'static' / 'calendar.js').read_text()
+    js = (Path(__file__).resolve().parent.parent / 'app' / 'static' / 'pointer-drag.js').read_text()
     assert '.calendar-grid#calendar-week > .calendar-day { flex:0 0 60vw; width:60vw; aspect-ratio:1' in css
-    assert 'setTimeout(startDragListeners, 220)' in js
-    assert 'continuePointerAutoScroll();' in js
+    assert 'window.setTimeout(() => { if (active === state && !state.blockDrag) begin(state); }, 220)' in js
+    assert "documentNode.addEventListener('calendar:pinchstart', state.pinch)" in js
+    assert 'config.autoScroll?.(active.point, active)' in js
 
 
 def test_strict_script_policy_and_external_coach_chat_asset():

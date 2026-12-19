@@ -78,6 +78,7 @@ from app.training import (
     list_exercises,
     log_set,
     move_split_day,
+    reorder_split_days,
     recommended_set,
     record_body_weight,
     record_set_effort,
@@ -1107,6 +1108,21 @@ def move_program_day(split_day_id: int, request: Request, csrf_token_value: str 
     with connect(settings.database_target) as db, transaction(db):
         move_split_day(db, split_day_id, direction)
     return split_day_redirect(split_day_id)
+
+
+@app.post('/program/split-order', response_class=RedirectResponse)
+def reorder_program_split(request: Request, csrf_token_value: str = Form(alias='csrf_token'), day_ids: str = Form()) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    try:
+        ordered_ids = [int(value) for value in day_ids.split(',') if value.strip()]
+        with connect(settings.database_target) as db, transaction(db):
+            split = db.execute('SELECT id FROM split_templates WHERE is_active=1 LIMIT 1').fetchone()
+            if not split:
+                raise HTTPException(status_code=409, detail='Create an active split first')
+            reorder_split_days(db, split['id'], ordered_ids)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return RedirectResponse('/program#edit-split', status_code=303)
 
 
 @app.post("/program/days/{split_day_id}/delete", response_class=RedirectResponse)

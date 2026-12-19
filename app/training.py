@@ -340,6 +340,19 @@ def move_split_day(database: sqlite3.Connection, split_day_id: int, direction: i
         database.execute("UPDATE split_days SET day_order=? WHERE id=?", (target_order, split_day_id))
 
 
+def reorder_split_days(database: sqlite3.Connection, split_id: int, ordered_ids: list[int]) -> None:
+    current_ids = [row['id'] for row in database.execute(
+        'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,)
+    ).fetchall()]
+    if (not current_ids or len(ordered_ids) != len(current_ids)
+            or len(set(ordered_ids)) != len(ordered_ids) or set(ordered_ids) != set(current_ids)):
+        raise ValueError('The submitted order must include every workout day exactly once')
+    for index, day_id in enumerate(ordered_ids, start=1):
+        database.execute('UPDATE split_days SET day_order=? WHERE id=?', (-index, day_id))
+    for index, day_id in enumerate(ordered_ids, start=1):
+        database.execute('UPDATE split_days SET day_order=? WHERE id=?', (index, day_id))
+
+
 def delete_split_day(database: sqlite3.Connection, split_day_id: int) -> None:
     row = database.execute("SELECT split_id,day_order FROM split_days WHERE id=?", (split_day_id,)).fetchone()
     if not row:

@@ -1,9 +1,14 @@
+import json
+
+import pytest
+
 from app.database import connect, migrate, transaction
 from app.schema import MIGRATIONS
 from app.training import (
     create_split,
     delete_split_day,
     move_split_day,
+    reorder_split_days,
     rename_split,
     rename_split_day,
 )
@@ -34,6 +39,57 @@ def test_split_day_delete_reindexes_remaining_days():
         remaining = db.execute('SELECT day_name,day_order FROM split_days WHERE split_id=? ORDER BY day_order', (split['id'],)).fetchall()
         assert [row['day_name'] for row in remaining] == ['Upper 1','Upper 2','Lower 2']
         assert [row['day_order'] for row in remaining] == [1,2,3]
+
+
+def test_reorder_split_days_requires_exact_active_split_membership():
+    with connect(':memory:') as db:
+        migrate(db, MIGRATIONS)
+        split = create_split(db, 'Test split', ['Day A', 'Day B', 'Day C'])
+        ids = [row['id'] for row in db.execute('SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split['id'],))]
+        with transaction(db):
+            reorder_split_days(db, split['id'], [ids[2], ids[0], ids[1]])
+        rows = db.execute('SELECT id,day_order FROM split_days WHERE split_id=? ORDER BY day_order', (split['id'],)).fetchall()
+        assert [row['id'] for row in rows] == [ids[2], ids[0], ids[1]]
+        assert [row['day_order'] for row in rows] == [1, 2, 3]
+        with pytest.raises(ValueError, match='every workout day exactly once'):
+            with transaction(db):
+                reorder_split_days(db, split['id'], [ids[2], ids[2], ids[0]])
+
+
+def test_program_split_order_post_persists_without_changing_calendar_rest_slots():
+    from fastapi.testclient import TestClient
+
+    from app import main
+    from app.baseline import install_baseline
+    from app.workout_calendar import save_calendar_pattern
+
+    client = TestClient(main.app)
+    with connect(main.settings.database_path) as db, transaction(db):
+        install_baseline(db)
+        split_id = db.execute('SELECT id FROM split_templates WHERE is_active=1 LIMIT 1').fetchone()['id']
+        ids = [row['id'] for row in db.execute('SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,))]
+        calendar_pattern = [ids[0], None, *ids[1:], None]
+        save_calendar_pattern(db, split_id, calendar_pattern)
+
+    page = client.get('/program')
+    assert page.status_code == 200
+    token = client.cookies['csrf_token']
+    reordered = [ids[-1], *ids[:-1]]
+    response = client.post('/program/split-order', data={
+        'csrf_token':token, 'day_ids':','.join(map(str, reordered)),
+    }, follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers['location'] == '/program#edit-split'
+    with connect(main.settings.database_path) as db:
+        saved_ids = [row['id'] for row in db.execute('SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,))]
+        saved_pattern = json.loads(db.execute('SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?', (split_id,)).fetchone()['pattern_json'])
+    assert saved_ids == reordered
+    assert saved_pattern == calendar_pattern
+    reloaded = client.get('/program')
+    assert reloaded.status_code == 200
+    ordered_value = ','.join(map(str, reordered))
+    assert f'name="day_ids" value="{ordered_value}"' in reloaded.text
+    assert 'data-program-split-day' in reloaded.text
 
 
 
@@ -71,8 +127,10 @@ def test_edit_split_links_and_save_return_to_open_day():
     assert renamed.status_code == 303
     assert renamed.headers["location"] == f"/program?exercise_day={day}#split-day-{day}"
     editor = client.get(renamed.headers["location"])
-    assert f'id="split-day-{day}" open>' in editor.text
-    assert "<summary>Push strength</summary>" in editor.text
+    assert f'id="split-day-{day}"' in editor.text
+    assert f'data-day-id="{day}" open>' in editor.text
+    assert 'program-split-drag-handle' in editor.text
+    assert "Push strength" in editor.text
 
     created_exercise = client.post(f"/program/days/{day}/custom-exercise", data={
         "csrf_token": token, "name": "Test cable raise", "primary_group": "Side delts",
