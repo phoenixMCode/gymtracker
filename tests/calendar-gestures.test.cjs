@@ -42,3 +42,49 @@ test('shared pointer engine cancels calendar drag on pinch without autoscroll or
   e.pinch(); e.move(); e.finish();
   assert.deepEqual(e.stats(),{ghosts:0,frames:0,posts:0,scroll:0});
 });
+
+test('only drops on Today request skipping earlier plans, for both mouse and touch', () => {
+  const calendar = fs.readFileSync(path.join(__dirname, '../app/static/calendar.js'), 'utf8');
+  const handlers = {}, posts = [];
+  const form = {elements: {mode: {}, position: {}, target_date: {}}};
+  const today = {dataset: {date: '2026-12-16'}};
+  const card = {dataset: {originDate: '2026-12-20', calendarDrag: 'one', position: '3'}};
+  let target = today, touch;
+  const document = {
+    addEventListener(name, fn) { handlers[name] = fn; },
+    querySelectorAll: () => [],
+    querySelector: selector => selector === '.calendar-day.is-today' ? today : null,
+    getElementById: id => id === 'calendar-drop-form' ? form : null,
+    elementFromPoint: () => ({closest: () => target}),
+  };
+  const window = {
+    GymPointerDrag: {bind(root, selector, options) { touch = options; }},
+    dispatchEvent() {}, cancelAnimationFrame() {},
+  };
+  vm.runInNewContext(calendar, {
+    document, window, CustomEvent, FormData: class {
+      constructor({elements}) {
+        posts.push([elements.mode.value, elements.position.value, elements.target_date.value]);
+      }
+    },
+    fetch: () => new Promise(() => {}),
+  });
+  handlers.DOMContentLoaded();
+  handlers.drop({
+    preventDefault() {}, target: document.elementFromPoint(),
+    dataTransfer: {
+      types: ['application/x-gymtracker-calendar-move'],
+      getData: () => JSON.stringify({...card.dataset, mode: 'one'}),
+    },
+  });
+  touch.onDrop(card, {});
+  target = {dataset: {date: '2026-12-21'}};
+  touch.onDrop(card, {});
+  target = {dataset: {date: card.dataset.originDate}};
+  touch.onDrop(card, {});
+  assert.deepEqual(posts, [
+    ['one_skip_prior', '3', '2026-12-16'],
+    ['one_skip_prior', '3', '2026-12-16'],
+    ['one', '3', '2026-12-21'],
+  ]);
+});

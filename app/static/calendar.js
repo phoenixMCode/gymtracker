@@ -31,14 +31,13 @@ function initCalendarDrag() {
       if (event.touches.length === 2) document.dispatchEvent(new Event('calendar:pinchstart'));
     }, {passive:true});
   });
-  const dropForm = document.getElementById('calendar-drop-form');
-  if (!dropForm) return;
+  if (!document.getElementById('calendar-drop-form')) return;
 
   const dragType = 'application/x-gymtracker-calendar-move';
-  const status = document.getElementById('calendar-move-status');
   const suppressClickUntil = new WeakMap();
   let activePointerDrag = null;
   const setStatus = message => {
+    const status = document.getElementById('calendar-move-status');
     if (status) status.textContent = message;
   };
   const isCalendarDrag = transfer => Array.from(transfer?.types || []).includes(dragType);
@@ -73,9 +72,13 @@ function initCalendarDrag() {
       setStatus('Workout unchanged. Select a calendar date.');
       return;
     }
+    const dropForm = document.getElementById('calendar-drop-form');
+    if (!dropForm) return;
     const originalDate = originDate || activePointerDrag?.originDate || dropForm.elements.target_date.value;
     if (targetDate === originalDate) { setStatus(''); return; }
-    dropForm.elements.mode.value = mode;
+    const today = document.querySelector('.calendar-day.is-today')?.dataset.date;
+    const moveToToday = mode === 'one' && targetDate === today;
+    dropForm.elements.mode.value = moveToToday ? 'one_skip_prior' : mode;
     window.dispatchEvent(new CustomEvent('app:loading-start'));
     dropForm.elements.position.value = position || '';
     dropForm.elements.target_date.value = targetDate;
@@ -99,7 +102,9 @@ function initCalendarDrag() {
       nextWeek.scrollLeft = currentWeek.scrollLeft;
       currentWeek.replaceWith(document.importNode(nextWeek, true));
       if (nextControls && currentControls) currentControls.replaceWith(document.importNode(nextControls, true));
-      setStatus('Workout moved. Your week is up to date.');
+      setStatus(moveToToday
+        ? 'Workout moved to today. Your split continues from here.'
+        : 'Workout moved. Your week is up to date.');
       document.dispatchEvent(new CustomEvent('app:calendar-moved'));
       document.dispatchEvent(new CustomEvent('app:navigated'));
     } catch (error) {
@@ -196,19 +201,33 @@ function initCalendarDrag() {
   document.addEventListener('dragstart', event => {
     if (!event.target.closest('[data-calendar-drag]')) event.preventDefault();
   }, true);
+  // Native desktop drags can start several screens away from Today.
+  let scrollFrame = 0;
+  let dragPoint = null;
+  const scrollToDropTarget = () => {
+    autoScrollWhileDragging(dragPoint.x, dragPoint.y);
+    markPointerDropTarget(dragPoint.x, dragPoint.y);
+    scrollFrame = window.requestAnimationFrame(scrollToDropTarget);
+  };
+  const stopScrolling = () => {
+    window.cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
+  };
+  document.addEventListener('dragend', stopScrolling);
   document.addEventListener('dragover', event => {
     if (!isCalendarDrag(event.dataTransfer)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
-    clearDropTargets();
-    const target = event.target.closest('[data-calendar-day]');
-    target?.classList.add('is-drop-target');
+    dragPoint = {x:event.clientX, y:event.clientY};
+    if (!scrollFrame) scrollToDropTarget();
   });
   document.addEventListener('dragleave', event => {
+    if (!event.relatedTarget) stopScrolling();
     const day = event.target.closest('[data-calendar-day]');
     if (day && !day.contains(event.relatedTarget)) day.classList.remove('is-drop-target');
   });
   document.addEventListener('drop', event => {
+    stopScrolling();
     if (!isCalendarDrag(event.dataTransfer)) return;
     event.preventDefault();
     clearDropTargets();

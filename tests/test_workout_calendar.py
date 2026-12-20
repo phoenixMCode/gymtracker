@@ -138,6 +138,48 @@ def test_drag_moves_cascade_and_preserve_order():
         assert [row['sequence_index'] for row in after_one] == [row['sequence_index'] for row in entries]
 
 
+def test_drop_four_days_ahead_onto_today_skips_only_prior_plans(monkeypatch):
+    today = date(2026, 12, 16)
+    monkeypatch.setattr(main, 'local_today', lambda: today)
+    monkeypatch.setattr(workout_calendar, 'local_today', lambda: today)
+    with TestClient(main.app) as client:
+        with connect(main.settings.database_path) as database:
+            split_id = _calendar_split(database)
+            with transaction(database):
+                initial = prepare_schedule(database, split_id, today)
+                session = create_session(database, initial[0]['split_day_id'])
+                exercise = add_exercise(database, 'History exercise')
+                log_set(database, session['id'], exercise['id'], 5, 25, 'kg', 'saved-history')
+                database.execute(
+                    "UPDATE sessions SET workout_date=?,status='completed' WHERE id=?",
+                    ('2026-12-15', session['id']),
+                )
+
+        page = client.get('/calendar')
+        assert 'data-origin-date="2026-12-20" data-position="3"' in page.text
+        move = {
+            'csrf_token': client.cookies['csrf_token'], 'mode': 'one_skip_prior',
+            'position': 3, 'target_date': today.isoformat(),
+        }
+        for invalid in [{'target_date': '2026-12-15'}, {'target_date': '2026-12-17'},
+                        {'position': 999}, {'mode': 'one'}]:
+            assert client.post('/calendar/move', data=move | invalid).status_code == 422
+
+        response = client.post('/calendar/move', data=move)
+        assert response.status_code == 200
+        assert 'data-origin-date="2026-12-16" data-position="3"' in response.text
+        reloaded = client.get('/calendar')
+        assert [(day['entry']['short_name'] if day['entry'] else None)
+                for day in reloaded.context['days']] == ['U2', None, 'SA', 'L1', 'U1', None, 'SA']
+        assert [row['position'] for row in reloaded.context['entries']] == [3, 4, 5, 6, 7]
+        with connect(main.settings.database_path) as database:
+            assert database.execute(
+                "SELECT 1 FROM sessions s JOIN performed_sets p ON p.session_id=s.id "
+                "WHERE s.id=? AND s.status='completed' AND s.workout_date='2026-12-15' "
+                "AND p.deleted_at IS NULL", (session['id'],),
+            ).fetchone()
+
+
 def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
     today = date(2026, 12, 16)
     monkeypatch.setattr(main, 'local_today', lambda: today)

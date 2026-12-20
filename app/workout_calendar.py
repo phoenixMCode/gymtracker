@@ -320,7 +320,7 @@ def move_schedule(database, split_id, *, mode, position=None, target_date, today
     if mode == 'all':
         selected = entries[0]
         start_position = selected['position']
-    elif mode == 'one':
+    elif mode in {'one', 'one_skip_prior'}:
         selected = next((entry for entry in entries if entry['position'] == position), None)
         if selected is None:
             raise ValueError('That workout is no longer on the plan')
@@ -330,7 +330,13 @@ def move_schedule(database, split_id, *, mode, position=None, target_date, today
 
     delta = (target - date.fromisoformat(selected['planned_date'])).days
     prior = [entry for entry in entries if entry['position'] < start_position]
-    if prior and target <= date.fromisoformat(prior[-1]['planned_date']):
+    if mode == 'one_skip_prior' and target == today:
+        # Only discard pending slots in this split. Keep the rotation cursor intact.
+        database.execute(
+            'DELETE FROM training_calendar_entries WHERE split_id=? AND position<?',
+            (split_id, start_position),
+        )
+    elif prior and target <= date.fromisoformat(prior[-1]['planned_date']):
         raise ValueError('Keep workouts in their planned order')
     for entry in entries:
         if entry['position'] >= start_position:
