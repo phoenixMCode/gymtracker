@@ -482,6 +482,8 @@ def test_cardio_chart_uses_full_card_width_and_compact_day_numbers():
     assert '.cardio-week-chart { grid-column:1/-1; width:100%; min-width:0; grid-template-columns:repeat(7,minmax(0,1fr)); }' in css
     assert '<small aria-hidden="true">{{ day.date[8:] }}</small>' in template
     assert 'aria-label="Cardio minutes by day this week:' in template
+    assert '.cardio-entry-edit label { display:grid; gap:.2rem;' in css
+    assert '@media(max-width:480px) { .cardio-entry-edit { grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr); }' in css
 
 
 def test_cardio_sessions_are_collapsed_editable_and_removable(monkeypatch):
@@ -500,7 +502,7 @@ def test_cardio_sessions_are_collapsed_editable_and_removable(monkeypatch):
         assert 'data-cardio-edit-toggle aria-pressed="false">Edit sessions' in page
         assert 'class="cardio-entry-edit" data-cardio-edit hidden' in page
         assert 'action="/cardio/' in page and '/edit"' in page
-        assert '/delete" class="cardio-entry-delete"' in page
+        assert 'formaction="/cardio/' in page and '/delete" formmethod="post" data-cardio-delete-button' in page
 
         with connect(main.settings.database_path) as db:
             entry_id = db.execute('SELECT id FROM cardio_entries').fetchone()['id']

@@ -73,11 +73,10 @@
                             <label>Minutes<input type="number" name="minutes" value="{{ entry.minutes }}" min="1" max="1440" required inputmode="numeric"></label>
                             <label>Activity<input type="text" name="activity" value="{{ entry.activity }}" maxlength="80"></label>
                             <label>Date<input type="date" name="cardio_date" value="{{ entry.cardio_date }}" max="{{ cardio_today }}" required></label>
-                            <button class="secondary" type="submit">Save</button>
-                        </form>
-                        <form method="post" action="/cardio/{{ entry.id }}/delete" class="cardio-entry-delete" data-cardio-delete-form hidden>
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                            <button class="secondary" type="submit">Remove</button>
+                            <div class="cardio-entry-actions">
+                                <button class="secondary" type="submit">Save</button>
+                                <button class="secondary" type="submit" formaction="/cardio/{{ entry.id }}/delete" formmethod="post" data-cardio-delete-button>Remove</button>
+                            </div>
                         </form>
                     </li>{% endfor %}
                 </ul>

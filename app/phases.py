@@ -1,7 +1,9 @@
 """Calendar-based phases; immutable session snapshots preserve training context."""
 import json
 import os
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
+from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
 KINDS = ('eccentric','isometric','concentric','hypertrophy','strength','peaking','power','deload','custom')
@@ -35,8 +37,33 @@ def phase_targets(items, phase):
     return result
 
 
+_request_timezone = ContextVar('request_timezone', default=None)
+
+
+def set_request_timezone(value):
+    """Apply a validated browser timezone for the current request only."""
+    try:
+        normalized = unquote(str(value or ''))
+        if not normalized or len(normalized) > 64:
+            normalized = None
+        else:
+            ZoneInfo(normalized)
+    except (TypeError, ValueError, KeyError):
+        normalized = None
+    return _request_timezone.set(normalized)
+
+
+def reset_request_timezone(token):
+    _request_timezone.reset(token)
+
+
 def timezone_name():
-    return os.getenv('DISPLAY_TIMEZONE','America/Toronto')
+    value = _request_timezone.get() or os.getenv('DISPLAY_TIMEZONE', 'America/Toronto')
+    try:
+        ZoneInfo(value)
+    except (TypeError, ValueError, KeyError):
+        return 'UTC'
+    return value
 
 
 def local_today(now=None):

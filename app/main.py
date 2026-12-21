@@ -54,7 +54,10 @@ from app.phases import (
     local_today,
     phase_context,
     phase_targets,
+    reset_request_timezone,
+    set_request_timezone,
     stamp_session,
+    timezone_name,
 )
 from app.postgres import connection_pool
 from app.progress import exercise_history, overview_summary
@@ -251,6 +254,15 @@ async def consistent_security_headers(request: Request, call_next):
     return response
 
 
+@app.middleware('http')
+async def apply_device_timezone(request: Request, call_next):
+    token = set_request_timezone(request.cookies.get('device_timezone'))
+    try:
+        return await call_next(request)
+    finally:
+        reset_request_timezone(token)
+
+
 def resume_workout_context(request: Request) -> dict:
     if request.url.path == '/login':
         return {'resume_workout': None}
@@ -360,7 +372,7 @@ def account(request: Request):
         'csrf_token': token,
         'account_email': getattr(request.state, 'account_email', None),
         'cloud_mode': settings.cloud_mode,
-        'timezone': settings.display_timezone,
+        'timezone': timezone_name(),
         'display_units': preferred_display_units(request),
         'units_saved': request.query_params.get('units_saved') == '1',
     })

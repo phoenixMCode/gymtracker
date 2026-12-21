@@ -12,7 +12,10 @@ from app.phases import (
     local_today,
     phase_on,
     phase_targets,
+    reset_request_timezone,
+    set_request_timezone,
     stamp_session,
+    timezone_name,
 )
 from app.schema import MIGRATIONS
 from app.training import add_exercise, get_or_create_session, log_set
@@ -61,6 +64,26 @@ def test_toronto_date_uses_local_midnight(monkeypatch):
     monkeypatch.setenv('DISPLAY_TIMEZONE','America/Toronto')
     assert local_today(datetime(2026,11,25,2,tzinfo=UTC))==date(2026,11,24)
     assert local_today(datetime(2026,7,2,3,tzinfo=UTC))==date(2026,7,1)
+
+
+def test_browser_timezone_overrides_server_timezone_for_request(monkeypatch):
+    monkeypatch.setenv('DISPLAY_TIMEZONE', 'UTC')
+    token = set_request_timezone('Pacific/Auckland')
+    try:
+        assert timezone_name() == 'Pacific/Auckland'
+        assert local_today(datetime(2026, 12, 20, 11, 30, tzinfo=UTC)) == date(2026, 12, 21)
+    finally:
+        reset_request_timezone(token)
+    assert timezone_name() == 'UTC'
+
+
+def test_account_displays_valid_device_timezone_cookie(monkeypatch):
+    monkeypatch.setenv('DISPLAY_TIMEZONE', 'UTC')
+    with TestClient(main.app) as client:
+        client.cookies.set('device_timezone', 'Pacific%2FAuckland')
+        response = client.get('/account')
+    assert response.status_code == 200
+    assert '<dd>Pacific/Auckland</dd>' in response.text
 
 
 def test_phase_boundaries_overlap_and_snapshot():

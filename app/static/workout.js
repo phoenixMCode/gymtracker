@@ -14,10 +14,10 @@
       toggle.setAttribute('aria-pressed', String(editing));
       toggle.textContent = editing ? 'Done editing' : 'Edit sessions';
       manager.querySelectorAll('[data-cardio-view]').forEach(view => { view.hidden = editing; });
-      manager.querySelectorAll('[data-cardio-edit], [data-cardio-delete-form]').forEach(form => { form.hidden = !editing; });
+      manager.querySelectorAll('[data-cardio-edit]').forEach(form => { form.hidden = !editing; });
     });
     manager.addEventListener('submit', event => {
-      if (event.target.matches('[data-cardio-delete-form]') && !window.confirm('Remove this cardio session?')) {
+      if (event.submitter?.matches('[data-cardio-delete-button]') && !window.confirm('Remove this cardio session?')) {
         event.preventDefault();
       }
     });
