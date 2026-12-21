@@ -3,9 +3,9 @@
 > Read this file before starting work. Update it before and after each coding session. This project may be edited concurrently by GitHub Copilot and Codex.
 
 ## Status
-- **Current milestone:** Home Screen identity, compact Overview, workout shortcuts and individual saved-set editing validated; publication to main authorized
-- **Last updated:** 2026-12-18
-- **Active owner:** Unassigned; reliability pass complete, files released
+- **Current milestone:** Live workout finish controls above collapsible, newest-first saved sets
+- **Last updated:** 2026-12-21
+- **Active owner:** Codex; live workout set ordering and placement complete, files released
 - **Blocking issues:** Three PostgreSQL integration tests require a disposable TEST_POSTGRES_URL; physical iPhone/Safari, responsive visual screenshots, and authenticated cloud acceptance remain pending. The browser access host was unavailable. No production data was changed or deployment performed.
 
 ## Collaboration Rules
@@ -19,6 +19,7 @@
 8. Keep secrets, real Notion exports, media, and database files out of Git.
 
 ## In Progress
+- Codex - 2026-12-21 - Completed locally; files released: app/main.py, app/static/app.css, app/static/workout.js, app/templates/today.html, tests/test_saved_set_editing.py, WORK.md. Moved full-width Finish/Discard controls above Saved sets, made the saved-set disclosure collapsed initially, and sorted persisted and newly saved rows newest-first. The in-memory list remains chronological so undo still targets the latest set. Validation: `.venv\Scripts\python.exe -m pytest tests/test_saved_set_editing.py tests/test_workout_picker.py tests/test_session_workflows.py -q` passed 18 tests; `node --check app/static/workout.js` and `git diff --check` passed. No deployment or push.
 - Codex - 2026-12-18 - User authorized publication of calendar wrapping and notification deduplication fixes to main. Remote fetched with no divergence; six changed files reviewed, five notification tests previously passed. Render auto-deploy is enabled and the push will trigger rollout; no duplicate manual deploy.
 - Codex - 2026-12-18 - Completed locally; files released: workout-notification.js, notification behavior tests, docs/home-screen-workout.md and today.html. Check active notifications before showing; skip unchanged lift, adopt existing notifications, persist successful delivery per workout and suppress recreation after tap/dismissal. New workout or explicit off/on can show again. Global page queue and Web Locks where supported serialize updates; failed delivery remains retryable. Validation: 5 Node behavioral tests passed (reopen/foreground/duplicate events, lift replacement, dismissal/reload, explicit enable/new workout, migration/failure retry, finish guards and click routing); JS syntax and diff checks passed. iPhone acceptance pending. Calendar fix preserved; no push/deploy.
 - Codex - 2026-12-18 - Completed locally; app/static/app.css released. Screenshot overflow traced to white-space:nowrap on calendar-workout-meta at 65% day width. Metadata now wraps with bounded width, and workout summary uses a shrinkable minmax(0,1fr) grid track. Full text retained without clipping; drag/zoom unchanged. Validation: reviewed cascade and git diff --check passed. No new tests for this CSS-only change; physical phone visual verification pending. Not committed, pushed or deployed.

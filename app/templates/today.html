@@ -195,12 +195,24 @@
         </details>
         {% endif %}
 
-        <details class="card workout-history" id="saved-sets" data-session-history open>
+        <section class="workout-end-actions" aria-label="Finish or discard workout">
+        <form method="post" action="/sessions/{{ session.id }}/complete" class="finish-workout-form"
+            data-finish-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <p class="finish-warning" data-finish-warning role="alert" hidden></p>
+            <button type="submit" class="primary finish-workout-button">Finish workout</button>
+            <button type="button" class="secondary" data-discard-draft hidden>Discard unsaved draft</button>
+        </form>
+        {% with delete_workout_label='Discard workout' %}{% include 'delete_workout.html' %}{% endwith %}
+        </section>
+
+        <details class="card workout-history" id="saved-sets" data-session-history>
             <summary><span>Saved sets</span><span data-logged-set-count>{{ sets|length }}</span></summary>
             {% if not sets %}<p class="muted workout-no-sets">No sets logged yet. Your sets will appear here after you add an exercise and save a set.</p>{% endif %}
             <div class="set-list" data-set-list>
                 {% for set in sets %}
                 <article class="set-row" id="set-{{ set.id }}" data-set-id="{{ set.id }}"
+                    data-set-order="{{ set.set_order }}"
                     data-exercise-id="{{ set.exercise_id }}" data-set-kind="{{ set.set_kind }}"
                     data-idempotency-key="{{ set.idempotency_key }}">
                     <strong>{{ set.display_name }}</strong>
@@ -243,16 +255,6 @@
             <p id="workout-notification-status" role="status"></p>
         </details>
         <p><a href="/history">Workout history</a></p>
-        <section class="workout-end-actions" aria-label="Finish or discard workout">
-        <form method="post" action="/sessions/{{ session.id }}/complete" class="finish-workout-form"
-            data-finish-form>
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <p class="finish-warning" data-finish-warning role="alert" hidden></p>
-            <button type="submit" class="primary finish-workout-button">Finish workout</button>
-            <button type="button" class="secondary" data-discard-draft hidden>Discard unsaved draft</button>
-        </form>
-        {% with delete_workout_label='Discard workout' %}{% include 'delete_workout.html' %}{% endwith %}
-        </section>
     </main>
     {% include 'app_footer.html' %}
 </body>

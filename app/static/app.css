@@ -647,6 +647,7 @@ input, textarea, [contenteditable="true"], .selectable { -webkit-user-select:tex
 .shell .workout-tools-grid > details { min-width:0; margin:0; padding:.5rem; border:1px solid var(--border); border-radius:.7rem; background:var(--panel); }
 .shell .workout-tools-grid > details > summary { display:flex; align-items:center; justify-content:center; min-height:3rem; margin:0; padding:.3rem; border:0; color:var(--ink); font-size:.78rem; font-weight:700; line-height:1.15; text-align:center; overflow-wrap:anywhere; }
 .workout-tools-grid > details[open] { grid-column:1/-1; }
+.workout-tools-grid > .workout-end-actions { grid-column:1/-1; margin:0; }
 .shell .empty-workout-state { margin:0 0 1.25rem; padding:1.25rem; border:1px dashed var(--border); border-radius:1rem; background:var(--panel); }
 .empty-workout-state h2 { margin:.25rem 0; }
 .empty-workout-state p:last-child { margin-bottom:0; }

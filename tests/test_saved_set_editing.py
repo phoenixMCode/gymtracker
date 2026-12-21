@@ -1,8 +1,29 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from app import main
 from app.database import connect, transaction
 from app.training import create_session, log_set, record_set_effort
+
+
+def test_live_workout_shows_finish_before_collapsible_newest_first_sets():
+    with TestClient(main.app) as client:
+        client.get('/workout')
+        with connect(main.settings.database_path) as db, transaction(db):
+            exercise = db.execute('SELECT id FROM exercises LIMIT 1').fetchone()['id']
+            session = create_session(db, name='Recent sets')
+            older, _ = log_set(db, session['id'], exercise, 5, 40, 'kg', 'order-first')
+            newer, _ = log_set(db, session['id'], exercise, 8, 50, 'kg', 'order-second')
+
+        page = client.get(f"/?session_id={session['id']}").text
+        finish_position = page.index('class="workout-end-actions"')
+        history_position = page.index('class="card workout-history" id="saved-sets" data-session-history>')
+        assert finish_position < history_position
+        assert 'data-session-history open' not in page
+        assert page.index(f'data-set-id="{newer["id"]}"') < page.index(f'data-set-id="{older["id"]}"')
+        css = (Path(__file__).resolve().parents[1] / 'app' / 'static' / 'app.css').read_text(encoding='utf-8')
+        assert '.workout-tools-grid > .workout-end-actions { grid-column:1/-1; margin:0; }' in css
 
 
 def test_edit_selected_set_preserves_other_sets_and_completed_history():

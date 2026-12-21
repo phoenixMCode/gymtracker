@@ -108,11 +108,12 @@
     }));
     const sets = Array.from(page.querySelectorAll('[data-set-list] [data-set-id]')).map(row => ({
       id: Number(row.dataset.setId),
+      set_order: Number(row.dataset.setOrder),
       exercise_id: row.dataset.exerciseId,
       set_kind: row.dataset.setKind,
       idempotency_key: row.dataset.idempotencyKey,
       element: row,
-    }));
+    })).sort((first, second) => first.set_order - second.set_order || first.id - second.id);
     const progressCopy = page.querySelector('[data-progress-copy]');
     const progressSummary = page.querySelector('[data-workout-progress-summary]');
     const progressSegments = Array.from(page.querySelectorAll('[data-progress-exercise]'));
@@ -400,6 +401,7 @@
       row.className = 'set-row';
       row.id = `set-${saved.id}`;
       row.dataset.setId = String(saved.id);
+      row.dataset.setOrder = String(saved.set_order);
       row.dataset.exerciseId = String(saved.exercise_id);
       row.dataset.setKind = saved.set_kind;
       row.dataset.idempotencyKey = saved.idempotency_key;
@@ -423,11 +425,12 @@
       Array.from(editorForm.elements.units.options).forEach(option => { option.defaultSelected = option.value === saved.units; });
       editorForm.elements.units.value = saved.units;
       row.append(name, description, metadata, editor, attachments);
-      page.querySelector('[data-set-list]').append(row);
+      page.querySelector('[data-set-list]').prepend(row);
       page.querySelector('.workout-no-sets')?.remove();
       setManagement.hidden = false;
       sets.push({
         id: saved.id,
+        set_order: saved.set_order,
         exercise_id: String(saved.exercise_id),
         set_kind: saved.set_kind,
         idempotency_key: saved.idempotency_key,

@@ -620,7 +620,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
         sets = database.execute(
             "SELECT s.*, e.display_name FROM performed_sets s "
             "JOIN exercises e ON e.id=s.exercise_id "
-            "WHERE s.session_id=? AND s.deleted_at IS NULL ORDER BY s.set_order",
+            "WHERE s.session_id=? AND s.deleted_at IS NULL ORDER BY s.set_order DESC,s.id DESC",
             (session_id,),
         ).fetchall()
         completed_exercise_ids = [row['exercise_id'] for row in database.execute(
