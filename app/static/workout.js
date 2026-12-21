@@ -1,6 +1,27 @@
 (() => {
   const boundWorkouts = new WeakSet();
+  const boundCardioManagers = new WeakSet();
   const storageAvailable = {value: true};
+
+  function initCardioManager() {
+    const manager = document.querySelector('[data-cardio-entry-manager]');
+    if (!manager || boundCardioManagers.has(manager)) return;
+    boundCardioManagers.add(manager);
+    const toggle = manager.querySelector('[data-cardio-edit-toggle]');
+    if (!toggle) return;
+    toggle.addEventListener('click', () => {
+      const editing = toggle.getAttribute('aria-pressed') !== 'true';
+      toggle.setAttribute('aria-pressed', String(editing));
+      toggle.textContent = editing ? 'Done editing' : 'Edit sessions';
+      manager.querySelectorAll('[data-cardio-view]').forEach(view => { view.hidden = editing; });
+      manager.querySelectorAll('[data-cardio-edit], [data-cardio-delete-form]').forEach(form => { form.hidden = !editing; });
+    });
+    manager.addEventListener('submit', event => {
+      if (event.target.matches('[data-cardio-delete-form]') && !window.confirm('Remove this cardio session?')) {
+        event.preventDefault();
+      }
+    });
+  }
 
   function repaintElapsed() {
     document.querySelectorAll('[data-elapsed-timer]').forEach(elapsed => {
@@ -41,6 +62,7 @@
   }
 
   function initWorkout() {
+    initCardioManager();
     syncElapsedClock();
     const page = document.querySelector('[data-workout-session-id]');
     if (!page) return;

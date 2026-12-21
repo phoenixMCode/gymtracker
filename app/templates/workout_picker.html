@@ -59,9 +59,29 @@
                 {% if cardio_minutes == 0 %}<p class="cardio-chart-empty">No cardio logged this week yet.</p>{% endif %}
                 {% for day in cardio_daily %}{% set bar_height = [day.minutes * 100 // cardio_goal, 100]|min %}<div class="cardio-day"><div class="cardio-day-track"><span style="height:{{ bar_height }}%"></span></div><strong>{{ day.minutes }}</strong><small aria-hidden="true">{{ day.date[8:] }}</small></div>{% endfor %}
             </div>
-            {% if cardio_entries %}<ul class="cardio-entry-list" aria-label="Cardio logged this week">
-                {% for entry in cardio_entries %}<li><time datetime="{{ entry.cardio_date }}">{{ entry.cardio_date[5:] }}</time><span>{{ entry.minutes }} min{% if entry.activity %} · {{ entry.activity }}{% endif %}</span></li>{% endfor %}
-            </ul>{% endif %}
+            {% if cardio_entries %}<details class="cardio-entry-manager" data-cardio-entry-manager>
+                <summary>Manage sessions <span>({{ cardio_entries|length }})</span></summary>
+                <div class="cardio-entry-tools"><button class="secondary" type="button" data-cardio-edit-toggle aria-pressed="false">Edit sessions</button></div>
+                <ul class="cardio-entry-list" aria-label="Cardio logged this week">
+                    {% for entry in cardio_entries %}<li>
+                        <div class="cardio-entry-view" data-cardio-view>
+                            <time datetime="{{ entry.cardio_date }}">{{ entry.cardio_date[5:] }}</time>
+                            <span>{{ entry.minutes }} min{% if entry.activity %} · {{ entry.activity }}{% endif %}</span>
+                        </div>
+                        <form method="post" action="/cardio/{{ entry.id }}/edit" class="cardio-entry-edit" data-cardio-edit hidden>
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <label>Minutes<input type="number" name="minutes" value="{{ entry.minutes }}" min="1" max="1440" required inputmode="numeric"></label>
+                            <label>Activity<input type="text" name="activity" value="{{ entry.activity }}" maxlength="80"></label>
+                            <label>Date<input type="date" name="cardio_date" value="{{ entry.cardio_date }}" max="{{ cardio_today }}" required></label>
+                            <button class="secondary" type="submit">Save</button>
+                        </form>
+                        <form method="post" action="/cardio/{{ entry.id }}/delete" class="cardio-entry-delete" data-cardio-delete-form hidden>
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button class="secondary" type="submit">Remove</button>
+                        </form>
+                    </li>{% endfor %}
+                </ul>
+            </details>{% endif %}
             <form method="post" action="/cardio" class="cardio-log-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <label>Minutes<input type="number" name="minutes" value="20" min="1" max="1440" required inputmode="numeric"></label>

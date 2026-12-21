@@ -688,6 +688,48 @@ def log_cardio(
     return RedirectResponse('/workout#cardio-tracker', status_code=303)
 
 
+@app.post('/cardio/{entry_id}/edit', response_class=RedirectResponse)
+def edit_cardio(
+    entry_id: int,
+    request: Request,
+    csrf_token_value: str = Form(alias='csrf_token'),
+    minutes: int = Form(),
+    cardio_date: str = Form(),
+    activity: str = Form(default=''),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    if not 1 <= minutes <= 1440:
+        raise HTTPException(status_code=422, detail='Enter cardio minutes between 1 and 1440')
+    try:
+        selected_day = date.fromisoformat(cardio_date)
+    except ValueError:
+        raise HTTPException(status_code=422, detail='Choose a valid cardio date') from None
+    if selected_day > local_today():
+        raise HTTPException(status_code=422, detail='Cardio date cannot be in the future')
+    with connect(settings.database_target) as database, transaction(database):
+        updated = database.execute(
+            'UPDATE cardio_entries SET cardio_date=?,minutes=?,activity=? WHERE id=?',
+            (selected_day.isoformat(), minutes, activity.strip()[:80], entry_id),
+        )
+        if not updated.rowcount:
+            raise HTTPException(status_code=404, detail='Cardio entry not found')
+    return RedirectResponse('/workout#cardio-tracker', status_code=303)
+
+
+@app.post('/cardio/{entry_id}/delete', response_class=RedirectResponse)
+def delete_cardio(
+    entry_id: int,
+    request: Request,
+    csrf_token_value: str = Form(alias='csrf_token'),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_target) as database, transaction(database):
+        deleted = database.execute('DELETE FROM cardio_entries WHERE id=?', (entry_id,))
+        if not deleted.rowcount:
+            raise HTTPException(status_code=404, detail='Cardio entry not found')
+    return RedirectResponse('/workout#cardio-tracker', status_code=303)
+
+
 @app.post('/workouts/start', response_class=RedirectResponse)
 def start_workout(
     request: Request,

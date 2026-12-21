@@ -482,3 +482,37 @@ def test_cardio_chart_uses_full_card_width_and_compact_day_numbers():
     assert '.cardio-week-chart { grid-column:1/-1; width:100%; min-width:0; grid-template-columns:repeat(7,minmax(0,1fr)); }' in css
     assert '<small aria-hidden="true">{{ day.date[8:] }}</small>' in template
     assert 'aria-label="Cardio minutes by day this week:' in template
+
+
+def test_cardio_sessions_are_collapsed_editable_and_removable(monkeypatch):
+    today = date(2026, 12, 17)
+    monkeypatch.setattr(main, 'local_today', lambda: today)
+    with TestClient(main.app) as client:
+        client.get('/workout')
+        token = client.cookies['csrf_token']
+        logged = client.post('/cardio', data={
+            'csrf_token': token, 'minutes': 25, 'cardio_date': today.isoformat(), 'activity': 'Walk',
+        }, follow_redirects=False)
+        assert logged.status_code == 303
+        page = client.get('/workout').text
+        assert '<details class="cardio-entry-manager" data-cardio-entry-manager>' in page
+        assert 'Manage sessions <span>(1)</span>' in page
+        assert 'data-cardio-edit-toggle aria-pressed="false">Edit sessions' in page
+        assert 'class="cardio-entry-edit" data-cardio-edit hidden' in page
+        assert 'action="/cardio/' in page and '/edit"' in page
+        assert '/delete" class="cardio-entry-delete"' in page
+
+        with connect(main.settings.database_path) as db:
+            entry_id = db.execute('SELECT id FROM cardio_entries').fetchone()['id']
+        assert client.post(f'/cardio/{entry_id}/edit', data={
+            'csrf_token': token, 'minutes': 35, 'cardio_date': today.isoformat(), 'activity': 'Bike',
+        }, follow_redirects=False).status_code == 303
+        updated = client.get('/workout').text
+        assert '35 min · Bike' in updated
+        assert '35 / 140 min' in updated
+        assert client.post(f'/cardio/{entry_id}/edit', data={
+            'csrf_token': token, 'minutes': 0, 'cardio_date': today.isoformat(), 'activity': 'Bike',
+        }).status_code == 422
+        assert client.post(f'/cardio/{entry_id}/delete', data={'csrf_token': 'bad'}).status_code == 403
+        assert client.post(f'/cardio/{entry_id}/delete', data={'csrf_token': token}, follow_redirects=False).status_code == 303
+        assert 'Manage sessions' not in client.get('/workout').text
