@@ -1,4 +1,6 @@
+import json
 from datetime import date, timedelta
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -100,3 +102,15 @@ def test_base_art_grayscale_filter_supports_webkit():
 
     assert '-webkit-filter: grayscale(100%)' in css
     assert 'filter: grayscale(100%)' in css
+
+
+def test_front_trap_overlay_is_lowered_without_changing_base_art():
+    root = Path(__file__).resolve().parents[1] / 'app' / 'static'
+    overlay = (root.parent / 'templates' / 'muscle-overlay-front.html').read_text(encoding='utf-8')
+    regions = json.loads((root / 'muscle-regions.json').read_text(encoding='utf-8'))
+    lowered = 'M177 75 Q170 79 158 85 Q174 85 190 89 Q188 85 186 80 Q182 79 177 75Z'
+
+    assert overlay.count(f'd="{lowered}"') == 2
+    assert regions['front']['paths']['traps'] == lowered
+    assert [region['d'] for region in regions['front']['regions']['traps']] == [lowered, lowered]
+    assert regions['back']['paths']['traps'] == 'M511 61 L515 78 Q513 87 514 99 L513 136 Q512 147 513 155 Q507 152 499 138 Q490 125 485 103 Q482 90 469 87 L474 84 Q489 78 500 71 Q505 67 506 62Z'
