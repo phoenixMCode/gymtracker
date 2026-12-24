@@ -342,3 +342,8 @@
 - Validation: JavaScript syntax passed; 18 JavaScript tests passed; template/static references and `git diff --check` passed. Python test execution is blocked locally by Windows Application Control after uv created the environment; iPhone visual and real-account/production checks remain pending. Not merged or deployed.
 - Separate cleanup: removed duplicate loading-veil/plate and muscle-recency CSS declarations, duplicate plate keyframes and the redundant reduced-motion subset. `app.css` shrank by 1,065 normalized bytes (86,527 to 85,462); no asset or dependency was removed. Responsive rules remain scoped. Final JS tests and Python checks are still pending after this cleanup; Python remains blocked here.
 - A final wheel-build attempt also failed because Windows Application Control blocked uv while inspecting the local Python executable (OS error 4551). Wheel contents remain unverified.
+
+### 2026-12-23 - Organization verification follow-up
+- Preserved the original worktree and copied the two organization/cleanup commits to a dedicated CI branch, excluding the private checkpoint.
+- Fixed stale module imports in the PostgreSQL adapter and relocated tests; included nested anatomy templates in package data. Added a CI wheel archive check for every template/static asset.
+- Python on the other laptop ran the isolated SQLite suite: 153 passed, 6 PostgreSQL tests skipped; compileall and git diff --check passed. GitHub Actions with disposable PostgreSQL is required for full tenancy validation. No real data touched.

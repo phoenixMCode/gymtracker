@@ -4,7 +4,8 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app import auth, main
+from app import main
+from app.accounts import auth
 from app.accounts.config import get_settings, validate_configuration
 
 

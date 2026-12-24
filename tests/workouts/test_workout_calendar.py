@@ -3,7 +3,8 @@ from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
 
-from app import main, workout_calendar
+from app import main
+from app.workouts import calendar as workout_calendar
 from app.programs.baseline import install_baseline
 from app.database.connection import connect, migrate, transaction
 from app.database.schema import MIGRATIONS

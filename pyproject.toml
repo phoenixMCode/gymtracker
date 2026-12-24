@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 include = ["app*"]
 
 [tool.setuptools.package-data]
-app = ["templates/*/*.html", "static/*.css", "static/*.js", "static/*.png", "static/*.md", "static/*.txt", "static/*.json", "static/*.svg", "static/*.webp", "static/*.webmanifest", "static/anatomy/*/*"]
+app = ["templates/*/*.html", "templates/*/*/*.html", "static/*.css", "static/*.js", "static/*.png", "static/*.md", "static/*.txt", "static/*.json", "static/*.svg", "static/*.webp", "static/*.webmanifest", "static/anatomy/*/*"]
 
 [project]
 name = "gymserver"
