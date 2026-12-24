@@ -26,7 +26,7 @@ def test_chat_message_schema_migration_4():
 def test_chat_rejects_empty_ollama_response(monkeypatch):
     def empty_chat(*args, **kwargs):
         raise ValueError("Ollama returned an empty response")
-    monkeypatch.setattr("app.ollama.chat", empty_chat)
+    monkeypatch.setattr("app.integrations.ollama.chat", empty_chat)
     try:
         empty_chat("http://127.0.0.1:11434", "gym-coach:1", "question", {})
     except ValueError as error:
@@ -45,7 +45,7 @@ def test_chat_payload_is_bounded(monkeypatch):
         captured["timeout"] = timeout
         captured["body"] = json
         return Response()
-    monkeypatch.setattr("app.ollama.httpx.post", fake_post)
+    monkeypatch.setattr("app.integrations.ollama.httpx.post", fake_post)
     answer = chat("http://127.0.0.1:11434", "gym-coach:1", "What next?", {"recent_sets": []})
     assert answer.startswith("Keep")
     assert captured["timeout"] == 20

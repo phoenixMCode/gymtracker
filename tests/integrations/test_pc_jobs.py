@@ -89,7 +89,7 @@ def test_cloud_chat_never_calls_local_ollama(monkeypatch):
 def test_pc_worker_only_sends_inference_result(monkeypatch):
     import httpx
 
-    from app import pc_worker
+    from app.integrations import pc_worker
     def local_tags(url, **kwargs):
         assert url == 'http://127.0.0.1:11434/api/tags'
         return httpx.Response(200, json={'models':[{'name':'gym-coach:1'}]}, request=httpx.Request('GET', url))
