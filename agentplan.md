@@ -1,5 +1,17 @@
 # Workout Tracker polish
 
+## Simple private accounts (2026-12-23)
+- Scope: fewer than five users, manually created accounts/password changes in Supabase; separate private trackers. No public signup, invitation email service, coach access to other users, or reset UI.
+- [x] Add explicit `ADDITIONAL_USER_IDS` allowlist alongside the unchanged owner UUID.
+- [x] Preserve owner history in `gymtracker`; provision independent schemas, restricted runtime roles, RLS, and default programs for added accounts.
+- [x] Bind request database access to verified Supabase identity and reset role/schema on pool return. Bind stored schema ownership to prevent accidental reassignment.
+- [x] Scope drafts and invalidate retained browser content when accounts change. Keep PC video/coaching routes owner-only.
+- [x] Document manual onboarding/removal in `docs/private-users.md`.
+- [x] Final verification: 156 Python tests passed with disposable PostgreSQL 17 (no skips), 18 JavaScript tests passed; syntax and diff checks clean. Results recorded in WORK.md.
+- [ ] Deploy to the currently active host; keep public signup disabled. Add real user UUIDs only after the owner creates their accounts. Never change `OWNER_USER_ID` to onboard someone.
+- [ ] Verify two real accounts on the deployed app and shared-device Safari switching. Never run disposable-database tests against Supabase production.
+
+
 ## Mobile screenshots and reliability overhaul (2026-12-17) - implementation complete; device checks pending
 - [x] Restore volumetric muscle diagrams: diagnosed missing artwork/colors and front/back switching; inspect all related assets, route markup, and interaction code.
 - [x] Fix Progress training stats, which currently show "Training stats cannot be loaded. Reopen Progress to try again"; make retry/reopening actually recover and identify the root cause.
@@ -165,3 +177,21 @@
 - [x] Push `a28fb4e` to `main`; Render auto-deployed it live, `/health` returned 200, and live login headers confirmed CSP/HSTS/frame protection.
 - [x] Increment the footer to 3.1 for the final plan-tracking deployment.
 - [x] Push the synchronized plan/version update; Render auto-deployment and live health are verified after push.
+# 2026-12-23 - Private account branch organization
+- [x] Group Python code by accounts, workouts, programs, analytics, database and integrations.
+- [x] Group templates, tests, and male/female anatomy assets, region metadata, overlays and female license by responsibility.
+- [x] Update imports, static/template references, package data and recursive JavaScript CI test discovery; retain old anatomy static URL compatibility.
+- [x] Add repository structure and code audit guides; document no unreferenced asset/dependency deletion.
+- [x] JavaScript syntax checks, all 18 JavaScript tests, template/static reference audit and `git diff --check` pass.
+- [x] Consolidate duplicate loading/muscle CSS and reduced-motion rules in a separate cleanup change; remove 1,065 normalized CSS bytes.
+- [x] Fix stale module imports found in the update-readiness review and verify local import targets.
+- [ ] Re-run Python tests, Python syntax/lint and wheel inspection; local Python execution is blocked by Windows Application Control.
+- [ ] iPhone 14 visual test, real-account/Safari isolation test, production database permission/backup verification and release remain separate pending work. No merge or deployment.
+# First-login split builder
+- [x] Prompt first-login users with an optional split name and one workout day per line.
+- [x] Preserve the current/starter split when blank; atomically save preferences and activate a custom split when supplied.
+- [x] Keep existing split rows and day definitions. Add focused synthetic regression coverage.
+- [ ] Run the Python preference tests and full suite in an environment where Python is permitted; verify mobile onboarding layout.
+- [x] Add the user-targeted first-login preset by verified email with a female diagram default, five workout labels, two rest slots and editable fields.
+- [x] Validate the preset through synthetic matching/render/save coverage; 18/18 JavaScript tests, JavaScript syntax and `git diff --check` passed.
+- [ ] Configure the private deployment values and confirm the account is allowlisted; deploy only after Python tests, mobile onboarding, production backup and permission checks are resolved.

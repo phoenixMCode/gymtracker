@@ -1,0 +1,33 @@
+{% extends 'shared/layout.html' %}
+{% block content %}
+<header class="page-header overview-page-header"><h1>Overview</h1></header>
+<section class="card muscle-recency" data-region-axes="{{ muscle_region_axes|tojson|forceescape }}" aria-labelledby="muscle-recency-title" aria-busy="true">
+    <header class="muscle-recency-header"><h2 id="muscle-recency-title">Muscle recency</h2></header>
+    <div class="muscle-recency-figures">
+        <figure class="muscle-recency-view" data-muscle-figure="front" data-active="true" aria-label="Front muscle map">
+            <div class="muscle-recency-art"><div class="muscle-recency-stage">
+                {% if diagram_model == 'female' %}
+                {% include 'anatomy/female/front.html' %}
+                {% else %}
+                <img class="muscle-base-art" src="/static/anatomy/male/front.webp?v={{ asset_version }}" alt="" fetchpriority="high" decoding="async">
+                {% include 'anatomy/male/front-overlay.html' %}
+                {% endif %}
+            </div></div>
+        </figure>
+        <figure class="muscle-recency-view" data-muscle-figure="back" data-active="false" aria-label="Back muscle map" aria-hidden="true" inert>
+            <div class="muscle-recency-art"><div class="muscle-recency-stage">
+                {% if diagram_model == 'female' %}
+                {% include 'anatomy/female/back.html' %}
+                {% else %}
+                <img class="muscle-base-art" src="/static/anatomy/male/back.webp?v={{ asset_version }}" alt="" decoding="async" fetchpriority="low">
+                {% include 'anatomy/male/back-overlay.html' %}
+                {% endif %}
+            </div></div>
+        </figure>
+    </div>
+    <div class="muscle-recency-detail" data-muscle-detail aria-live="polite" aria-atomic="true"></div>
+</section>
+<section id="overview-heavy-content" class="overview-heavy" aria-busy="true" aria-live="polite">
+    <p class="muted overview-loading">Loading training details…</p>
+</section>
+{% endblock %}

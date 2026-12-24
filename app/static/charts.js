@@ -146,7 +146,7 @@ const boundMuscleRegions = new WeakSet();
 
 function initMuscleRecency() {
   const regionGroups = {
-    traps:'Trapezius', front_delts:'Front delts', chest:'Chest', serratus:'Serratus anterior',
+    traps:'Trapezius', front_delts:'Front delts', side_delts:'Side delts', chest:'Chest', serratus:'Serratus anterior',
     biceps:'Biceps', forearms:'Forearms', abs:'Abdominals', obliques:'Obliques',
     adductors:'Adductors', quads:'Quadriceps', calves:'Calves', rear_delts:'Rear delts',
     upper_back:'Rhomboids', triceps:'Triceps', lats:'Lats', lower_back:'Spinal erectors',
@@ -260,7 +260,8 @@ function initMuscleRecency() {
       section.setAttribute('aria-busy', 'true');
       return;
     }
-    if (section.dataset.recencyApplied === section.dataset.muscleRecency) return;
+    // Retained HTML carries data-recency-applied but loses its JS properties.
+    // Reapply both colors and click-detail data after restoring a cached page.
     try {
       const recency = JSON.parse(section.dataset.muscleRecency);
       section._muscleRecency = recency;

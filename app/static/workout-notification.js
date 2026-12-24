@@ -9,10 +9,11 @@
   const button = document.getElementById('workout-notification-toggle');
   const status = document.getElementById('workout-notification-status');
   const select = document.querySelector('[data-set-form] [name=exercise_id]');
-  const key = 'workout-notifications-enabled';
+  const account = window.workoutAccount || 'local';
+  const key = account === 'local' ? 'workout-notifications-enabled' : `workout-notifications-enabled-${account}`;
   let enabled = false;
   let registration;
-  const sentKey = `workout-notification-sent-${panel.dataset.sessionId}`;
+  const sentKey = account === 'local' ? `workout-notification-sent-${panel.dataset.sessionId}` : `workout-notification-sent-${account}-${panel.dataset.sessionId}`;
   try { enabled = localStorage.getItem(key) === 'true'; } catch (_) {}
   if (!window.isSecureContext || !('serviceWorker' in navigator) || !('Notification' in window)) {
     button.disabled = true;
