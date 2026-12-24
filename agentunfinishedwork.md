@@ -31,6 +31,11 @@ Continue `codex/private-users-and-diagram-preferences`: complete and verify the 
 - Deployment startup also creates/binds an `account_owner` row and changes database permissions/RLS through `secure_tenant()`. These are production database changes and require the documented database role privileges. The live schema version, grants, backup and host branch auto-deploy settings were not inspected.
 - A branch push by itself does not execute application startup; GitHub Actions run tests. A hosting provider may create branch previews, and its project settings are not in the checkout.
 
+## First-login split builder
+- Added an optional split name and one-workout-day-per-line builder to onboarding. Blank fields preserve the current/starter split; valid custom input creates a new active split in the same transaction as first-login preferences.
+- Existing split rows and day definitions remain stored when a custom split is activated. Rest days and exercise assignment continue through Program.
+- Added regression coverage for blank-builder preservation, custom split activation and invalid partial input. Python execution remains blocked here, so these tests still need a permitted run.
+
 ## Remaining work
 - Run Python tests, Python compile/lint and wheel-content checks in an environment where Python can start; these import corrections have not yet been runtime-tested.
 - No unused assets, functions or dependencies were confirmed for deletion; the audit explains retained runtime/source files.

@@ -7,6 +7,14 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="onboarding" value="true">
         {% include 'accounts/preference_fields.html' %}
+        <fieldset class="onboarding-split-builder">
+            <legend>Build your workout split</legend>
+            <p class="muted">Optional. Leave these blank to keep your current or starter split. Enter a name and one workout day per line to make a new active split. You can add rest days and assign exercises from Program afterward.</p>
+            <label for="onboarding-split-name">Split name</label>
+            <input id="onboarding-split-name" name="split_name" maxlength="120" placeholder="e.g. Upper / lower">
+            <label for="onboarding-split-days">Workout days, one per line</label>
+            <textarea id="onboarding-split-days" name="split_days" rows="5" maxlength="1000" placeholder="Upper A&#10;Lower A&#10;Upper B&#10;Lower B"></textarea>
+        </fieldset>
         <button type="submit" class="primary">Save &amp; start training</button>
     </form>
 </section>

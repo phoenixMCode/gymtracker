@@ -9,9 +9,13 @@ def load(target):
 
 
 def save(target, diagram_model, display_units):
+    with connect(target) as database, transaction(database):
+        save_in_transaction(database, diagram_model, display_units)
+
+
+def save_in_transaction(database, diagram_model, display_units):
     if diagram_model not in {'male', 'female'} or display_units not in {'lb', 'kg'}:
         raise ValueError('Choose a diagram style and pounds or kilograms')
-    with connect(target) as database, transaction(database):
-        database.execute('INSERT INTO account_preferences(singleton,diagram_model,display_units) VALUES(1,?,?) '
-                         'ON CONFLICT(singleton) DO UPDATE SET diagram_model=excluded.diagram_model,display_units=excluded.display_units',
-                         (diagram_model, display_units))
+    database.execute('INSERT INTO account_preferences(singleton,diagram_model,display_units) VALUES(1,?,?) '
+                     'ON CONFLICT(singleton) DO UPDATE SET diagram_model=excluded.diagram_model,display_units=excluded.display_units',
+                     (diagram_model, display_units))

@@ -10,7 +10,7 @@ After deploying the multi-user implementation:
 2. Copy the new user's **User UID**. In the app hosting service's environment variables, add it to `ADDITIONAL_USER_IDS`. Use commas between UUIDs, for example `second-user-uuid,third-user-uuid`. These are user IDs, not email addresses. Leave `OWNER_USER_ID` unchanged.
 3. Save the environment change and redeploy/restart the app. Startup creates the new private tracker. Give the person the existing app URL and their credentials privately.
 
-There can be five accounts total, including the owner. Creating a Supabase account alone does not grant app access. New accounts start with the default program and no workouts, weight entries, goals, or imported history from the owner.
+There can be five accounts total, including the owner. Creating a Supabase account alone does not grant app access. New accounts start with the default program and no workouts, weight entries, goals, or imported history from the owner. At first login, the person can optionally name a split and enter one workout day per line; leaving the builder blank keeps the starter split. Rest days and exercise assignments can be added later in Program.
 
 ## Password changes and removal
 

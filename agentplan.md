@@ -187,3 +187,8 @@
 - [x] Fix stale module imports found in the update-readiness review and verify local import targets.
 - [ ] Re-run Python tests, Python syntax/lint and wheel inspection; local Python execution is blocked by Windows Application Control.
 - [ ] iPhone 14 visual test, real-account/Safari isolation test, production database permission/backup verification and release remain separate pending work. No merge or deployment.
+# First-login split builder
+- [x] Prompt first-login users with an optional split name and one workout day per line.
+- [x] Preserve the current/starter split when blank; atomically save preferences and activate a custom split when supplied.
+- [x] Keep existing split rows and day definitions. Add focused synthetic regression coverage.
+- [ ] Run the Python preference tests and full suite in an environment where Python is permitted; verify mobile onboarding layout.

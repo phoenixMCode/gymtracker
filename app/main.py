@@ -436,6 +436,8 @@ def save_account_preferences(
     display_units: str = Form(),
     diagram_model: str | None = Form(default=None),
     onboarding: bool = Form(default=False),
+    split_name: str = Form(default=''),
+    split_days: str = Form(default=''),
 ) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     if display_units not in {'lb', 'kg'}:
@@ -445,8 +447,18 @@ def save_account_preferences(
         if onboarding:
             raise HTTPException(status_code=422, detail='Choose a diagram style')
         diagram_model = saved['diagram_model'] if saved else 'male'
+    day_names = [line.strip() for line in split_days.splitlines() if line.strip()]
+    split_name = split_name.strip()
+    if onboarding and (split_name or day_names):
+        if not split_name or not day_names or len(split_name) > 120 or len(day_names) > 28 or any(len(day) > 120 for day in day_names):
+            raise HTTPException(status_code=422, detail='Enter a split name and 1 to 28 workout day names (up to 120 characters each)')
     try:
-        preferences.save(settings.database_target, diagram_model, display_units)
+        if onboarding and day_names:
+            with connect(settings.database_target) as database, transaction(database):
+                preferences.save_in_transaction(database, diagram_model, display_units)
+                create_split(database, split_name, day_names)
+        else:
+            preferences.save(settings.database_target, diagram_model, display_units)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     response = RedirectResponse('/overview' if onboarding else '/account?units_saved=1', status_code=303)
