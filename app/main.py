@@ -28,8 +28,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, StrictBool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.concurrency import run_in_threadpool
 
-from app import auth, pc_jobs
+from app import auth, pc_jobs, tenancy, preferences
 from app.analytics import (
     METRICS,
     exercise_chart,
@@ -150,11 +151,14 @@ async def lifespan(application: FastAPI):
         settings.media_path.mkdir(parents=True, exist_ok=True)
     with connection_pool(settings.database_target):
         async with auth.http_client():
-            with connect(settings.database_target) as database:
-                migrate(database, MIGRATIONS)
-                with transaction(database):
-                    if not database.execute("SELECT 1 FROM split_templates LIMIT 1").fetchone():
-                        install_baseline(database)
+            if settings.cloud_mode:
+                tenancy.initialize(settings)
+            else:
+                with connect(settings.database_target) as database:
+                    migrate(database, MIGRATIONS)
+                    with transaction(database):
+                        if not database.execute("SELECT 1 FROM split_templates LIMIT 1").fetchone():
+                            install_baseline(database)
             yield
 
 
@@ -167,6 +171,11 @@ app.add_middleware(
 
 @app.middleware("http")
 async def restrict_clients(request: Request, call_next):
+    with tenancy.scope(tenancy.DENIED if settings.cloud_mode else None):
+        return await dispatch_private_request(request, call_next)
+
+
+async def dispatch_private_request(request: Request, call_next):
     session = None
     request.state.cloud_mode = settings.cloud_mode
     if settings.cloud_mode:
@@ -179,6 +188,7 @@ async def restrict_clients(request: Request, call_next):
             expected = 'Bearer ' + settings.worker_token
             if not settings.worker_token or not secrets.compare_digest(request.headers.get('authorization', ''), expected):
                 return PlainTextResponse('Unauthorized worker', status_code=401)
+            tenancy.current.set(tenancy.tenant_for(settings, settings.owner_user_id))
         elif not public:
             try:
                 auth_started = perf_counter()
@@ -194,6 +204,15 @@ async def restrict_clients(request: Request, call_next):
                     auth.clear_session(response)
                 response.headers['Cache-Control'] = 'no-store'
                 return response
+            tenancy.current.set(tenancy.tenant_for(settings, request.state.user_id))
+            request.state.preferences = await run_in_threadpool(preferences.load, settings.database_target)
+            if not request.state.preferences and request.url.path not in {'/onboarding', '/account', '/account/preferences', '/logout'}:
+                response = RedirectResponse('/onboarding', status_code=303)
+                if session:
+                    auth.set_session(response, session)
+                return response
+            if request.state.user_id != settings.owner_user_id and request.url.path.startswith(('/coaching', '/videos')):
+                return PlainTextResponse('PC coaching and videos are available only to the PC owner.', status_code=403)
         if request.url.path == '/videos' and request.method == 'GET':
             response = templates.TemplateResponse(request, 'cloud_videos.html', {
                 'page_title': 'Videos on your PC', 'pc_dashboard_url': settings.pc_dashboard_url})
@@ -208,6 +227,12 @@ async def restrict_clients(request: Request, call_next):
         if request.client is None or request.client.host not in allowed:
             return PlainTextResponse("Forbidden", status_code=403)
     response = await call_next(request)
+    saved_preferences = getattr(request.state, 'preferences', None)
+    if saved_preferences and request.url.path != '/logout' and request.method == 'GET' and request.cookies.get('display_units') != saved_preferences['display_units']:
+        response.set_cookie('display_units', saved_preferences['display_units'], max_age=60 * 60 * 24 * 365,
+                            path='/', secure=settings.cloud_mode, httponly=False, samesite='lax')
+    if settings.cloud_mode and getattr(request.state, 'user_id', None):
+        response.headers['X-Account-ID'] = request.state.user_id
     if session and request.url.path != '/logout':
         auth.set_session(response, session)
     if request.url.path.startswith('/static/'):
@@ -303,6 +328,9 @@ templates.env.globals['app_version'] = APP_VERSION
 
 
 def preferred_display_units(request: Request) -> str:
+    saved = getattr(request.state, 'preferences', None)
+    if saved:
+        return saved['display_units']
     value = request.cookies.get('display_units', 'lb')
     return value if value in {'lb', 'kg'} else 'lb'
 
@@ -356,7 +384,7 @@ async def login(request: Request, email: str = Form(), password: str = Form(), c
     validate_csrf(request, csrf_token_value)
     session = await auth.auth_request(settings, 'POST', 'token?grant_type=password',
                                       payload={'email': email, 'password': password})
-    if not session or not auth.is_owner(settings, session.get('user')):
+    if not session or not auth.is_allowed(settings, session.get('user')):
         return templates.TemplateResponse(request, 'login.html', {
             'csrf_token': csrf_token_value, 'error': 'Unable to sign in with this account.'}, status_code=401)
     response = RedirectResponse('/', status_code=303)
@@ -368,12 +396,14 @@ async def login(request: Request, email: str = Form(), password: str = Form(), c
 @app.get('/account', response_class=HTMLResponse)
 def account(request: Request):
     token = csrf_token(request)
+    saved = getattr(request.state, 'preferences', None) or preferences.load(settings.database_target)
     response = templates.TemplateResponse(request, 'account.html', {
         'csrf_token': token,
         'account_email': getattr(request.state, 'account_email', None),
         'cloud_mode': settings.cloud_mode,
         'timezone': timezone_name(),
-        'display_units': preferred_display_units(request),
+        'display_units': saved['display_units'] if saved else preferred_display_units(request),
+        'diagram_model': saved['diagram_model'] if saved else 'male',
         'units_saved': request.query_params.get('units_saved') == '1',
     })
     if not request.cookies.get('csrf_token'):
@@ -386,15 +416,39 @@ def save_account_preferences(
     request: Request,
     csrf_token_value: str = Form(alias='csrf_token'),
     display_units: str = Form(),
+    diagram_model: str | None = Form(default=None),
+    onboarding: bool = Form(default=False),
 ) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     if display_units not in {'lb', 'kg'}:
         raise HTTPException(status_code=422, detail='Choose pounds or kilograms')
-    response = RedirectResponse('/account?units_saved=1', status_code=303)
+    saved = getattr(request.state, 'preferences', None) or preferences.load(settings.database_target)
+    if diagram_model is None:
+        if onboarding:
+            raise HTTPException(status_code=422, detail='Choose a diagram style')
+        diagram_model = saved['diagram_model'] if saved else 'male'
+    try:
+        preferences.save(settings.database_target, diagram_model, display_units)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    response = RedirectResponse('/overview' if onboarding else '/account?units_saved=1', status_code=303)
     response.set_cookie(
         'display_units', display_units, max_age=60 * 60 * 24 * 365,
         path='/', secure=settings.cloud_mode, httponly=False, samesite='lax',
     )
+    return response
+
+
+@app.get('/onboarding', response_class=HTMLResponse)
+def onboarding_page(request: Request):
+    saved = getattr(request.state, 'preferences', None) or preferences.load(settings.database_target)
+    if saved:
+        return RedirectResponse('/overview', status_code=303)
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, 'onboarding.html', {
+        'page_title': 'Welcome', 'csrf_token': token, 'diagram_model': None, 'display_units': 'lb',
+    })
+    response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
     return response
 
 
@@ -406,6 +460,7 @@ async def logout(request: Request, csrf_token_value: str = Form(alias='csrf_toke
     response = RedirectResponse('/login', status_code=303)
     auth.clear_session(response)
     response.delete_cookie('csrf_token')
+    response.headers['Clear-Site-Data'] = '"cache", "storage"'
     return response
 
 
@@ -1565,9 +1620,12 @@ def export_workout_history(request: Request):
 @app.get("/overview", response_class=HTMLResponse)
 def overview(request: Request) -> HTMLResponse:
     token = csrf_token(request)
+    saved = getattr(request.state, 'preferences', None) or preferences.load(settings.database_target)
+    diagram_model = saved['diagram_model'] if saved else 'male'
     response = templates.TemplateResponse(request, "overview.html", {
         "page_title": "Overview",
-        "muscle_region_axes": MUSCLE_REGION_AXES,
+        "muscle_region_axes": {'front': 180, 'back': 180} if diagram_model == 'female' else MUSCLE_REGION_AXES,
+        "diagram_model": diagram_model,
         "csrf_token": token,
     })
     if not request.cookies.get("csrf_token"):

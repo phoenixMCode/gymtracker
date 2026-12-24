@@ -1,9 +1,10 @@
-"""Server-only Supabase Auth. Access is restricted to one configured user UUID."""
+"""Server-only Supabase Auth for explicitly enabled private accounts."""
 import secrets
 from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import HTTPException
+from app.tenancy import allowed_ids
 
 ACCESS = '__Host-gym_access'
 REFRESH = '__Host-gym_refresh'
@@ -47,22 +48,28 @@ def is_owner(settings, user):
     return isinstance(user, dict) and user.get('id') == settings.owner_user_id
 
 
+def is_allowed(settings, user):
+    return isinstance(user, dict) and bool(user.get('id')) and user['id'] in allowed_ids(settings)
+
+
 async def authenticate(settings, request):
     access = request.cookies.get(ACCESS)
     if access:
         user = await auth_request(settings, 'GET', 'user', token=access)
         if user is not None:
-            owner = is_owner(settings, user)
-            if owner and getattr(request, 'state', None) is not None:
+            allowed = is_allowed(settings, user)
+            if allowed and getattr(request, 'state', None) is not None:
                 request.state.account_email = user.get('email')
-            return owner, None
+                request.state.user_id = user['id']
+            return allowed, None
     refresh = request.cookies.get(REFRESH)
     if refresh:
         session = await auth_request(settings, 'POST', 'token?grant_type=refresh_token',
                                      payload={'refresh_token': refresh})
-        if session and is_owner(settings, session.get('user')):
+        if session and is_allowed(settings, session.get('user')):
             if getattr(request, 'state', None) is not None:
                 request.state.account_email = session['user'].get('email')
+                request.state.user_id = session['user']['id']
             return True, session
     return False, None
 

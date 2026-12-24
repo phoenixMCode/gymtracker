@@ -16,3 +16,6 @@ def isolated_application_data(tmp_path, monkeypatch):
     monkeypatch.setattr(main,'settings',replace(main.settings,database_path=database,media_path=media,database_url="",cloud_mode=False))
     with connect(database) as db:
         migrate(db,MIGRATIONS)
+        # Most workflow tests represent an established account. Onboarding tests
+        # explicitly remove this record to exercise a newly created tracker.
+        db.execute("INSERT INTO account_preferences(singleton,diagram_model,display_units) VALUES(1,'male','lb')")

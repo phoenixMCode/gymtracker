@@ -30,7 +30,7 @@ def test_vercel_preview_uses_generated_https_origin_when_app_url_is_unset(monkey
     configured = replace(main.settings, cloud_mode=True,
         database_url='postgresql://example/db?sslmode=require',
         supabase_url='https://example.supabase.co', supabase_key='publishable',
-        owner_user_id='owner', app_url=get_settings().app_url)
+        owner_user_id='11111111-1111-4111-8111-111111111111', app_url=get_settings().app_url)
     validate_configuration(configured)
     with pytest.raises(ValueError, match='sslmode'):
         validate_configuration(replace(configured, database_url='postgresql://example/db'))

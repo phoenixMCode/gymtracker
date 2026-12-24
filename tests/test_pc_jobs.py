@@ -51,7 +51,8 @@ def test_invalid_proposal_result_cannot_write():
 def test_worker_auth_and_cloud_video_restrictions(monkeypatch):
     monkeypatch.setattr(main, 'settings', replace(main.settings, cloud_mode=True,
         worker_token='x'*40, app_url='https://testserver', owner_user_id='owner'))
-    async def owner(*args):
+    async def owner(settings, request):
+        request.state.user_id = settings.owner_user_id
         return True, None
     monkeypatch.setattr(auth, 'authenticate', owner)
     client = TestClient(main.app, base_url='https://testserver')
@@ -65,8 +66,9 @@ def test_worker_auth_and_cloud_video_restrictions(monkeypatch):
 
 
 def test_cloud_chat_never_calls_local_ollama(monkeypatch):
-    monkeypatch.setattr(main, 'settings', replace(main.settings, cloud_mode=True, app_url='https://testserver'))
-    async def owner(*args):
+    monkeypatch.setattr(main, 'settings', replace(main.settings, cloud_mode=True, app_url='https://testserver', owner_user_id='owner'))
+    async def owner(settings, request):
+        request.state.user_id = settings.owner_user_id
         return True, None
     monkeypatch.setattr(auth, 'authenticate', owner)
     def forbidden(*args):

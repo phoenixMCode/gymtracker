@@ -80,7 +80,8 @@
     }
 
     const sessionId = page.dataset.workoutSessionId;
-    const storageKey = `workout-state-${sessionId}`;
+    const account = window.workoutAccount || 'local';
+    const storageKey = account === 'local' ? `workout-state-${sessionId}` : `workout-state-${account}-${sessionId}`;
     const form = page.querySelector('[data-set-form]');
     if (!form) return;
     const reps = form.elements.reps;

@@ -1,5 +1,17 @@
 # Workout Tracker polish
 
+## Simple private accounts (2026-12-23)
+- Scope: fewer than five users, manually created accounts/password changes in Supabase; separate private trackers. No public signup, invitation email service, coach access to other users, or reset UI.
+- [x] Add explicit `ADDITIONAL_USER_IDS` allowlist alongside the unchanged owner UUID.
+- [x] Preserve owner history in `gymtracker`; provision independent schemas, restricted runtime roles, RLS, and default programs for added accounts.
+- [x] Bind request database access to verified Supabase identity and reset role/schema on pool return. Bind stored schema ownership to prevent accidental reassignment.
+- [x] Scope drafts and invalidate retained browser content when accounts change. Keep PC video/coaching routes owner-only.
+- [x] Document manual onboarding/removal in `docs/private-users.md`.
+- [x] Final verification: 156 Python tests passed with disposable PostgreSQL 17 (no skips), 18 JavaScript tests passed; syntax and diff checks clean. Results recorded in WORK.md.
+- [ ] Deploy to the currently active host; keep public signup disabled. Add real user UUIDs only after the owner creates their accounts. Never change `OWNER_USER_ID` to onboard someone.
+- [ ] Verify two real accounts on the deployed app and shared-device Safari switching. Never run disposable-database tests against Supabase production.
+
+
 ## Mobile screenshots and reliability overhaul (2026-12-17) - implementation complete; device checks pending
 - [x] Restore volumetric muscle diagrams: diagnosed missing artwork/colors and front/back switching; inspect all related assets, route markup, and interaction code.
 - [x] Fix Progress training stats, which currently show "Training stats cannot be loaded. Reopen Progress to try again"; make retry/reopening actually recover and identify the root cause.

@@ -10,19 +10,13 @@
     </dl>
 </section>
 <section class="card account-units" aria-labelledby="display-units-heading">
-    <h2 id="display-units-heading">Weight units</h2>
-    <p class="muted">Choose how weights are shown throughout the app. Saved workout values keep their original unit.</p>
+    <h2 id="display-units-heading">Your preferences</h2>
+    <p class="muted">Saved to your account. Changing display units keeps your original workout values.</p>
     <form method="post" action="/account/preferences">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <label for="display-units">Display weights as</label>
-        <div class="field-grid account-unit-choice">
-            <select id="display-units" name="display_units">
-                <option value="lb" {{ 'selected' if display_units == 'lb' else '' }}>Pounds (lb) · Imperial</option>
-                <option value="kg" {{ 'selected' if display_units == 'kg' else '' }}>Kilograms (kg) · Metric</option>
-            </select>
-            <button type="submit" class="primary">Save preference</button>
-        </div>
-        {% if units_saved %}<p class="notice" role="status">Weight display preference saved.</p>{% endif %}
+        {% include 'preference_fields.html' %}
+        <button type="submit" class="primary">Save preferences</button>
+        {% if units_saved %}<p class="notice" role="status">Preferences saved.</p>{% endif %}
     </form>
 </section>
 <section class="card account-refresh" aria-labelledby="refresh-app-heading">

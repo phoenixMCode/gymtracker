@@ -163,3 +163,7 @@ MIGRATIONS[14] = (
 MIGRATIONS[15] = (
     "CREATE TABLE cardio_entries (id INTEGER PRIMARY KEY, stable_id TEXT NOT NULL UNIQUE, cardio_date TEXT NOT NULL, minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 1440), activity TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))) ",
 )
+
+MIGRATIONS[16] = (
+    "CREATE TABLE account_preferences (singleton INTEGER PRIMARY KEY CHECK(singleton=1), diagram_model TEXT NOT NULL CHECK(diagram_model IN ('male','female')), display_units TEXT NOT NULL CHECK(display_units IN ('lb','kg')), completed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))",
+)

@@ -7,6 +7,8 @@ import re
 from contextlib import contextmanager
 
 import psycopg
+from psycopg import sql as pgsql
+from app import tenancy
 from psycopg.pq import TransactionStatus
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
@@ -94,6 +96,11 @@ class PostgresConnection:
     dialect = 'postgres'
 
     def __init__(self, url):
+        tenant = tenancy.current.get()
+        if tenant is tenancy.DENIED:
+            raise PermissionError('A verified account is required')
+        self.tenant = tenant
+        self.schema = tenant.schema if tenant else 'gymtracker'
         self.pool = _pool if url == _pool_url else None
         if self.pool is not None:
             self.raw = self.pool.getconn()
@@ -105,19 +112,60 @@ class PostgresConnection:
             except BaseException:
                 self.raw.close()
                 raise
+        if tenant:
+            try:
+                self.raw.execute(pgsql.SQL('SET search_path TO {}').format(pgsql.Identifier(self.schema)))
+                if tenant.runtime:
+                    self.raw.execute(pgsql.SQL('SET ROLE {}').format(pgsql.Identifier(tenant.role)))
+            except BaseException:
+                self.raw.close()
+                if self.pool:
+                    self.pool.putconn(self.raw)
+                raise
 
     @property
     def in_transaction(self):
         return self.raw.info.transaction_status != TransactionStatus.IDLE
 
     def prepare_schema(self):
-        self.raw.execute('CREATE SCHEMA IF NOT EXISTS gymtracker')
-        self.raw.execute('REVOKE ALL ON SCHEMA gymtracker FROM PUBLIC')
+        schema = pgsql.Identifier(self.schema)
+        self.raw.execute(pgsql.SQL('CREATE SCHEMA IF NOT EXISTS {}').format(schema))
+        self.raw.execute(pgsql.SQL('REVOKE ALL ON SCHEMA {} FROM PUBLIC').format(schema))
+
+    def secure_tenant(self):
+        """DDL runs only at startup; request roles cannot own or alter tables."""
+        if not self.tenant or self.tenant.runtime:
+            raise PermissionError('Tenant provisioning requires startup context')
+        schema, role = pgsql.Identifier(self.schema), pgsql.Identifier(self.tenant.role)
+        if not self.raw.execute('SELECT 1 FROM pg_roles WHERE rolname=%s', (self.tenant.role,)).fetchone():
+            self.raw.execute(pgsql.SQL('CREATE ROLE {} NOLOGIN NOINHERIT').format(role))
+        flags = self.raw.execute('SELECT rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,rolcanlogin FROM pg_roles WHERE rolname=%s', (self.tenant.role,)).fetchone()
+        if any(flags.values()):
+            raise ValueError('Unsafe tenant database role')
+        if self.raw.execute('SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=%s)', (self.tenant.role,)).fetchone():
+            raise ValueError('Tenant role must not inherit or assume other roles')
+        self.raw.execute(pgsql.SQL('GRANT {} TO CURRENT_USER').format(role))
+        for public_role in ('anon', 'authenticated'):
+            if self.raw.execute('SELECT 1 FROM pg_roles WHERE rolname=%s', (public_role,)).fetchone():
+                self.raw.execute(pgsql.SQL('REVOKE ALL ON SCHEMA {} FROM {}').format(schema, pgsql.Identifier(public_role)))
+        self.raw.execute(pgsql.SQL('GRANT USAGE ON SCHEMA {} TO {}').format(schema, role))
+        tables = self.raw.execute('SELECT tablename FROM pg_tables WHERE schemaname=%s', (self.schema,)).fetchall()
+        for row in tables:
+            table = pgsql.Identifier(self.schema, row['tablename'])
+            self.raw.execute(pgsql.SQL('ALTER TABLE {} ENABLE ROW LEVEL SECURITY').format(table))
+            self.raw.execute(pgsql.SQL('REVOKE ALL ON TABLE {} FROM PUBLIC').format(table))
+            if row['tablename'] in {'schema_migrations', 'account_owner'}:
+                self.raw.execute(pgsql.SQL('REVOKE ALL ON TABLE {} FROM {}').format(table, role))
+                continue
+            self.raw.execute(pgsql.SQL('GRANT SELECT,INSERT,UPDATE,DELETE ON {} TO {}').format(table, role))
+            self.raw.execute(pgsql.SQL('DROP POLICY IF EXISTS private_account ON {}').format(table))
+            self.raw.execute(pgsql.SQL('CREATE POLICY private_account ON {} TO {} USING (true) WITH CHECK (true)').format(table, role))
+        self.raw.execute(pgsql.SQL('GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA {} TO {}').format(schema, role))
 
     def execute(self, statement, parameters=()):
         if statement == 'BEGIN IMMEDIATE':
             self.raw.execute('BEGIN')
-            # Same serialization as SQLite BEGIN IMMEDIATE, for this single-user app.
+            # Serialize writes and provisioning across the small private deployment.
             return Cursor(self.raw.execute('SELECT pg_advisory_xact_lock(715129841)'))
         sql = translate(statement)
         insert = re.match(r'INSERT INTO (\w+)', sql, re.IGNORECASE)
@@ -152,6 +200,9 @@ class PostgresConnection:
             try:
                 if not self.raw.closed and self.in_transaction:
                     self.raw.rollback()
+                if not self.raw.closed and self.tenant:
+                    self.raw.execute('RESET ROLE')
+                    self.raw.execute('SET search_path TO gymtracker')
             except psycopg.Error:
                 self.raw.close()
             finally:

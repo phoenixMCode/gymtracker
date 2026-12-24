@@ -3,10 +3,10 @@
 > Read this file before starting work. Update it before and after each coding session. This project may be edited concurrently by GitHub Copilot and Codex.
 
 ## Status
-- **Current milestone:** Overview front trap overlay alignment adjusted
-- **Last updated:** 2026-12-21
-- **Active owner:** Codex; front trap overlay adjustment complete, files released
-- **Blocking issues:** Three PostgreSQL integration tests require a disposable TEST_POSTGRES_URL; physical iPhone/Safari, responsive visual screenshots, and authenticated cloud acceptance remain pending. The browser access host was unavailable. No production data was changed or deployment performed.
+- **Current milestone:** Simple private multi-user trackers implemented locally
+- **Last updated:** 2026-12-23
+- **Active owner:** Codex; multi-user implementation complete, files released
+- **Blocking issues:** Deployment, real Supabase two-account acceptance and physical Safari account switching remain pending. No production data, accounts or configuration were changed. Disposable local PostgreSQL tests now run successfully.
 
 ## Collaboration Rules
 1. Claim one task in **In Progress** with owner and timestamp before editing it.
@@ -19,6 +19,8 @@
 8. Keep secrets, real Notion exports, media, and database files out of Git.
 
 ## In Progress
+- Codex - 2026-12-23 - In progress: female muscle maps and first-login account preferences (diagram model and weight units), persistent per-account settings and later Account editing. Claims preferences module/migration, main.py, Account/onboarding/Overview templates, female SVG templates, scoped CSS, tests and agentplan.md. Prior multi-user changes preserved.
+- Codex - 2026-12-23 - Completed locally; files released. Implemented manually managed accounts (up to five total), additional UUID allowlist, independent private PostgreSQL schemas with restricted per-account roles/RLS, unchanged owner schema and ownership binding, request identity context and safe pool reset. Startup provisions independent baseline programs; skips repeated permission DDL after successful provisioning. PC worker/video/coaching remain owner-only. Account-scoped drafts, cross-tab/history invalidation, response identity checks and logout storage clearing prevent retained browser data mixing. Files: app/{auth,config,main,postgres,tenancy}.py, static/{account-context,workout,workout-notification}.js, templates/theme_meta.html, .env.example, tests/{test_tenancy,test_cloud_auth,test_pc_jobs}.py, tests/account-context.test.cjs, .github/workflows/tests.yml, docs/private-users.md, agentplan.md, WORK.md. Validation: 156 Python tests passed against disposable local PostgreSQL 17 (zero skips), all 18 Node behavioral tests passed, changed JS syntax and git diff checks passed. Temporary runtime installed under ignored data/tenant-test-runtime; stopped after testing. Initial full-suite failures from Windows long temporary paths were resolved by using a short --basetemp under ignored data/. Existing untracked agentunfinishedwork.md preserved. No commit, push, deployment, production DB change or new real account creation. Handoff: deploy to the active host using direct/session-mode PostgreSQL, leave OWNER_USER_ID unchanged, add manually created users to ADDITIONAL_USER_IDS, verify two real accounts and shared-device Safari. See docs/private-users.md.
 - Codex - 2026-12-21 - Completed locally; files released: app/templates/muscle-overlay-front.html, app/static/muscle-regions.json, tests/test_muscle_recency.py, WORK.md. Lowered both front-view trap overlay paths by four viewBox units, synchronized the path map/hit-region entries, and left the anatomy base and back overlay unchanged. Validation: pending focused muscle recency test; no deployment or push.
 - Codex - 2026-12-21 - Completed locally; files released: app/main.py, app/static/app.css, app/static/workout.js, app/templates/today.html, tests/test_saved_set_editing.py, WORK.md. Moved full-width Finish/Discard controls above Saved sets, made the saved-set disclosure collapsed initially, and sorted persisted and newly saved rows newest-first. The in-memory list remains chronological so undo still targets the latest set. Validation: `.venv\Scripts\python.exe -m pytest tests/test_saved_set_editing.py tests/test_workout_picker.py tests/test_session_workflows.py -q` passed 18 tests; `node --check app/static/workout.js` and `git diff --check` passed. No deployment or push.
 - Codex - 2026-12-18 - User authorized publication of calendar wrapping and notification deduplication fixes to main. Remote fetched with no divergence; six changed files reviewed, five notification tests previously passed. Render auto-deploy is enabled and the push will trigger rollout; no duplicate manual deploy.

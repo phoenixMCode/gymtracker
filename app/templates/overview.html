@@ -6,14 +6,22 @@
     <div class="muscle-recency-figures">
         <figure class="muscle-recency-view" data-muscle-figure="front" data-active="true" aria-label="Front muscle map">
             <div class="muscle-recency-art"><div class="muscle-recency-stage">
+                {% if diagram_model == 'female' %}
+                {% include 'muscle-female-front.html' %}
+                {% else %}
                 <img class="muscle-base-art" src="/static/muscles-front.webp?v={{ asset_version }}" alt="" fetchpriority="high" decoding="async">
                 {% include 'muscle-overlay-front.html' %}
+                {% endif %}
             </div></div>
         </figure>
         <figure class="muscle-recency-view" data-muscle-figure="back" data-active="false" aria-label="Back muscle map" aria-hidden="true" inert>
             <div class="muscle-recency-art"><div class="muscle-recency-stage">
+                {% if diagram_model == 'female' %}
+                {% include 'muscle-female-back.html' %}
+                {% else %}
                 <img class="muscle-base-art" src="/static/muscles-back.webp?v={{ asset_version }}" alt="" decoding="async" fetchpriority="low">
                 {% include 'muscle-overlay-back.html' %}
+                {% endif %}
             </div></div>
         </figure>
     </div>

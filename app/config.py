@@ -20,6 +20,7 @@ class Settings:
     app_url: str = ""
     worker_token: str = ""
     pc_dashboard_url: str = ""
+    additional_user_ids: tuple[str, ...] = ()
 
     @property
     def database_target(self) -> str | Path:
@@ -43,6 +44,7 @@ def get_settings() -> Settings:
         supabase_url=os.getenv('SUPABASE_URL', '').rstrip('/'),
         supabase_key=os.getenv('SUPABASE_PUBLISHABLE_KEY', ''),
         owner_user_id=os.getenv('OWNER_USER_ID', ''),
+        additional_user_ids=tuple(value.strip() for value in os.getenv('ADDITIONAL_USER_IDS', '').split(',') if value.strip()),
         app_url=app_url,
         worker_token=os.getenv('PC_WORKER_TOKEN', ''),
         pc_dashboard_url=os.getenv('PC_DASHBOARD_URL', '').rstrip('/'),
@@ -60,6 +62,17 @@ def validate_configuration(settings):
         raise ValueError('Cloud mode requires SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and OWNER_USER_ID')
     if not settings.app_url.startswith('https://') or urlparse(settings.app_url).path:
         raise ValueError('APP_URL must be the HTTPS origin of this deployment')
+    from uuid import UUID
+    from app.tenancy import allowed_ids
+    users = allowed_ids(settings)
+    if len(users) > 5:
+        raise ValueError('This private deployment supports at most five accounts')
+    for user_id in users:
+        try:
+            if str(UUID(user_id)) != user_id:
+                raise ValueError()
+        except ValueError:
+            raise ValueError('OWNER_USER_ID and ADDITIONAL_USER_IDS must be canonical Supabase user UUIDs') from None
     if settings.worker_token and len(settings.worker_token) < 32:
         raise ValueError('PC_WORKER_TOKEN must contain at least 32 random characters')
     if settings.pc_dashboard_url and urlparse(settings.pc_dashboard_url).scheme not in {'http', 'https'}:

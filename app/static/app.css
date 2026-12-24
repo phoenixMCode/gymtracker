@@ -1125,6 +1125,14 @@ nav.tabs a.active::before { content:none; }
 @media(prefers-reduced-motion:reduce) { .program-split-cycle-slot { animation:none!important; } }
 
 /* On taller phones use some of the existing gap, but keep the compact-phone cap. */
+.diagram-choices { border:0; padding:0; margin:1rem 0; min-width:0; }
+.diagram-choices legend { font-weight:700; }
+.diagram-choice-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+.diagram-choice { display:flex; align-items:center; gap:.6rem; padding:1rem; border:1px solid var(--ink); border-radius:1rem; cursor:pointer; }
+.diagram-choice input { width:1.1rem; height:1.1rem; flex:0 0 auto; margin:0; accent-color:var(--accent); }
+.diagram-choice:has(input:checked) { background:var(--ink); color:var(--canvas); }
+.account-preferences form > button,.account-units form > button { margin-top:1rem; }
+.muscle-recency-art .female-anatomy [data-muscle] { fill-opacity:.6; stroke:none; }
 @media (min-width:361px) and (max-width:699px) and (min-height:730px) {
   .shell-overview .muscle-recency-art {
     --art-height:min(calc((100svh - 20rem) * 1.28), calc(100svh - 13.5rem - env(safe-area-inset-bottom)));

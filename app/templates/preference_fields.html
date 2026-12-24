@@ -1,0 +1,13 @@
+<fieldset class="diagram-choices">
+    <legend>Muscle diagram</legend>
+    <p class="muted">Choose the illustration you prefer. Both show the same training information.</p>
+    <div class="diagram-choice-grid">
+        <label class="diagram-choice"><input type="radio" name="diagram_model" value="male" required {{ 'checked' if diagram_model == 'male' else '' }}><span>Male model</span></label>
+        <label class="diagram-choice"><input type="radio" name="diagram_model" value="female" required {{ 'checked' if diagram_model == 'female' else '' }}><span>Female model</span></label>
+    </div>
+</fieldset>
+<label for="display-units">Weight units</label>
+<select id="display-units" name="display_units" required>
+    <option value="lb" {{ 'selected' if display_units == 'lb' else '' }}>Pounds (lb)</option>
+    <option value="kg" {{ 'selected' if display_units == 'kg' else '' }}>Kilograms (kg)</option>
+</select>
