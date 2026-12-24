@@ -1,0 +1,114 @@
+<section class="card program-split-overview" id="split-overview" aria-labelledby="split-overview-heading">
+    <header class="section-heading"><div><h2 id="split-overview-heading">Split overview</h2><p class="muted">Your workout days and recovery days in order.</p></div></header>
+    {% if pattern_saved %}<p class="notice" role="status">Split changes saved ✓</p>{% endif %}
+    {% if split_pattern %}
+    <form class="split-pattern-editor" method="post" action="/program/split-pattern" data-split-pattern-editor data-editing="false">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}
+        <input type="hidden" name="pattern" value="{{ split_pattern|map(attribute='token')|join(',') }}" data-split-pattern-value>
+        <div class="split-pattern-actions">
+            <button class="secondary" type="button" data-split-edit-toggle>Edit Split</button>
+            <button class="secondary" type="button" data-split-add-rest data-edit-only hidden>Add rest day</button>
+            <button class="secondary" type="button" data-split-cancel data-edit-only hidden>Cancel</button>
+            <button class="primary" type="submit" data-split-save data-edit-only hidden>Save split</button>
+        </div>
+        <ol class="split-pattern-list program-split-cycle-list" data-split-pattern-list data-split-axis="vertical" aria-label="Workout cycle order">
+            {% for slot in split_pattern %}<li class="split-pattern-slot program-split-cycle-slot{% if slot.token == 'rest' %} is-rest{% endif %}" data-split-slot data-token="{{ slot.token }}" tabindex="0" aria-label="Day {{ loop.index }}: {{ slot.name }}">
+                <span class="split-slot-index">{{ loop.index }}</span>
+                <div class="split-slot-copy">
+                    <strong>{{ slot.name }}</strong>
+                    {% if slot.token == 'rest' %}<small>Recovery</small>
+                    {% elif slot.exercise_names %}
+                    <details class="split-slot-exercise-preview">
+                        <summary>{{ slot.exercise_count }} {{ 'exercise' if slot.exercise_count == 1 else 'exercises' }}</summary>
+                        <ul>{% for name in slot.exercise_names %}<li>{{ name }}</li>{% endfor %}</ul>
+                    </details>
+                    {% else %}<small>{{ slot.exercise_count }} exercises</small>{% endif %}
+                </div>
+                <span class="split-slot-grip" data-split-grip aria-hidden="true">⠿</span>
+                <div class="split-slot-options" aria-label="Options for {{ slot.name }}">
+                    {% if slot.token == 'rest' %}<button class="split-slot-remove" type="button" data-split-remove-rest>Remove rest day</button>
+                    {% else %}<button class="danger" type="submit" form="delete-split-day-{{ slot.slot }}">Delete day</button>{% endif %}
+                </div>
+            </li>{% endfor %}
+        </ol>
+        <p class="muted split-pattern-status" data-split-pattern-status data-edit-only hidden aria-live="polite">Drag the grip up or down to reorder. With a keyboard, use the arrow keys.</p>
+    </form>
+    {% for slot in split_pattern if slot.token != 'rest' %}<form id="delete-split-day-{{ slot.slot }}" method="post" action="/program/days/{{ slot.token }}/delete" class="split-day-delete-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}</form>{% endfor %}
+    {% else %}<p class="muted">Create a split to see its workout and recovery days.</p><a class="button-link" href="#edit-split">Create split</a>{% endif %}
+</section>
+
+<section class="card split-editor" id="edit-split" aria-labelledby="split-heading">
+    <h2 id="split-heading">Weekly split</h2>
+    {% if active_split %}
+    <form method="post" action="/program/splits/{{ active_split.id }}/rename">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}
+        <label>Split name<input name="name" maxlength="120" required value="{{ active_split.name }}"></label>
+        <button class="secondary" type="submit">Rename split</button>
+    </form>
+    <p class="muted">Open a day to see its exercises. Tap an exercise to edit its targets.</p>
+    <div class="program-split-day-list" aria-label="Workout days">
+    {% for day in split_days %}
+    <details class="card split-day" id="split-day-{{ day.id }}"{% if exercise_day == day.id %} open{% endif %}>
+        <summary>{{ day.day_name }}</summary>
+        {% if exercise_day == day.id and exercise_notice %}<p role="status">{{ exercise_notice }}</p>{% endif %}
+        <details class="card custom-exercise"{% if exercise_day == day.id and exercise_notice and not exercise_added %} open{% endif %}>
+            <summary>+ Create exercise for {{ day.day_name }}</summary>
+            <form method="post" action="/program/days/{{ day.id }}/custom-exercise">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}
+                <label>Exercise name<input name="name" required maxlength="120" placeholder="e.g. Cable lateral raise"></label>
+                <label>Primary muscle group
+                    <select name="primary_group" required>
+                        <option value="">Choose a muscle group</option>
+                        {% for group in muscle_catalog %}<option value="{{ group }}">{{ group }}</option>{% endfor %}
+                    </select>
+                </label>
+                <details>
+                    <summary>Optional: specific muscle, equipment and targets</summary>
+                    <label>Specific primary muscle (match the group above)
+                        <select name="focus"><option value="">Group only</option>
+                          {% for group, choices in muscle_catalog.items() %}
+                          <optgroup label="{{ group }}">{% for muscle in choices %}<option value="{{ muscle }}">{{ muscle }}</option>{% endfor %}</optgroup>
+                          {% endfor %}
+                        </select>
+                    </label>
+                    <label>Equipment<input name="equipment" maxlength="120" placeholder="e.g. Cable"></label>
+                    <div class="field-grid">
+                        <label>Load units<select name="units" data-display-unit><option>lb</option><option>kg</option></select></label>
+                        <label>Sets<input name="target_sets" type="number" inputmode="numeric" min="1" max="100" value="3" required></label>
+                        <label>Min reps<input name="target_reps_min" type="number" inputmode="numeric" min="1" max="1000" value="6" required></label>
+                        <label>Max reps<input name="target_reps_max" type="number" inputmode="numeric" min="1" max="1000" value="10" required></label>
+                    </div>
+                </details>
+                <button class="primary" type="submit">Save and add to {{ day.day_name }}</button>
+            </form>
+        </details>
+        <div class="program-exercise-list">
+            {% for template in template_exercises if template.split_day_id == day.id %}
+            {% include 'programs/program_exercise_row.html' %}
+            {% else %}<p class="muted">No exercises yet. Create one above or assign an exercise from the library.</p>
+            {% endfor %}
+        </div>
+        <details class="program-day-settings">
+            <summary>Day settings</summary>
+            <form method="post" action="/program/days/{{ day.id }}/rename">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}
+                <label>Day {{ day.day_order }}<input name="name" maxlength="120" required value="{{ day.day_name }}"></label>
+                <button class="secondary" type="submit">Rename day</button>
+            </form>
+        </details>
+    </details>
+    {% endfor %}
+    </div>
+    {% else %}<p class="muted">No active split yet.</p>{% endif %}
+
+    <details>
+    <summary>Create or replace split</summary>
+    <form method="post" action="/program/split">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}
+        <label for="split_name">Split name</label><input id="split_name" name="name" required maxlength="120" value="Upper / Lower">
+        <label for="split_days">One workout day per line</label>
+        <textarea id="split_days" name="days" rows="5" required>Upper 1&#10;Lower 1&#10;Upper 2&#10;Lower 2</textarea>
+        <button type="submit" class="primary">Activate split</button>
+    </form>
+    </details>
+</section>

@@ -4,12 +4,14 @@ Ready-to-integrate, grayscale-only front/back base illustrations plus separately
 
 ## Source and license
 
-Source: Jsplice / MuscleMap contributors, https://github.com/Jsplice/MuscleMap/tree/170cfacda79376dd59ac0cf2f7dfab8ff9f4443a — original generated/hand-traced reference art and paths, explicitly MIT licensed (see their ASSET_PROVENANCE.md and LICENSE, copied here). Adaptations: grayscale conversion, transparent silhouette, centered uniform scaling, semantic group remapping, omission of front knee paths, and inline SVG templates. Retain LICENSE-MuscleMap.txt in the app or third-party notices.
+Source: Jsplice / MuscleMap contributors, https://github.com/Jsplice/MuscleMap/tree/170cfacda79376dd59ac0cf2f7dfab8ff9f4443a — original generated/hand-traced reference art and paths, explicitly MIT licensed (see their ASSET_PROVENANCE.md and LICENSE, copied here). Adaptations: grayscale conversion, transparent silhouette, centered uniform scaling, semantic group remapping, omission of front knee paths, and inline SVG templates. Retain anatomy/female/LICENSE-MuscleMap.txt in the app or third-party notices.
 
-## Integration
+## Repository locations
 
-- Copy muscles-female-front.webp and muscles-female-back.webp into app/static; PNGs are optional originals.
-- Replace only the female templates with muscle-female-front.html and muscle-female-back.html from this kit. Existing male art/overlays and selection remain unchanged.
+- Female bases, region metadata and the copied license live together in `app/static/anatomy/female/`.
+- Female SVG overlays live in `app/templates/anatomy/female/`.
+- Male bases, source PNGs, region metadata and overlay templates are grouped under the corresponding `male` directories.
+- Runtime URLs use `/static/anatomy/female/front.webp` and `/static/anatomy/female/back.webp`; older static asset URLs remain available through compatibility aliases.
 - Preserve the direct stage child image and SVG. Each has the same 768 x 1024 aspect ratio; SVG viewBox is 0 0 360 480; both axes are 180. No independent offset, crop or stretch. Normalized front and back silhouettes extend from pixel y17 to y1006, leaving head/toe clearance, centered at x384.
 - The exact SVG paths are already normalized by identical affine transforms to their base art. Do not strip transforms, mirror already-paired paths or re-trace with generic shapes.
 - The data-muscle IDs match current chart aliases where available. In charts.js add side_delts -> Side delts. Keep shins and abductors untinted/unavailable when there is no tracked group; only enable them if the backend has a real corresponding group. Front lateral thigh is quads and medial thigh adductors. The front source knee/patella paths have intentionally been omitted. Front shins are not labeled calves. Serratus anterior is not a standalone region in this source; no invented path. Rear upper_back is approximate scapular/upper-back representation. Do not claim individual deep muscles are directly visible.

@@ -80,3 +80,6 @@ Before implementation work, read and update `WORK.md`. It records task ownership
 - Extra exercises: inside a workout, expand Add an extra exercise, search the library and choose Add to this workout. These additions remain with that session only.
 - Muscle coverage now separates primary-target sets from supporting/stabilizing sets. Specific muscles and their roles can be reviewed or edited in Program. Unnamed imported placeholders remain flagged until identified; archived exercises retain their past records.
 
+# Repository map
+
+See [docs/repository-structure.md](docs/repository-structure.md) for the module, test and asset locations.

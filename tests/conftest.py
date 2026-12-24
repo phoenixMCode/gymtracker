@@ -4,8 +4,8 @@ from dataclasses import replace
 import pytest
 
 from app import main
-from app.database import connect, migrate
-from app.schema import MIGRATIONS
+from app.database.connection import connect, migrate
+from app.database.schema import MIGRATIONS
 
 
 @pytest.fixture(autouse=True)

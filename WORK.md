@@ -335,3 +335,8 @@
 ### 2026-12-17 - Active tab, gum, and muscle art polish
 - Selected bottom-navigation item now expands and neighboring icons/labels condense for every tab; selected styling uses the shared gum pill. Active workout headers and timer chips now use gum backgrounds. The compressed muscle JPEGs blend into the cream canvas to hide their white matte.
 - Validation: CSS/source review and `git diff --check`; browser visual inspection unavailable in this session. No data or deployment changes.
+# 2026-12-23 - Private account branch organization pass
+- Started from `283fdaf` on `codex/private-users-and-diagram-preferences` in an isolated worktree; no production data or deployment was touched.
+- Moved application modules into responsibility packages, grouped templates and tests by feature, and grouped male/female anatomy resources with region metadata and licenses. Updated imports, Jinja references, static paths, package-data patterns, tests and recursive JavaScript CI discovery. Retained old anatomy static URLs with compatibility aliases.
+- Added `docs/repository-structure.md` and `docs/code-audit.md`. No runtime feature implementation or data schema changed; no dependency or functional asset was removed.
+- Validation: JavaScript syntax passed; 18 JavaScript tests passed; template/static references and `git diff --check` passed. Python test execution is blocked locally by Windows Application Control after uv created the environment; iPhone visual and real-account/production checks remain pending. Not merged or deployed.

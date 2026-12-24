@@ -177,3 +177,11 @@
 - [x] Push `a28fb4e` to `main`; Render auto-deployed it live, `/health` returned 200, and live login headers confirmed CSP/HSTS/frame protection.
 - [x] Increment the footer to 3.1 for the final plan-tracking deployment.
 - [x] Push the synchronized plan/version update; Render auto-deployment and live health are verified after push.
+# 2026-12-23 - Private account branch organization
+- [x] Group Python code by accounts, workouts, programs, analytics, database and integrations.
+- [x] Group templates, tests, and male/female anatomy assets, region metadata, overlays and female license by responsibility.
+- [x] Update imports, static/template references, package data and recursive JavaScript CI test discovery; retain old anatomy static URL compatibility.
+- [x] Add repository structure and code audit guides; document no unreferenced asset/dependency deletion.
+- [x] JavaScript syntax checks, all 18 JavaScript tests, template/static reference audit and `git diff --check` pass.
+- [ ] Re-run Python tests, Python syntax/lint and wheel inspection; local Python execution is blocked by Windows Application Control.
+- [ ] iPhone 14 visual test, real-account/Safari isolation test, production database permission/backup verification and release remain separate pending work. No merge or deployment.
