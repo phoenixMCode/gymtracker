@@ -30,8 +30,9 @@ from pydantic import BaseModel, Field, StrictBool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.concurrency import run_in_threadpool
 
-from app import auth, pc_jobs, tenancy, preferences
-from app.analytics import (
+from app.accounts import auth, tenancy, preferences
+from app.integrations import pc_jobs
+from app.analytics.workouts import (
     METRICS,
     exercise_chart,
     exercise_group_roles,
@@ -41,14 +42,14 @@ from app.analytics import (
     training_snapshot,
     weekly_review,
 )
-from app.baseline import active_split_plan, day_items, install_baseline, program_context
-from app.coaching import present_proposal, rules_based_proposal
-from app.config import get_settings, validate_configuration
-from app.database import connect, migrate, transaction
-from app.muscle_catalog import MUSCLE_GROUPS, save_roles
-from app.muscles import muscle_map, recommend_substitutions, set_muscles
-from app.ollama import chat, propose_json
-from app.phases import (
+from app.programs.baseline import active_split_plan, day_items, install_baseline, program_context
+from app.integrations.coaching import present_proposal, rules_based_proposal
+from app.accounts.config import get_settings, validate_configuration
+from app.database.connection import connect, migrate, transaction
+from app.programs.muscle_catalog import MUSCLE_GROUPS, save_roles
+from app.programs.muscles import muscle_map, recommend_substitutions, set_muscles
+from app.integrations.ollama import chat, propose_json
+from app.programs.phases import (
     KINDS,
     PHASE_TARGETS,
     add_phase,
@@ -60,10 +61,10 @@ from app.phases import (
     stamp_session,
     timezone_name,
 )
-from app.postgres import connection_pool
-from app.progress import exercise_history, overview_summary
-from app.schema import MIGRATIONS
-from app.training import (
+from app.database.postgres import connection_pool
+from app.analytics.progress import exercise_history, overview_summary
+from app.database.schema import MIGRATIONS
+from app.workouts.training import (
     add_exercise,
     add_session_exercise,
     assign_template_exercise,
@@ -93,8 +94,8 @@ from app.training import (
     update_session_totals,
     utc_now,
 )
-from app.videos import ALLOWED_VIDEO_TYPES, media_type, safe_upload_path, stream_upload
-from app.workout_calendar import (
+from app.integrations.videos import ALLOWED_VIDEO_TYPES, media_type, safe_upload_path, stream_upload
+from app.workouts.calendar import (
     calendar_days,
     move_schedule,
     prepare_schedule,
@@ -105,10 +106,27 @@ settings = get_settings()
 logger = logging.getLogger(__name__)
 APP_DIRECTORY = Path(__file__).resolve().parent
 STATIC_DIRECTORY = APP_DIRECTORY / 'static'
+LEGACY_ANATOMY_ASSETS = {
+    'muscles-front.webp': 'anatomy/male/front.webp',
+    'muscles-back.webp': 'anatomy/male/back.webp',
+    'muscles-front.png': 'anatomy/male/front-source.png',
+    'muscles-back.png': 'anatomy/male/back-source.png',
+    'muscle-regions.json': 'anatomy/male/regions.json',
+    'muscles-female-front.webp': 'anatomy/female/front.webp',
+    'muscles-female-back.webp': 'anatomy/female/back.webp',
+    'muscle-regions-female.json': 'anatomy/female/regions.json',
+}
+
+
+class AppStaticFiles(StaticFiles):
+    def lookup_path(self, path):
+        return super().lookup_path(LEGACY_ANATOMY_ASSETS.get(path, path))
+
+
 MUSCLE_REGION_AXES = {
     view: region['mirrorAxisX']
     for view, region in json.loads(
-        (STATIC_DIRECTORY / 'muscle-regions.json').read_text(encoding='utf-8')
+        (STATIC_DIRECTORY / 'anatomy/male/regions.json').read_text(encoding='utf-8')
     ).items()
 }
 
@@ -214,7 +232,7 @@ async def dispatch_private_request(request: Request, call_next):
             if request.state.user_id != settings.owner_user_id and request.url.path.startswith(('/coaching', '/videos')):
                 return PlainTextResponse('PC coaching and videos are available only to the PC owner.', status_code=403)
         if request.url.path == '/videos' and request.method == 'GET':
-            response = templates.TemplateResponse(request, 'cloud_videos.html', {
+            response = templates.TemplateResponse(request, 'integrations/cloud_videos.html', {
                 'page_title': 'Videos on your PC', 'pc_dashboard_url': settings.pc_dashboard_url})
             response.headers['Cache-Control'] = 'no-store'
             if session:
@@ -306,7 +324,7 @@ def resume_workout_context(request: Request) -> dict:
     return {'resume_workout': resume_workout}
 
 
-app.mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static")
+app.mount("/static", AppStaticFiles(directory=STATIC_DIRECTORY), name="static")
 templates = Jinja2Templates(
     directory=APP_DIRECTORY / 'templates',
     context_processors=[resume_workout_context],
@@ -369,7 +387,7 @@ async def login_page(request: Request):
             auth.set_session(response, session)
         return response
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, 'login.html', {'csrf_token': token, 'error': error},
+    response = templates.TemplateResponse(request, 'accounts/login.html', {'csrf_token': token, 'error': error},
                                           status_code=503 if error else 200)
     if not error and (request.cookies.get(auth.ACCESS) or request.cookies.get(auth.REFRESH)):
         auth.clear_session(response)
@@ -385,7 +403,7 @@ async def login(request: Request, email: str = Form(), password: str = Form(), c
     session = await auth.auth_request(settings, 'POST', 'token?grant_type=password',
                                       payload={'email': email, 'password': password})
     if not session or not auth.is_allowed(settings, session.get('user')):
-        return templates.TemplateResponse(request, 'login.html', {
+        return templates.TemplateResponse(request, 'accounts/login.html', {
             'csrf_token': csrf_token_value, 'error': 'Unable to sign in with this account.'}, status_code=401)
     response = RedirectResponse('/', status_code=303)
     auth.set_session(response, session)
@@ -397,7 +415,7 @@ async def login(request: Request, email: str = Form(), password: str = Form(), c
 def account(request: Request):
     token = csrf_token(request)
     saved = getattr(request.state, 'preferences', None) or preferences.load(settings.database_target)
-    response = templates.TemplateResponse(request, 'account.html', {
+    response = templates.TemplateResponse(request, 'accounts/account.html', {
         'csrf_token': token,
         'account_email': getattr(request.state, 'account_email', None),
         'cloud_mode': settings.cloud_mode,
@@ -445,7 +463,7 @@ def onboarding_page(request: Request):
     if saved:
         return RedirectResponse('/overview', status_code=303)
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, 'onboarding.html', {
+    response = templates.TemplateResponse(request, 'accounts/onboarding.html', {
         'page_title': 'Welcome', 'csrf_token': token, 'diagram_model': None, 'display_units': 'lb',
     })
     response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
@@ -607,7 +625,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 for offset in range(7)
             ]
             token = csrf_token(request)
-            response = templates.TemplateResponse(request, 'workout_picker.html', {
+            response = templates.TemplateResponse(request, 'workouts/workout_picker.html', {
                 'page_title': 'Workout', 'splits': splits, 'ongoing': ongoing,
                 'csrf_token': token, 'set_logged': set_logged, 'exercises': list_exercises(database),
                 'quick_set_key': secrets.token_urlsafe(24), 'ongoing_empty': ongoing_empty,
@@ -702,7 +720,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 if len(collection) < 3:
                     collection.append(dict(comparable))
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, "today.html", {
+    response = templates.TemplateResponse(request, "workouts/today.html", {
         "page_title": "Today", "session": session, "exercises": exercises,
         "splits": splits, "sets": sets, "set_videos":set_videos, "extra_choices":extra_choices, "extra_ids":extra_ids, "selected_exercise_id":exercise_id if exercise_id in selected_exercise_ids else None, "recommended_by_exercise": recommended_by_exercise,
         "csrf_token": token,
@@ -1040,7 +1058,7 @@ def program(request: Request, exercise_day: int | None = None, exercise_notice: 
         active_split = database.execute("SELECT id,name FROM split_templates WHERE is_active=1 LIMIT 1").fetchone()
         split_context = split_editor_context(database, active_split)
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, "program.html", {
+    response = templates.TemplateResponse(request, "programs/program.html", {
         "page_title": "Program", "exercises": exercises, "splits": splits, "csrf_token": token,
         "muscles": muscles, "muscle_options": muscle_options,
         "muscle_catalog": MUSCLE_GROUPS, "exercise_day": exercise_day,
@@ -1200,7 +1218,7 @@ def import_history(request: Request, exercise_id: str = '', page: int = 1, issue
         rows = db.execute('SELECT h.*,e.display_name,e.source_label FROM notion_history h JOIN exercises e ON e.id=h.exercise_id'+where+
                           ' ORDER BY h.recorded_at DESC,h.source_key LIMIT 50 OFFSET ?',args+[(page-1)*50]).fetchall()
         unmapped = db.execute("SELECT r.source_key,s.title,r.raw_json,r.review_reason FROM notion_records r JOIN notion_sources s ON s.id=r.source_id WHERE r.review_reason LIKE 'Preserved%' ORDER BY r.source_key").fetchall()
-    return templates.TemplateResponse(request,'imports.html',{'page_title':'Imported history','counts':counts,'exercises':exercises,
+    return templates.TemplateResponse(request,'integrations/imports.html',{'page_title':'Imported history','counts':counts,'exercises':exercises,
         'rows':rows,'page':page,'total':total,'exercise_id':selected_exercise,'issues_only':issues_only,'unmapped':unmapped})
 
 
@@ -1299,7 +1317,7 @@ def progress(request: Request, exercise_id: int | None = None, metric: str = 'e1
             item for item in exercise_history(database, rows=source_rows)
             if is_named_exercise(item['exercise'])
         ]
-    return templates.TemplateResponse(request, 'progress.html', {
+    return templates.TemplateResponse(request, 'analytics/progress.html', {
         'page_title':'Progress', 'exercises':exercises, 'selected':selected, 'chart':chart,
         'metric':metric, 'units':units, 'days':days, 'metrics':METRICS, 'history':history,
     })
@@ -1330,7 +1348,7 @@ def progress_stats(request: Request) -> HTMLResponse:
     except Exception as error:
         logger.exception('Progress training stats failed')
         raise HTTPException(status_code=500, detail='Training stats are temporarily unavailable') from error
-    response = templates.TemplateResponse(request, 'training_stats.html', context)
+    response = templates.TemplateResponse(request, 'analytics/training_stats.html', context)
     response.headers['Cache-Control'] = 'private, no-store'
     return response
 
@@ -1370,7 +1388,7 @@ def videos(request: Request, set_id: int | None = None) -> HTMLResponse:
                 continue
             rows.append(item)
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, "videos.html", {
+    response = templates.TemplateResponse(request, "integrations/videos.html", {
         "page_title":"Videos", "videos":rows, "sets":sets, "selected_set":selected_set, "csrf_token":token,
     })
     if not request.cookies.get("csrf_token"):
@@ -1518,7 +1536,7 @@ def history(request: Request) -> HTMLResponse:
         ):
             session_sets.setdefault(row['session_id'],[]).append(dict(row))
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, "history.html", {"page_title": "History", "sessions": sessions, "session_sets": session_sets, "csrf_token": token})
+    response = templates.TemplateResponse(request, "workouts/history.html", {"page_title": "History", "sessions": sessions, "session_sets": session_sets, "csrf_token": token})
     if not request.cookies.get("csrf_token"):
         response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
     return response
@@ -1554,7 +1572,7 @@ def coaching(request: Request) -> HTMLResponse:
         exercises = list_exercises(database)
         proposals = [present_proposal(database, row) for row in database.execute("SELECT * FROM coaching_proposals ORDER BY created_at DESC")]
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, "coaching.html", {
+    response = templates.TemplateResponse(request, "integrations/coaching.html", {
         "page_title": "Coaching", "exercises": exercises, "proposals": proposals, "csrf_token": token, "pc_status": pc_status,
     })
     if not request.cookies.get("csrf_token"):
@@ -1622,7 +1640,7 @@ def overview(request: Request) -> HTMLResponse:
     token = csrf_token(request)
     saved = getattr(request.state, 'preferences', None) or preferences.load(settings.database_target)
     diagram_model = saved['diagram_model'] if saved else 'male'
-    response = templates.TemplateResponse(request, "overview.html", {
+    response = templates.TemplateResponse(request, "analytics/overview.html", {
         "page_title": "Overview",
         "muscle_region_axes": {'front': 180, 'back': 180} if diagram_model == 'female' else MUSCLE_REGION_AXES,
         "diagram_model": diagram_model,
@@ -1672,7 +1690,7 @@ def overview_heavy(request: Request) -> HTMLResponse:
             except ValueError as error:
                 calendar_warning = str(error)
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, "overview_heavy.html", {
+    response = templates.TemplateResponse(request, "analytics/overview_heavy.html", {
         "page_title": "Overview", "snapshot":snapshot, "review":review, "featured":featured,
         "split_plan": split_plan, "summary": summary,
         "weight_history": weight_history, "volume_wheel": volume_wheel,
@@ -1712,7 +1730,7 @@ def workout_calendar(request: Request, exercise_day: int | None = None, exercise
             for entry in entries
         ]
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, 'calendar.html', {
+    response = templates.TemplateResponse(request, 'workouts/calendar.html', {
         'page_title': 'Program',
         'days': calendar_days(entries),
         'entries': entries,
@@ -1860,7 +1878,7 @@ def coaching_chat(request: Request) -> HTMLResponse:
             "SELECT * FROM coaching_chat_messages ORDER BY created_at ASC LIMIT 100"
         ).fetchall()
     token = csrf_token(request)
-    response = templates.TemplateResponse(request, "coaching_chat.html", {
+    response = templates.TemplateResponse(request, "integrations/coaching_chat.html", {
         "page_title": "Coach chat", "messages": messages, "csrf_token": token, "pc_status": pc_status,
     })
     if not request.cookies.get("csrf_token"):

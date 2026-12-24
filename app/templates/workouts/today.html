@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {% include 'shared/theme_meta.html' %}
+    <title>{{ page_title }} — Workout</title>
+    <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/workout.css?v={{ asset_version }}">
+    {% include 'shared/app_shell_scripts.html' %}
+</head>
+<body class="workout-page">
+    <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
+    {% include 'shared/nav.html' %}
+    {% if resume_workout %}{% include 'workouts/resume_workout_bar.html' %}{% endif %}
+    <main class="shell workout-shell{{ ' has-save-dock' if exercises else '' }}" data-workout-session-id="{{ session.id }}" data-completed-exercise-ids='{{ completed_exercise_ids|tojson }}'
+        data-selected-exercise-id="{{ selected_exercise_id or '' }}"
+        data-last-exercise-id="{{ sets[-1].exercise_id if sets else '' }}"
+        aria-label="Active workout">
+        <header class="workout-topbar workout-page-header"><h1>Workout</h1></header>
+
+        {% if exercises %}
+        <section class="workout-progress card" aria-label="Workout progress">
+            <div class="workout-progress-heading">
+                <span data-progress-copy>Exercise 1 of {{ exercises|length }}</span>
+                <span data-workout-progress-summary>{{ sets|length }} sets logged</span>
+            </div>
+            <ol class="workout-segments" aria-label="Workout exercises">
+                {% for exercise in exercises %}
+                {% set target = targets_by_exercise.get(exercise.id) %}
+                {% set exercise_sets = sets|selectattr('exercise_id','equalto',exercise.id)|list %}
+                {% set work_sets = exercise_sets|selectattr('set_kind','equalto','work')|list %}
+                {% set complete = target and target.target_sets is not none and work_sets|length >= target.target_sets %}
+                <li>
+                    <button type="button" data-progress-exercise="{{ exercise.id }}"
+                        aria-label="Go to {{ exercise.display_name }}"{% if complete %} data-complete="true"{% endif %}>
+                        {% if complete %}✓{% else %}{{ loop.index }}{% endif %}
+                    </button>
+                </li>
+                {% endfor %}
+            </ol>
+        </section>
+
+        <section class="card workout-focus" id="log-set" aria-labelledby="log-set-title">
+            <div class="exercise-switcher">
+                <button type="button" class="exercise-arrow" data-previous-exercise aria-label="Previous exercise"
+                    {% if exercises|length < 2 %}disabled{% endif %}>‹</button>
+                <div class="exercise-heading">
+                    <p class="eyebrow">Current exercise</p>
+                    <h2 id="log-set-title" data-current-exercise-name></h2>
+                    <p class="target-prescription" data-current-target></p>
+                </div>
+                <button type="button" class="exercise-arrow" data-next-exercise aria-label="Next exercise"
+                    {% if exercises|length < 2 %}disabled{% endif %}>›</button>
+            </div>
+
+            <div class="set-checkmark-area">
+                <h3>Sets</h3>
+                <div class="set-checkmarks" data-set-checkmarks aria-label="Logged working sets"></div>
+                <div class="workout-celebration" data-workout-celebration aria-hidden="true"></div>
+            </div>
+
+            <section class="last-comparables" aria-labelledby="comparable-title">
+                <h3 id="comparable-title">Last comparable sets</h3>
+                <ul data-active-comparables></ul>
+                <p class="muted" data-no-comparables hidden>No comparable working sets logged yet.</p>
+            </section>
+
+            <form method="post" action="/sets" id="workout-set-form" data-set-form>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="session_id" value="{{ session.id }}">
+                <input type="hidden" name="exercise_id" id="exercise_id">
+                <input type="hidden" name="idempotency_key" value="{{ set_idempotency_key }}">
+                <div class="field-grid workout-input-grid">
+                    <div>
+                        <label for="reps">Reps</label>
+                        <input id="reps" name="reps" type="number" inputmode="decimal" min="0" step="0.5"
+                            required data-draft-field autocomplete="off">
+                    </div>
+                    <div>
+                        <label for="load">Weight</label>
+                        <input id="load" name="load" type="number" inputmode="decimal" min="0" step="0.5"
+                            data-weight-input data-draft-field autocomplete="off">
+                    </div>
+                </div>
+                <div class="field-grid workout-input-grid">
+                    <div>
+                        <label for="units">Units</label>
+                        <select id="units" name="units" data-display-unit data-draft-field>
+                            <option value="kg">kg</option>
+                            <option value="lb">lb</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="set_kind">Set type</label>
+                        <select id="set_kind" name="set_kind" data-draft-field>
+                            <option value="work">Work</option>
+                            <option value="warmup">Warm-up</option>
+                            <option value="drop">Drop</option>
+                            <option value="failure">Failure</option>
+                        </select>
+                    </div>
+                </div>
+                <details class="effort-controls">
+                    <summary>Effort controls</summary>
+                    <div class="field-grid workout-input-grid">
+                        <div>
+                            <label for="rpe">RPE</label>
+                            <input id="rpe" name="rpe" type="number" inputmode="decimal" min="1" max="10"
+                                step="0.5" data-draft-field>
+                        </div>
+                        <div>
+                            <label for="rir">RIR</label>
+                            <input id="rir" name="rir" type="number" inputmode="decimal" min="0" max="10"
+                                step="0.5" data-draft-field>
+                        </div>
+                    </div>
+                </details>
+                <div class="workout-save-dock" aria-label="Save current set">
+                    <button type="submit" class="primary save-set-button" data-save-button>Save set</button>
+                    <p class="set-save-status" data-set-status role="status" aria-live="polite">Ready to log your set.</p>
+                </div>
+            </form>
+
+            <a class="saved-sets-link" href="#saved-sets">View &amp; edit saved sets</a>
+            <div class="exercise-complete-row">
+                <button type="button" class="secondary" data-complete-exercise hidden>Mark exercise complete</button>
+                <span class="muted" data-exercise-complete-status aria-live="polite"></span>
+            </div>
+        </section>
+        {% else %}
+        <section class="card empty-workout-state" aria-labelledby="empty-workout-title">
+            <p class="eyebrow">Blank workout</p>
+            <h2 id="empty-workout-title">No exercises yet</h2>
+            <p>Add your first exercise below to begin logging this workout.</p>
+            {% if session.split_day_id is none %}<button type="button" class="primary empty-workout-add-first" data-open-first-exercise>Add your first exercise</button>{% endif %}
+        </section>
+        {% endif %}
+
+        <div class="workout-exercise-data" hidden aria-hidden="true">
+            {% for exercise in exercises %}
+            {% set target = targets_by_exercise.get(exercise.id) %}
+            {% set recommendation = recommended_by_exercise[exercise.id] %}
+            <div data-exercise-card data-exercise-id="{{ exercise.id }}" data-exercise-name="{{ exercise.display_name }}"
+                data-reps="{{ recommendation.reps if recommendation.reps is not none else '' }}"
+                data-load="{{ recommendation.load if recommendation.load is not none else '' }}"
+                data-units="{{ recommendation.units }}"
+                data-target-sets="{{ target.target_sets if target and target.target_sets is not none else '' }}"
+                data-target-reps-min="{{ target.target_reps_min if target and target.target_reps_min is not none else '' }}"
+                data-target-reps-max="{{ target.target_reps_max if target and target.target_reps_max is not none else '' }}"
+                data-fixed-sets="{{ 'true' if target and target.fixed_sets else 'false' }}"
+                data-extra="{{ 'true' if exercise.id in extra_ids else 'false' }}">
+                <ol data-comparable-sets>
+                    {% for comparable in last_comparable_by_exercise.get(exercise.id, []) %}
+                    <li>{{ comparable.reps }} reps{% if comparable.load is not none %} × {{ comparable.load }} {{ comparable.units }}{% else %} · Bodyweight{% endif %}{% if comparable.rpe is not none %} · RPE {{ comparable.rpe }}{% endif %} · {{ comparable.workout_date or comparable.completed_at[:10] }}</li>
+                    {% endfor %}
+                </ol>
+            </div>
+            {% endfor %}
+        </div>
+
+        <section class="workout-tools-grid" aria-label="Workout tools">
+        <details class="card workout-tools" id="extra-exercise-panel"{% if not exercises and session.split_day_id is none %} data-first-exercise-panel{% endif %}>
+            <summary>{% if not exercises and session.split_day_id is none %}Add your first exercise{% else %}Add an extra exercise{% endif %}</summary>
+            <p class="muted">Just for this workout. Your split and future workouts stay unchanged.</p>
+            {% if extra_choices %}
+            <form method="post" action="/sessions/{{ session.id }}/exercises">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="extra-exercise-search">Find an exercise</label>
+                <input id="extra-exercise-search" type="search" placeholder="Search the exercise library">
+                <label for="extra-exercise-id">Extra exercise</label>
+                <select id="extra-exercise-id" name="exercise_id" required>
+                    <option value="" disabled selected>Choose an exercise</option>
+                    {% for exercise in extra_choices %}<option value="{{ exercise.id }}">{{ exercise.display_name }}</option>{% endfor %}
+                </select>
+                <button type="submit">Add to this workout</button>
+            </form>
+            {% else %}<p>All available library exercises are already in this workout.</p>{% endif %}
+        </details>
+
+        {% if exercises and extra_choices %}
+        <details class="card workout-tools substitution-panel" id="substitution-panel">
+            <summary>Replace an exercise</summary>
+            <form method="post" action="/sessions/{{ session.id }}/substitute">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="field-grid">
+                    <div><label for="original_exercise_id">Original</label><select id="original_exercise_id"
+                        name="original_exercise_id">{% for exercise in exercises %}<option value="{{ exercise.id }}">{{ exercise.display_name }}</option>{% endfor %}</select></div>
+                    <div><label for="substitute_exercise_id">Replacement</label><select id="substitute_exercise_id"
+                        name="substitute_exercise_id">{% for exercise in extra_choices %}<option value="{{ exercise.id }}">{{ exercise.display_name }}</option>{% endfor %}</select></div>
+                </div>
+                <p id="substitution-reason" class="muted" aria-live="polite">Choose an exercise to see matching alternatives.</p>
+                <button id="apply-substitution" type="submit" class="secondary" disabled>Replace exercise</button>
+            </form>
+        </details>
+        {% endif %}
+
+        <section class="workout-end-actions" aria-label="Finish or discard workout">
+        <form method="post" action="/sessions/{{ session.id }}/complete" class="finish-workout-form"
+            data-finish-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <p class="finish-warning" data-finish-warning role="alert" hidden></p>
+            <button type="submit" class="primary finish-workout-button">Finish workout</button>
+            <button type="button" class="secondary" data-discard-draft hidden>Discard unsaved draft</button>
+        </form>
+        {% with delete_workout_label='Discard workout' %}{% include 'workouts/delete_workout.html' %}{% endwith %}
+        </section>
+
+        <details class="card workout-history" id="saved-sets" data-session-history>
+            <summary><span>Saved sets</span><span data-logged-set-count>{{ sets|length }}</span></summary>
+            {% if not sets %}<p class="muted workout-no-sets">No sets logged yet. Your sets will appear here after you add an exercise and save a set.</p>{% endif %}
+            <div class="set-list" data-set-list>
+                {% for set in sets %}
+                <article class="set-row" id="set-{{ set.id }}" data-set-id="{{ set.id }}"
+                    data-set-order="{{ set.set_order }}"
+                    data-exercise-id="{{ set.exercise_id }}" data-set-kind="{{ set.set_kind }}"
+                    data-idempotency-key="{{ set.idempotency_key }}">
+                    <strong>{{ set.display_name }}</strong>
+                    <span>{{ set.reps }} reps{% if set.load is not none %} × {{ set.load }} {{ set.units }}{% endif %}</span>
+                    <small>Set {{ set.set_order }} · {{ set.set_kind|capitalize }}</small>
+                    {% include 'workouts/saved_set_editor.html' %}
+                    <div class="set-attachments"><a href="/videos?set_id={{ set.id }}">Attach video</a>{% if set_videos.get(set.id) %}<a href="/videos?set_id={{ set.id }}#clips">View {{ set_videos[set.id]|length }} clip(s)</a>{% endif %}</div>
+                </article>
+                {% endfor %}
+            </div>
+            <template data-set-editor-template>{% with set={'id': '', 'reps': '', 'load': none, 'units': 'kg'} %}{% include 'workouts/saved_set_editor.html' %}{% endwith %}</template>
+            <div data-set-management{% if not sets %} hidden{% endif %}>
+
+                <form method="post" action="/sets/undo" data-undo-form>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="session_id" value="{{ session.id }}">
+                    <button type="submit" class="danger">Undo last set</button>
+                </form>
+            </div>
+        </details>
+
+        </section>
+
+        <details class="card workout-tools">
+            <summary>Workout date and phase</summary>
+            <p>Today · <strong>{{ calendar.today }}</strong> · {{ calendar.timezone }}</p>
+            {% if calendar.current %}<h2>{{ calendar.current.name }}</h2><p>{{ calendar.current.kind|capitalize }} · Week {{ calendar.week }} · Day {{ calendar.day }} · {{ calendar.days_remaining }} days after today</p>{% if calendar.current.tempo %}<p>Tempo: {{ calendar.current.tempo }}</p>{% endif %}<p>{{ calendar.current.notes }}</p>{% if calendar.review_due %}<p><strong>Phase review due.</strong></p>{% endif %}{% else %}<p>No phase scheduled today. <a href="/program#phases">Set up phases</a></p>{% endif %}
+            {% if calendar.next %}<small>Next: {{ calendar.next.name }} on {{ calendar.next.starts_on }}</small>{% endif %}
+            <hr><p>Workout date: <strong>{{ session.workout_date or 'Not recorded' }}</strong>{% if session_phase %} · Saved phase: {{ session_phase.name }}{% endif %}</p>
+            {% if session.workout_date and session.workout_date != calendar.today %}<p class="muted">You are resuming an earlier workout. Complete it before starting today's workout.</p>{% endif %}
+            {% if not sets %}<form method="post" action="/sessions/{{ session.id }}/date"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Workout date<input name="workout_date" type="date" required value="{{ session.workout_date or calendar.today }}"></label><button type="submit">Set workout date</button></form>{% endif %}
+        </details>
+
+        <details class="workout-notification" data-session-id="{{ session.id }}" data-session-name="{{ session.name }}">
+            <summary>Lock-screen shortcut</summary>
+            <p>Show your current lift in a notification on this device. Tap it to return. Updates happen while this page is open; your phone controls how long it stays visible.</p>
+            <p class="muted">One notification per workout. Reopening the app will not resend it. While it remains visible, changing lifts updates it. After opening or dismissing it, turn this option off and on to show it again.</p>
+            <p class="muted">On iPhone, use Safari's Share menu to Add to Home Screen, then open Workout from that icon. This is a regular notification, not an iPhone Live Activity.</p>
+            <button type="button" id="workout-notification-toggle">Enable workout notification</button>
+            <p id="workout-notification-status" role="status"></p>
+        </details>
+        <p><a href="/history">Workout history</a></p>
+    </main>
+    {% include 'shared/app_footer.html' %}
+</body>
+</html>

@@ -1,0 +1,13 @@
+{% extends 'shared/layout.html' %}
+{% block content %}
+<header class="page-header"><div><p class="eyebrow">Your private tracker</p><h1>Make it yours</h1></div></header>
+<section class="card account-preferences">
+    <p>Choose how your tracker looks and displays weights. You can change these anytime in Account.</p>
+    <form method="post" action="/account/preferences">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="onboarding" value="true">
+        {% include 'accounts/preference_fields.html' %}
+        <button type="submit" class="primary">Save &amp; start training</button>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends 'shared/layout.html' %}
+{% block content %}
+{% include 'integrations/pc_coach_status.html' %}
+<header class="page-header"><div><p class="eyebrow">Review before you change</p><h1>Coach</h1></div></header>
+<section class="card"><h2>Your weekly focus is on Overview</h2><p class="muted">A weekly review appears automatically from your logged workouts. No chat prompt needed.</p><a class="button-link" href="/overview#weekly-review">Read weekly review</a></section>
+<section class="card"><h2>Review a lift</h2><p class="muted">Get a suggestion for one exercise. Your program stays unchanged until you edit it.</p>
+<form method="post" action="/coaching/propose"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label for="coaching-proposal-search">Find an exercise</label><input id="coaching-proposal-search" type="search" data-exercise-search aria-controls="coaching-proposal-exercise" autocomplete="off" placeholder="Type to filter exercises"><label for="coaching-proposal-exercise">Exercise</label><select id="coaching-proposal-exercise" name="exercise_id" data-prompt="Choose an exercise" required>{% for exercise in exercises %}<option value="{{ exercise.id }}">{{ exercise.display_name }}</option>{% endfor %}</select><button class="primary">Review recent sets</button></form>
+<details><summary>Ask the local coach for more detail</summary><form method="post" action="/coaching/ollama"><label for="coaching-chat-search">Find an exercise</label><input id="coaching-chat-search" type="search" data-exercise-search aria-controls="coaching-chat-exercise" autocomplete="off" placeholder="Type to filter exercises"><label for="coaching-chat-exercise">Exercise</label><select id="coaching-chat-exercise" name="exercise_id" data-prompt="Choose an exercise" required>{% for exercise in exercises %}<option value="{{ exercise.id }}">{{ exercise.display_name }}</option>{% endfor %}</select><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button {% if request.state.cloud_mode and (not pc_status.online or pc_status.pending) %}disabled{% endif %}>Get a coach suggestion</button></form></details>
+</section>
+<section><div class="section-heading"><h2>Suggestions to review</h2></div>
+{% for proposal in proposals if proposal.validation_state in ['pending','valid'] %}
+{% include 'integrations/proposal_card.html' %}
+{% else %}<section class="card"><p class="muted">You're all caught up. Review a lift above when you want a suggestion.</p></section>{% endfor %}
+</section>
+<details class="card"><summary>Past suggestions</summary>{% for proposal in proposals if proposal.validation_state not in ['pending','valid'] %}{% include 'integrations/proposal_card.html' %}{% else %}<p class="muted">No past suggestions.</p>{% endfor %}</details>
+<section class="card"><h2>Ask a follow-up</h2><p class="muted">Chat is still here when you want to discuss a specific lift or your recovery.</p><a class="button-link" href="/coaching/chat">Open coach chat</a></section>
+{% endblock %}

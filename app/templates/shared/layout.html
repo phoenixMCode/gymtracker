@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    {% include 'shared/theme_meta.html' %}
+    <title>{{ page_title }} — Workout</title>
+    <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    {% if page_title == 'Overview' %}<link rel="stylesheet" href="/static/muscle-monochrome.css?v={{ asset_version }}">{% endif %}
+    {% include 'shared/app_shell_scripts.html' %}
+</head>
+<body{% if page_title == 'Progress' %} class="progress-page"{% endif %}>
+    <div class="page-loading-veil" data-visible="false" aria-hidden="true"><span class="loading-plate" role="img" aria-label="Loading"></span></div>
+    {% include 'shared/nav.html' %}
+    {% if resume_workout %}
+    {% include 'workouts/resume_workout_bar.html' %}
+    {% endif %}
+    <main class="shell{% if page_title == 'Overview' %} shell-overview{% endif %}">{% block content %}{% endblock %}</main>
+    {% include 'shared/app_footer.html' %}
+</body>
+</html>

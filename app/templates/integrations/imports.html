@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">{% include 'shared/theme_meta.html' %}<title>Notion history</title><link rel="stylesheet" href="/static/app.css?v={{ asset_version }}"></head>
+<body><main class="shell"><a href="/program">← Program</a><header class="page-header"><div><p class="eyebrow">Your archive</p><h1>Notion history</h1></div></header>
+<section class="card"><p>{{ counts.notion_records }} source rows · {{ counts.notion_history }} exercise history entries · {{ counts.notion_pages }} pages</p>
+<p>Weights are in pounds, as confirmed. Original values, notes, program rows and source relationships are retained. Matching exercises share one library entry; their source records remain preserved.</p>
+<p class="muted">Imported history is separate from live workout statistics and coaching until workout grouping, copied histories and tracking conventions are reviewed. Blank normalized values are never treated as zero.</p></section>
+<form method="get" action="/imports" class="card"><label>Exercise<select name="exercise_id"><option value="">All exercises</option>{% for e in exercises %}<option value="{{ e.id }}" {% if exercise_id == e.id %}selected{% endif %}>{{ e.display_name }} · {{ e.source_label }} · #{{ e.id }}</option>{% endfor %}</select></label>
+<label><input type="checkbox" name="issues_only" value="true" {% if issues_only %}checked{% endif %}> Only entries needing review</label><button>Filter history</button></form>
+<p>{{ total }} entries · page {{ page }}</p>
+{% for row in rows %}<article class="card"><h2>{{ row.display_name }}</h2><p>{{ row.recorded_at or 'Date missing' }} {% if row.recorded_at %}(UTC){% endif %}</p>
+<p><strong>{{ row.original_reps or 'Reps missing' }}</strong> reps · <strong>{{ row.original_load or 'Load missing' }}</strong> {{ row.units }}</p>
+<small>{{ row.source_label }}</small>{% if row.review_reason %}<p>{{ row.review_reason }}</p>{% endif %}
+<a href="/imports/source?key={{ row.source_key|urlencode }}">View original record</a></article>{% endfor %}
+{% if page > 1 %}<a class="button-link" href="/imports?page={{ page-1 }}{% if exercise_id %}&exercise_id={{ exercise_id }}{% endif %}&issues_only={{ 'true' if issues_only else 'false' }}">Previous</a>{% endif %}
+{% if page*50 < total %}<a class="button-link" href="/imports?page={{ page+1 }}{% if exercise_id %}&exercise_id={{ exercise_id }}{% endif %}&issues_only={{ 'true' if issues_only else 'false' }}">Next</a>{% endif %}
+<section class="card"><h2>Other preserved records</h2><p>Body-weight logs, weekly plans and unmatched rows need review before mapping to live records.</p>
+{% for row in unmapped %}<details><summary>{{ row.title }}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ row.raw_json }}</pre><a href="/imports/source?key={{ row.source_key|urlencode }}">Original record</a></details>{% endfor %}</section>
+</main>{% include 'shared/app_footer.html' %}</body></html>
