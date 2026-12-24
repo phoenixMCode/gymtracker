@@ -21,6 +21,10 @@ class Settings:
     worker_token: str = ""
     pc_dashboard_url: str = ""
     additional_user_ids: tuple[str, ...] = ()
+    onboarding_split_email: str = ""
+    onboarding_split_name: str = ""
+    onboarding_split_days: str = ""
+    onboarding_split_rest_after: str = ""
 
     @property
     def database_target(self) -> str | Path:
@@ -45,6 +49,10 @@ def get_settings() -> Settings:
         supabase_key=os.getenv('SUPABASE_PUBLISHABLE_KEY', ''),
         owner_user_id=os.getenv('OWNER_USER_ID', ''),
         additional_user_ids=tuple(value.strip() for value in os.getenv('ADDITIONAL_USER_IDS', '').split(',') if value.strip()),
+        onboarding_split_email=os.getenv('ONBOARDING_SPLIT_EMAIL', '').strip(),
+        onboarding_split_name=os.getenv('ONBOARDING_SPLIT_NAME', '').strip(),
+        onboarding_split_days=os.getenv('ONBOARDING_SPLIT_DAYS', ''),
+        onboarding_split_rest_after=os.getenv('ONBOARDING_SPLIT_REST_AFTER', '').strip(),
         app_url=app_url,
         worker_token=os.getenv('PC_WORKER_TOKEN', ''),
         pc_dashboard_url=os.getenv('PC_DASHBOARD_URL', '').rstrip('/'),
@@ -52,6 +60,8 @@ def get_settings() -> Settings:
 
 
 def validate_configuration(settings):
+    from app.programs.onboarding import split_preset
+    split_preset(settings, settings.onboarding_split_email)
     if not settings.cloud_mode:
         return
     if not settings.database_url.startswith(('postgresql://', 'postgres://')):

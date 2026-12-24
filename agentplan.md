@@ -192,3 +192,6 @@
 - [x] Preserve the current/starter split when blank; atomically save preferences and activate a custom split when supplied.
 - [x] Keep existing split rows and day definitions. Add focused synthetic regression coverage.
 - [ ] Run the Python preference tests and full suite in an environment where Python is permitted; verify mobile onboarding layout.
+- [x] Add the user-targeted first-login preset by verified email with a female diagram default, five workout labels, two rest slots and editable fields.
+- [x] Validate the preset through synthetic matching/render/save coverage; 18/18 JavaScript tests, JavaScript syntax and `git diff --check` passed.
+- [ ] Configure the private deployment values and confirm the account is allowlisted; deploy only after Python tests, mobile onboarding, production backup and permission checks are resolved.

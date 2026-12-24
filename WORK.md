@@ -346,3 +346,6 @@
 # 2026-12-23 - First-login split builder
 - Added an optional split name and workout-day list to first-login onboarding. Empty builder fields preserve the current/starter split. Custom split creation and account-preference save share a transaction; existing split definitions remain stored.
 - Added isolated preference tests for builder rendering, keeping an existing split, custom activation, and rejection of partial input. Python execution remains blocked by Windows Application Control; JavaScript suite and static checks are used here.
+- Added an exact verified-email onboarding preset for one account: female model preselected, five requested workout labels, and rest slots after workout days 2 and 5. User can edit the prefilled values before save. The focus note names hip thrusts, leg press and Romanian deadlifts; exercise assignments stay user-editable in Program.
+- Added synthetic checks for matching, prefill, save and seven-slot rotation. JavaScript: 18/18 passed; static JS syntax and `git diff --check` passed. Python test launch remains blocked by Windows Application Control (OS error 4551).
+- Deployment-specific `ONBOARDING_SPLIT_*` values and account allowlisting remain outstanding. No user email was added to source, and no push/deployment/live account data changed.

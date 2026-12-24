@@ -12,6 +12,8 @@ After deploying the multi-user implementation:
 
 There can be five accounts total, including the owner. Creating a Supabase account alone does not grant app access. New accounts start with the default program and no workouts, weight entries, goals, or imported history from the owner. At first login, the person can optionally name a split and enter one workout day per line; leaving the builder blank keeps the starter split. Rest days and exercise assignments can be added later in Program.
 
+An optional `ONBOARDING_SPLIT_EMAIL`, `ONBOARDING_SPLIT_NAME`, `ONBOARDING_SPLIT_DAYS` and `ONBOARDING_SPLIT_REST_AFTER` preset can prefill the builder for one verified email. Use `|` between workout day names and comma-separated 1-based day numbers for rest slots. Keep the target email in deployment settings rather than source control. The person can edit the prefilled values before saving.
+
 ## Password changes and removal
 
 Manage password changes in Supabase as agreed. No email delivery or password-reset screen is needed in this app.

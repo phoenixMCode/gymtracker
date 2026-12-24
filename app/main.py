@@ -47,6 +47,7 @@ from app.integrations.coaching import present_proposal, rules_based_proposal
 from app.accounts.config import get_settings, validate_configuration
 from app.database.connection import connect, migrate, transaction
 from app.programs.muscle_catalog import MUSCLE_GROUPS, save_roles
+from app.programs.onboarding import split_preset
 from app.programs.muscles import muscle_map, recommend_substitutions, set_muscles
 from app.integrations.ollama import chat, propose_json
 from app.programs.phases import (
@@ -438,6 +439,7 @@ def save_account_preferences(
     onboarding: bool = Form(default=False),
     split_name: str = Form(default=''),
     split_days: str = Form(default=''),
+    split_rest_after: str = Form(default=''),
 ) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     if display_units not in {'lb', 'kg'}:
@@ -449,14 +451,36 @@ def save_account_preferences(
         diagram_model = saved['diagram_model'] if saved else 'male'
     day_names = [line.strip() for line in split_days.splitlines() if line.strip()]
     split_name = split_name.strip()
-    if onboarding and (split_name or day_names):
-        if not split_name or not day_names or len(split_name) > 120 or len(day_names) > 28 or any(len(day) > 120 for day in day_names):
-            raise HTTPException(status_code=422, detail='Enter a split name and 1 to 28 workout day names (up to 120 characters each)')
+    rest_text = split_rest_after.strip()
+    if onboarding and (split_name or day_names or rest_text):
+        try:
+            rest_after = [int(item.strip()) for item in rest_text.split(',') if item.strip()]
+        except ValueError:
+            raise HTTPException(status_code=422, detail='Enter rest positions as workout day numbers, separated by commas') from None
+        if (
+            not split_name or not day_names or len(split_name) > 120 or len(day_names) > 28
+            or len(day_names) + len(rest_after) > 28
+            or any(len(day) > 120 for day in day_names)
+            or len(rest_after) != len(set(rest_after))
+            or any(position < 1 or position > len(day_names) for position in rest_after)
+        ):
+            raise HTTPException(status_code=422, detail='Enter a split name and 1 to 28 workout day names; rest positions must match a day number')
     try:
         if onboarding and day_names:
             with connect(settings.database_target) as database, transaction(database):
                 preferences.save_in_transaction(database, diagram_model, display_units)
-                create_split(database, split_name, day_names)
+                split = create_split(database, split_name, day_names)
+                if rest_text:
+                    day_ids = [row['id'] for row in database.execute(
+                        'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split['id'],)
+                    ).fetchall()]
+                    pattern = []
+                    rest_positions = set(rest_after)
+                    for position, day_id in enumerate(day_ids, start=1):
+                        pattern.append(day_id)
+                        if position in rest_positions:
+                            pattern.append(None)
+                    save_calendar_pattern(database, split['id'], pattern)
         else:
             preferences.save(settings.database_target, diagram_model, display_units)
     except ValueError as error:
@@ -475,8 +499,11 @@ def onboarding_page(request: Request):
     if saved:
         return RedirectResponse('/overview', status_code=303)
     token = csrf_token(request)
+    preset = split_preset(settings, getattr(request.state, 'account_email', None))
     response = templates.TemplateResponse(request, 'accounts/onboarding.html', {
-        'page_title': 'Welcome', 'csrf_token': token, 'diagram_model': None, 'display_units': 'lb',
+        'page_title': 'Welcome', 'csrf_token': token,
+        'diagram_model': preset['diagram_model'] if preset else None, 'display_units': 'lb',
+        'split_preset': preset,
     })
     response.set_cookie('csrf_token', token, httponly=True, secure=settings.cloud_mode, samesite='strict')
     return response

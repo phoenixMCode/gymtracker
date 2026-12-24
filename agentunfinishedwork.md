@@ -36,6 +36,12 @@ Continue `codex/private-users-and-diagram-preferences`: complete and verify the 
 - Existing split rows and day definitions remain stored when a custom split is activated. Rest days and exercise assignment continue through Program.
 - Added regression coverage for blank-builder preservation, custom split activation and invalid partial input. Python execution remains blocked here, so these tests still need a permitted run.
 
+## User-specific first-login preset
+- Added deployment-configured, exact verified-email matching so one first-login account sees a prefilled split; the target email is not stored in the repository.
+- The preset preselects the female diagram and the five requested workout labels. Rest slots follow workout days 2 and 5, creating a seven-slot rotation. The onboarding note prioritizes hip thrusts, leg press and RDL and tells her to assign exercises in Program; no exercise prescription or sets/reps were invented.
+- Extended synthetic tests to check email matching, onboarding prefill, save behavior and the persisted rotation. JavaScript suite: 18/18 passed; JS syntax and `git diff --check` passed. Python execution remains blocked by Windows Application Control (OS error 4551).
+- The deployed app still needs the four `ONBOARDING_SPLIT_*` settings and the code branch deployed before Serenity sees the preset. Neither was changed here; no push, deploy or live account/database mutation occurred.
+
 ## Remaining work
 - Run Python tests, Python compile/lint and wheel-content checks in an environment where Python can start; these import corrections have not yet been runtime-tested.
 - No unused assets, functions or dependencies were confirmed for deletion; the audit explains retained runtime/source files.
@@ -45,4 +51,4 @@ Continue `codex/private-users-and-diagram-preferences`: complete and verify the 
 - Merge/deploy and live verification remain out of scope for this local continuation; nothing was pushed, merged or deployed.
 
 ## Next action
-Run Python verification in a permitted environment, then perform iPhone 14 checks. Before deployment, confirm production schema/backup and database-role permissions. Pushing this feature branch alone should not change workout history, but deployment applies migration 16 and account-security setup.
+Run Python verification in a permitted environment. Before deployment, set the account-specific preset environment values and confirm Serenity's Supabase user ID is allowlisted; then verify iPhone onboarding and production schema/backup/permissions. No deployment or live account/database mutation has occurred.

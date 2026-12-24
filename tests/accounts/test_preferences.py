@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 import pytest
 from fastapi.testclient import TestClient
 from app.accounts import auth, preferences
+from app.programs.onboarding import split_preset
 from app import main
 from app.database.connection import connect, transaction
 from app.workouts.training import create_split
@@ -81,6 +82,7 @@ def test_first_login_split_builder_creates_custom_active_split(new_account):
         **payload,
         'split_name':'Upper / lower',
         'split_days':'Upper A\nLower A\nUpper B\nLower B',
+        'split_rest_after':'2,4',
     })
     assert response.status_code == 303 and response.headers['location'] == '/overview'
     with connect(main.settings.database_target) as database:
@@ -89,10 +91,60 @@ def test_first_login_split_builder_creates_custom_active_split(new_account):
         starter = database.execute('SELECT id,is_active FROM split_templates WHERE name=?', ('Starter split',)).fetchone()
     assert split['name'] == 'Upper / lower'
     assert [day['day_name'] for day in days] == ['Upper A', 'Lower A', 'Upper B', 'Lower B']
+    with connect(main.settings.database_target) as database:
+        pattern = json.loads(database.execute(
+            'SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?', (split['id'],)
+        ).fetchone()['pattern_json'])
+    assert pattern[2] is None and pattern[-1] is None
     assert starter['is_active'] == 0
     with connect(main.settings.database_target) as database:
         starter_days = database.execute('SELECT day_name FROM split_days WHERE split_id=? ORDER BY day_order', (starter['id'],)).fetchall()
     assert [day['day_name'] for day in starter_days] == ['Push', 'Pull', 'Legs']
+
+
+def test_onboarding_preset_prefills_only_for_matching_verified_email(new_account, monkeypatch):
+    main.settings = replace(
+        main.settings,
+        onboarding_split_email='trainee@example.test',
+        onboarding_split_name='Glutes, back and core',
+        onboarding_split_days='Glutes and hammies|Back and bi|Glutes and quads|Back and bi|Abs and cardio',
+        onboarding_split_rest_after='2,5',
+    )
+    async def verified(*args, **kwargs):
+        return {'id':'owner', 'email':'trainee@example.test'}
+    monkeypatch.setattr(auth, 'auth_request', verified)
+    preset = split_preset(main.settings, 'trainee@example.test')
+    assert preset['days'].splitlines() == [
+        'Glutes and hammies', 'Back and bi', 'Glutes and quads', 'Back and bi', 'Abs and cardio',
+    ]
+    assert preset['rest_after'] == '2,5' and preset['diagram_model'] == 'female'
+    assert split_preset(main.settings, 'another@example.test') is None
+    page = new_account.get('/onboarding')
+    assert page.status_code == 200
+    assert 'name="diagram_model" value="female" required checked' in page.text
+    assert 'value="Glutes, back and core"' in page.text
+    assert 'value="2,5"' in page.text
+    response = new_account.post('/account/preferences', data={
+        'csrf_token':new_account.cookies['csrf_token'], 'onboarding':'true',
+        'diagram_model':'female', 'display_units':'lb',
+        'split_name':preset['name'], 'split_days':preset['days'],
+        'split_rest_after':preset['rest_after'],
+    })
+    assert response.status_code == 303
+    with connect(main.settings.database_target) as database:
+        split = database.execute(
+            'SELECT id,name FROM split_templates WHERE is_active=1 ORDER BY id DESC LIMIT 1'
+        ).fetchone()
+        days = database.execute(
+            'SELECT id,day_name FROM split_days WHERE split_id=? ORDER BY day_order', (split['id'],)
+        ).fetchall()
+        pattern = json.loads(database.execute(
+            'SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?', (split['id'],)
+        ).fetchone()['pattern_json'])
+    assert split['name'] == preset['name']
+    assert [day['day_name'] for day in days] == preset['days'].splitlines()
+    assert [pattern[0], pattern[1], pattern[3], pattern[4], pattern[5]] == [day['id'] for day in days]
+    assert pattern[2] is pattern[6] is None
 
 
 def test_female_overlay_paths_match_supplied_geometry_and_centering():
