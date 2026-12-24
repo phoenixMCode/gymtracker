@@ -4,7 +4,9 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, main, pc_jobs
+from app.accounts import auth
+from app.integrations import pc_jobs
+from app import main
 from app.database.connection import connect
 
 

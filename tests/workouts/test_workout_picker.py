@@ -4,7 +4,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app import main, workout_calendar
+from app import main
+from app.workouts import calendar as workout_calendar
 from app.database.connection import connect, transaction
 from app.workouts.training import add_exercise, complete_session, create_session, log_set
 from app.workouts.calendar import move_schedule, prepare_schedule

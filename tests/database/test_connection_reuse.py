@@ -4,7 +4,8 @@ import httpx
 import pytest
 from psycopg.pq import TransactionStatus
 
-from app import auth, postgres
+from app.accounts import auth
+from app.database import postgres
 
 
 @pytest.mark.asyncio

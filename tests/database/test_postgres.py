@@ -7,7 +7,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, pc_jobs
+from app import main
+from app.integrations import pc_jobs
 from app.programs.baseline import install_baseline
 from app.database.transfer import copy_snapshot, source_snapshot
 from app.database.connection import connect, migrate, transaction

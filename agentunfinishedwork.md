@@ -14,7 +14,8 @@ Continue `codex/private-users-and-diagram-preferences`: complete and verify the 
 - Grouped male/female artwork, metadata and the female license under `app/static/anatomy`; moved inline overlays under `app/templates/anatomy`.
 - Updated imports, Jinja references, static URLs, package data, tests and CI discovery. Kept `app.main:app` and legacy anatomy static URL aliases.
 - Added `docs/repository-structure.md`, `docs/code-audit.md`, and organization entries in `WORK.md` and `agentplan.md`.
-- In a separate pending cleanup change, consolidated duplicate loading/plate and recency CSS declarations, duplicate keyframes and a redundant reduced-motion rule. Normalized `app.css` shrank by 1,065 bytes.
+- In separate cleanup commit `0d70e87`, consolidated duplicate loading/plate and recency CSS declarations, duplicate keyframes and a redundant reduced-motion rule. Normalized `app.css` shrank by 1,065 bytes.
+- Readiness review after the organization commit found stale `from app import ...` paths for tenancy, auth, PC jobs and workout calendar in the relocated code/tests. Updated those imports in `app/database/postgres.py` and the affected tests. Local import-target scan and all 18 JavaScript tests pass.
 
 ## Verification so far
 - All 18 JavaScript tests passed; all app JavaScript files passed `node --check`.
@@ -24,11 +25,19 @@ Continue `codex/private-users-and-diagram-preferences`: complete and verify the 
 - Python test launch via `uv run --offline python -m pytest -q --tb=short` is blocked by Windows Application Control (`Failed to spawn: python`, OS error 4551). uv created `.venv` (ignored) and built the editable package before the block.
 - A wheel build attempt is blocked by the same policy while uv inspects `.venv/Scripts/python.exe`; wheel contents are not verified.
 
+## Existing owner data impact review
+- `origin/main` has migrations 1–15. This branch adds migration 16, which only creates `account_preferences`; it does not update, copy or delete workout rows.
+- Startup maps the configured existing owner ID to the existing `gymtracker` schema. Additional IDs map to separate `gym_<uuid>` schemas.
+- Deployment startup also creates/binds an `account_owner` row and changes database permissions/RLS through `secure_tenant()`. These are production database changes and require the documented database role privileges. The live schema version, grants, backup and host branch auto-deploy settings were not inspected.
+- A branch push by itself does not execute application startup; GitHub Actions run tests. A hosting provider may create branch previews, and its project settings are not in the checkout.
+
 ## Remaining work
-- Run Python tests, Python compile/lint and wheel-content checks in an environment where Python can start.
-- Review the organization commit and then perform any verified code simplification in a separate cleanup commit. No unused assets, imports, functions or dependencies were confirmed for deletion; the report explains retained runtime/source files.
+- Run Python tests, Python compile/lint and wheel-content checks in an environment where Python can start; these import corrections have not yet been runtime-tested.
+- No unused assets, functions or dependencies were confirmed for deletion; the audit explains retained runtime/source files.
+- Run Python tests, compile/lint and wheel inspection in a permitted environment; these import corrections have not been runtime-tested.
+- Verify production schema version, backup/restore, database grants and branch deployment behavior before a production deployment.
 - Mobile iPhone 14 visual acceptance, production DB permissions/backup, two-real-account behavior and Safari account switching remain unverified; do not use production workout data during local verification.
 - Merge/deploy and live verification remain out of scope for this local continuation; nothing was pushed, merged or deployed.
 
 ## Next action
-Review the complete diff, correct any path/import issues, then commit the organization change locally. Run Python checks and inspect the built wheel when execution is available; record remaining device/production checks without claiming release readiness.
+Run Python verification in a permitted environment, then perform iPhone 14 checks. Before deployment, confirm production schema/backup and database-role permissions. Pushing this feature branch alone should not change workout history, but deployment applies migration 16 and account-security setup.

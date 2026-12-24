@@ -10,7 +10,8 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
 
-from app import auth, main, tenancy, preferences
+from app.accounts import auth, preferences, tenancy
+from app import main
 from app.accounts.config import validate_configuration
 from app.database.connection import connect
 from app.database.postgres import connection_pool, PostgresConnection
