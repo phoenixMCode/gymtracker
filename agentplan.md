@@ -183,5 +183,6 @@
 - [x] Update imports, static/template references, package data and recursive JavaScript CI test discovery; retain old anatomy static URL compatibility.
 - [x] Add repository structure and code audit guides; document no unreferenced asset/dependency deletion.
 - [x] JavaScript syntax checks, all 18 JavaScript tests, template/static reference audit and `git diff --check` pass.
+- [x] Consolidate duplicate loading/muscle CSS and reduced-motion rules in a separate cleanup change; remove 1,065 normalized CSS bytes.
 - [ ] Re-run Python tests, Python syntax/lint and wheel inspection; local Python execution is blocked by Windows Application Control.
 - [ ] iPhone 14 visual test, real-account/Safari isolation test, production database permission/backup verification and release remain separate pending work. No merge or deployment.
