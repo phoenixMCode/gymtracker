@@ -708,13 +708,12 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
             selected_ids = list(dict.fromkeys(substitutions.get(item['exercise_id'],item['exercise_id']) for item in planned))
             exercises=[by_id[eid] for eid in selected_ids]
             exercises += [by_id[eid] for eid in sorted(extra_ids | logged_ids) if eid not in selected_ids]
-        elif session['split_day_id'] is None:
-            # Empty workouts begin as a blank slate; only explicitly added or logged exercises appear.
-            selected_ids = list(dict.fromkeys([*sorted(extra_ids), *sorted(logged_ids)]))
-            by_id = {row['id']: row for row in library_exercises}
-            exercises = [by_id[eid] for eid in selected_ids if eid in by_id]
         else:
-            exercises = library_exercises
+            # A split day with no assignments is also blank, never the entire library.
+            # Preserve explicitly added and historically logged exercises.
+            selected_ids = sorted(extra_ids | logged_ids)
+            by_id = {row['id']: row for row in database.execute('SELECT * FROM exercises')}
+            exercises = [by_id[eid] for eid in selected_ids if eid in by_id]
         selected_exercise_ids = {e['id'] for e in exercises}
         extra_choices = [e for e in library_exercises if e['id'] not in selected_exercise_ids and 'Enter Exercise Name' not in e['display_name']]
         recommended_by_exercise = {

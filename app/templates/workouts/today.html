@@ -130,10 +130,14 @@
         </section>
         {% else %}
         <section class="card empty-workout-state" aria-labelledby="empty-workout-title">
-            <p class="eyebrow">Blank workout</p>
+            <p class="eyebrow">{% if session.split_day_id is none %}Blank workout{% else %}Unconfigured split day{% endif %}</p>
             <h2 id="empty-workout-title">No exercises yet</h2>
+            {% if session.split_day_id is not none %}
+            <p>No exercises are assigned to this split day. <a href="/program?exercise_day={{ session.split_day_id }}#split-day-{{ session.split_day_id }}">Edit this day in Program</a> to set up future workouts, or add an exercise just for today.</p>
+            {% else %}
             <p>Add your first exercise below to begin logging this workout.</p>
-            {% if session.split_day_id is none %}<button type="button" class="primary empty-workout-add-first" data-open-first-exercise>Add your first exercise</button>{% endif %}
+            {% endif %}
+            <button type="button" class="primary empty-workout-add-first" data-open-first-exercise>Add your first exercise</button>
         </section>
         {% endif %}
 
@@ -160,8 +164,8 @@
         </div>
 
         <section class="workout-tools-grid" aria-label="Workout tools">
-        <details class="card workout-tools" id="extra-exercise-panel"{% if not exercises and session.split_day_id is none %} data-first-exercise-panel{% endif %}>
-            <summary>{% if not exercises and session.split_day_id is none %}Add your first exercise{% else %}Add an extra exercise{% endif %}</summary>
+        <details class="card workout-tools" id="extra-exercise-panel"{% if not exercises %} data-first-exercise-panel{% endif %}>
+            <summary>{% if not exercises %}Add your first exercise{% else %}Add an extra exercise{% endif %}</summary>
             <p class="muted">Just for this workout. Your split and future workouts stay unchanged.</p>
             {% if extra_choices %}
             <form method="post" action="/sessions/{{ session.id }}/exercises">

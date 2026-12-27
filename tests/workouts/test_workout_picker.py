@@ -519,3 +519,33 @@ def test_cardio_sessions_are_collapsed_editable_and_removable(monkeypatch):
         assert client.post(f'/cardio/{entry_id}/delete', data={'csrf_token': 'bad'}).status_code == 403
         assert client.post(f'/cardio/{entry_id}/delete', data={'csrf_token': token}, follow_redirects=False).status_code == 303
         assert 'Manage sessions' not in client.get('/workout').text
+
+
+def test_empty_split_day_never_loads_the_whole_library():
+    from app.workouts.training import create_split, assign_template_exercise
+    with TestClient(main.app) as client:
+        client.get('/workout')
+        with connect(main.settings.database_path) as db, transaction(db):
+            split = create_split(db, 'Example split', ['Empty day', 'Configured day'])
+            days = db.execute('SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split['id'],)).fetchall()
+            empty_day, other_day = [row['id'] for row in days]
+            first = add_exercise(db, 'Added only today')
+            unrelated = add_exercise(db, 'Assigned to other day')
+            assign_template_exercise(db, other_day, unrelated['id'], 3, 8, 12)
+        token = client.cookies['csrf_token']
+        start = client.post('/workouts/start', data={'csrf_token': token, 'split_day_id': empty_day}, follow_redirects=False)
+        assert start.status_code == 303
+        url = start.headers['location']
+        session_id = int(url.split('session_id=')[1].split('#')[0])
+        page = client.get(url)
+        assert page.status_code == 200
+        assert 'No exercises yet' in page.text
+        assert 'Edit this day in Program' in page.text
+        assert 'data-exercise-card data-exercise-id=' not in page.text
+        added = client.post(f'/sessions/{session_id}/exercises', data={'csrf_token': token, 'exercise_id': first['id']}, follow_redirects=False)
+        assert added.status_code == 303
+        page = client.get(url)
+        assert 'data-exercise-name="Added only today"' in page.text
+        assert 'data-exercise-name="Assigned to other day"' not in page.text
+        with connect(main.settings.database_path) as db:
+            assert db.execute('SELECT COUNT(*) FROM template_exercises WHERE split_day_id=?', (empty_day,)).fetchone()[0] == 0
