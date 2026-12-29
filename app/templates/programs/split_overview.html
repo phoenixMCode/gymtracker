@@ -7,16 +7,17 @@
 <section class="card current-split-overview">
   <div class="saved-title"><h2>Current split</h2>{% if current %}<span class="saved-active">Active</span>{% endif %}</div>
   {% if current %}
-    <h3>{{ current.name }}</h3>
-    <p class="muted">{{ current.day_count }} workout days in your cycle</p>
-    <ol class="current-cycle">
+    <h3 class="current-split-name">{{ current.name }}</h3>
+    <p class="muted cycle-caption">{{ current.day_count }} workout days · {{ cycle|length }} cycle slots</p>
+    <ol class="current-cycle" role="list">
       {% for slot in cycle %}
-      <li>
+      <li class="cycle-slot">
+        <span class="cycle-number" aria-hidden="true">{{ loop.index }}</span>
         {% if slot['count'] is none %}
-          <strong>Rest day</strong>
+          <div class="cycle-rest">Rest day</div>
         {% else %}
           <details>
-            <summary><strong>{{ slot['name'] }}</strong><span class="muted"> · {{ slot['count'] }} exercises</span></summary>
+            <summary><span class="cycle-name">{{ slot['name'] }}</span><span class="cycle-count">{{ slot['count'] }} exercises</span><span class="cycle-chevron" aria-hidden="true"></span></summary>
             {% if slot['exercises'] %}<ol>{% for name in slot['exercises'] %}<li>{{ name }}</li>{% endfor %}</ol>
             {% else %}<p class="muted">No exercises assigned yet.</p>{% endif %}
           </details>
@@ -25,13 +26,15 @@
       {% endfor %}
     </ol>
   {% else %}
-    <p>No active split yet.</p>
+    <p class="muted">No active split yet.</p>
   {% endif %}
 </section>
-<section class="card">
+<section class="card split-library-links">
   <h2>Split library</h2>
-  <p class="muted">View, edit, create or activate saved splits.</p>
-  <a class="button-link" href="/program/splits">Manage saved splits</a>
-  {% if current %}<a class="button-link" href="/program/splits?edit={{ current.id }}">Edit current split</a>{% endif %}
+  <p class="muted">Create, edit or activate a saved split.</p>
+  <div class="split-card-actions">
+    <a class="button-link" href="/program/splits">View all splits</a>
+    {% if current %}<a class="button-link" href="/program/splits?edit={{ current.id }}">Edit current split</a>{% endif %}
+  </div>
 </section>
 {% endblock %}

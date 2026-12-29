@@ -1167,3 +1167,53 @@ nav.tabs a.active::before { content:none; }
 .current-cycle > li:last-child { border:0; }
 .current-cycle summary { min-height:2.5rem; padding:.45rem 0; }
 .current-cycle ol { padding-left:1.5rem; }
+
+/* Split summaries and the workout landing use compact, readable spacing. */
+.current-split-card .saved-title,
+.current-split-overview .saved-title { display:flex; align-items:center; justify-content:space-between; gap:.65rem; }
+.current-split-card .saved-title h2,
+.current-split-overview .saved-title h2 { margin:0; }
+.current-split-card .eyebrow { margin:0 0 .1rem; }
+.current-split-name { margin:.55rem 0 .1rem; font-size:1.15rem; font-weight:750; line-height:1.3; }
+.cycle-caption { margin:.15rem 0 .55rem; font-size:.88rem; }
+.split-cycle-preview { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin:.55rem 0 .75rem; font-size:.8rem; }
+.split-cycle-preview span:not(.muted) { border:1px solid var(--border); border-radius:999px; padding:.12rem .48rem; line-height:1.45; }
+.split-card-actions { display:flex; flex-wrap:wrap; gap:.45rem; margin-top:.65rem; }
+.split-card-actions .button-link { display:inline-flex; align-items:center; justify-content:center; min-height:2.5rem; padding:.4rem .75rem; margin:0; font-size:.9rem; }
+.current-split-overview .current-cycle { list-style:none; padding:0; margin:.45rem 0 0; }
+.current-split-overview .cycle-slot { display:grid; grid-template-columns:1.65rem minmax(0,1fr); align-items:start; gap:.4rem; padding:.15rem 0; border-bottom:1px solid var(--border); }
+.current-split-overview .cycle-slot:last-child { border-bottom:0; }
+.cycle-number { color:var(--muted); font-size:.85rem; font-variant-numeric:tabular-nums; text-align:center; padding-top:.55rem; }
+.current-split-overview .cycle-slot details { min-width:0; margin:0; padding:0; border:0; }
+.current-split-overview .cycle-slot summary { display:flex; align-items:center; gap:.4rem; min-height:2.45rem; padding:.4rem .1rem; margin:0; list-style:none; border:0; cursor:pointer; line-height:1.3; }
+.current-split-overview .cycle-slot summary::-webkit-details-marker { display:none; }
+.current-split-overview .cycle-slot summary::marker { content:""; }
+.current-split-overview .cycle-slot summary::after { content:none; }
+.cycle-name { font-weight:750; flex:1; min-width:0; }
+.cycle-count { color:var(--muted); font-size:.78rem; white-space:nowrap; }
+.cycle-chevron { width:.48rem; height:.48rem; flex:none; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg); margin:0 .3rem .2rem .1rem; }
+details[open] > summary .cycle-chevron { transform:rotate(225deg); margin-bottom:-.2rem; }
+.cycle-rest { font-weight:650; padding:.45rem .1rem; line-height:1.4; }
+.current-split-overview .cycle-slot ol { margin:.15rem 0 .55rem; padding-left:1.4rem; font-size:.9rem; }
+.current-split-overview .cycle-slot details > p { margin:.2rem 0 .55rem; }
+.workout-landing-page .workout-plan-hero { grid-template-columns:minmax(0,1fr); min-height:0; max-width:none; margin:0 0 .4rem; padding:.65rem .75rem; gap:.35rem; align-content:start; }
+.workout-landing-page .workout-plan-copy { gap:.12rem; }
+.workout-landing-page .workout-plan-copy h2 { font-size:clamp(1.5rem,6vw,2rem); line-height:1.12; text-wrap:initial; margin:.1rem 0; }
+.workout-landing-page .workout-plan-caption,
+.workout-landing-page .workout-next-up { font-size:.9rem; line-height:1.35; }
+.workout-landing-page .workout-plan-actions { display:flex; flex-wrap:wrap; align-items:center; justify-self:start; gap:.35rem .65rem; }
+.workout-landing-page .workout-plan-actions .workout-empty-action { width:auto; margin:0; }
+.workout-landing-page .workout-plan-actions .workout-empty-action button { width:auto; min-height:2.5rem; }
+.workout-landing-page .workout-plan-actions .workout-primary-action { width:auto; min-height:2.5rem; padding:.45rem .9rem; }
+.workout-landing-page .workout-yesterday-summary { margin:.2rem 0 0; padding:.4rem .6rem; gap:.1rem; }
+.workout-landing-page .cardio-tracker { margin:.4rem 0 .65rem; }
+@media(max-width:480px) {
+  .split-card-actions .button-link { flex:1 1 auto; }
+  .current-split-overview .cycle-slot summary { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.1rem .4rem; }
+  .current-split-overview .cycle-name { grid-column:1; grid-row:1; }
+  .current-split-overview .cycle-count { grid-column:1; grid-row:2; }
+  .current-split-overview .cycle-chevron { grid-column:2; grid-row:1/3; }
+}
+.workout-landing-page .workout-plan-actions { width:100%; }
+.workout-landing-page .workout-plan-actions form { flex:0 1 auto; width:auto; }
+.workout-landing-page .workout-plan-actions button { margin:0; }

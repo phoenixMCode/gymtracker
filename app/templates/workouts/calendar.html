@@ -47,12 +47,17 @@
 {% else %}
 <section class="card"><p>No future workouts are planned yet.</p></section>
 {% endif %}
-<section class="card current-split-card" id="split-overview">
-    <p class="eyebrow">Program</p>
-    <h2>Saved splits</h2>
-    {% if active_split %}<p>Current split <strong>{{ active_split.name }}</strong></p>
+<section class="card current-split-card" id="split-overview" aria-labelledby="saved-splits-heading">
+    <div class="saved-title"><div><p class="eyebrow">Program</p><h2 id="saved-splits-heading">Saved splits</h2></div>{% if active_split %}<span class="saved-active">Active</span>{% endif %}</div>
+    {% if active_split %}
+    <p class="current-split-name">{{ active_split.name }}</p>
+    <p class="muted cycle-caption">{{ split_days|length }} workout days · {{ split_pattern|length }} cycle slots</p>
+    {% if split_pattern %}<p class="split-cycle-preview"><span class="muted">Cycle preview</span> {% for slot in split_pattern[:3] %}<span>{{ slot.name }}</span>{% endfor %}{% if split_pattern|length > 3 %}<span>+{{ split_pattern|length - 3 }} more</span>{% endif %}</p>{% endif %}
     {% else %}<p class="muted">No active split yet.</p>{% endif %}
-    <a class="button-link" href="/program/splits/overview">View split overview</a>
+    <div class="split-card-actions">
+        <a class="button-link" href="/program/splits">View all splits</a>
+        {% if active_split %}<a class="button-link" href="/program/splits/overview">View split overview</a>{% endif %}
+    </div>
 </section>
 
 {% endblock %}
