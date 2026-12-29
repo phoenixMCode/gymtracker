@@ -45,7 +45,7 @@
             {% else %}<a class="button-link" href="/?session_id={{ session.id }}#log-set">View / edit workout</a>{% endif %}
             {% include 'workouts/delete_workout.html' %}
         </details>{% else %}<section class="card">
-            <p class="muted">Your workouts will appear here.</p>
+            <div class="history-empty"><strong>No workouts logged yet</strong><p class="muted">Start a workout to build your training history.</p><a class="button-link" href="/workout">Go to workout</a></div>
         </section>{% endfor %}
     </main>
     {% include 'shared/app_footer.html' %}

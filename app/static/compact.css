@@ -278,3 +278,54 @@ body.overview-page .app-footer { flex: none; padding: .1rem 1rem; font-size: .6r
 #split-overview .program-library-link { display:flex; align-items:center; justify-content:space-between; width:100%; margin:.2rem 0 0; min-height:2.75rem; padding:.4rem .55rem; background:transparent; color:var(--muted); border-radius:.5rem; border-top:1px solid var(--control); font-size:.8rem; text-align:left; }
 @media(min-width:700px) { #calendar-week.calendar-grid > .calendar-day,#calendar-week.calendar-grid > .calendar-day.is-today { flex-basis:calc((100% - 1.65rem) / 4); width:calc((100% - 1.65rem) / 4); } }
 @media(max-height:700px) { .shell .calendar-page-header { margin-bottom:.45rem; } #calendar-week.calendar-grid { margin-bottom:.45rem; } #calendar-week.calendar-grid > .calendar-day,#calendar-week.calendar-grid > .calendar-day.is-today { min-height:6rem; padding:.5rem; } .shell #split-overview.current-split-card { padding:.65rem; } #split-overview .current-split-name { margin-top:.35rem; } #split-overview .cycle-caption { margin-bottom:.45rem; } #split-overview .split-cycle-summary { padding:.4rem .55rem; } }
+
+/* Native-style visual rhythm: one main action and simple disclosure rows. */
+.shell .progress-history-link, .shell .library-back { min-height:2.75rem; gap:.25rem; padding:.5rem .75rem; font-size:.8rem; background:var(--gum-tint); color:var(--gum-ink); border-radius:.7rem; }
+.progress-page .overview-deck { padding:.7rem .15rem .45rem; border-radius:1rem; background:color-mix(in srgb,var(--panel) 92%,white); border:1px solid var(--control); box-shadow:none; }
+.progress-page .overview-deck-stage { grid-template-columns:2.75rem minmax(0,1fr) 2.75rem; gap:0; }
+.progress-page .overview-deck-arrow { width:2.75rem; min-height:2.75rem; background:transparent; }
+.progress-page .overview-slide-main { min-height:0; }
+.progress-page .stats-period { margin:0 0 .2rem; color:var(--muted); font-size:.72rem; text-align:center; }
+.progress-page .overview-slide h3 { margin:.15rem 0 .1rem; }
+.progress-page .overview-slide-main .line-chart { max-height:11rem; }
+.progress-page .overview-slide-explanation { margin-top:.2rem; }
+.progress-page .progress-search-panel { border-color:var(--control); box-shadow:none; border-radius:.85rem; }
+.progress-page .progress-search-form button { background:var(--gum); color:var(--gum-ink); }
+.progress-page .progress-exercises { background:var(--panel); }
+.account-settings { border:1px solid var(--control); border-radius:1rem; overflow:hidden; background:var(--panel); }
+.shell .account-settings .compact-section { margin:0; border:0; border-bottom:1px solid var(--control); border-radius:0; }
+.shell .account-settings .compact-section:last-child { border-bottom:0; }
+.shell .account-settings .compact-section > summary { min-height:3.6rem; padding:.7rem .9rem; }
+.shell .account-settings .compact-section > summary small { margin-top:.15rem; }
+.shell .account-settings .compact-section[open] > summary { margin-inline:-.8rem; }
+.shell .current-split-overview, .shell .split-library-links, .shell.saved-splits .split-library-list { background:var(--panel); border:1px solid var(--control); border-radius:1rem; padding:.8rem; box-shadow:none; margin:0 0 .65rem; }
+.shell .current-split-overview .saved-title h2, .shell.saved-splits .split-library-list > h2 { font-size:1rem; color:var(--muted); margin:0; }
+.shell .current-split-overview .saved-active, .shell.saved-splits .saved-active { border:0; border-radius:99px; padding:.2rem .6rem; color:var(--gum-ink); background:var(--gum-tint); font-size:.75rem; font-weight:650; }
+.shell .current-split-overview .current-split-name { font-size:1.25rem; margin:.45rem 0 .1rem; }
+.shell .current-split-overview .cycle-slot { border-color:var(--control); }
+.shell .current-split-overview .cycle-number { display:grid; place-items:center; width:1.4rem; height:1.4rem; padding:0; margin-top:.45rem; border-radius:50%; background:var(--gum-tint); color:var(--gum-ink); font-weight:650; }
+.shell .current-split-overview .cycle-slot summary { min-height:2.75rem; }
+.shell .split-library-links h2 { font-size:1rem; margin:0; }
+.shell .split-library-links p { font-size:.8rem; margin:.3rem 0; }
+.shell .split-library-links .split-card-actions { margin-top:.5rem; }
+.shell .split-library-links .split-card-actions a { flex:1; min-height:2.75rem; font-size:.8rem; }
+.shell .split-library-links .split-card-actions a:first-child { background:var(--gum); color:var(--gum-ink); }
+.shell.saved-splits .library-note { margin:.2rem 0 .85rem; font-size:.83rem; line-height:1.4; }
+.shell.saved-splits .saved-card { border:0; border-bottom:1px solid var(--control); border-radius:0; padding:.6rem 0; margin:0; }
+.shell.saved-splits .saved-card:last-child { border-bottom:0; }
+.shell.saved-splits .split-day-count { margin:.25rem 0; font-size:.8rem; }
+.shell.saved-splits .saved-card > details { margin:.2rem 0; }
+.shell.saved-splits .saved-card > details > summary { min-height:2.75rem; align-content:center; font-size:.85rem; cursor:pointer; }
+.shell.saved-splits .saved-actions { margin:.3rem 0; }
+.shell.saved-splits .saved-actions .saved-edit-link, .shell.saved-splits .saved-actions button { min-height:2.75rem; display:inline-flex; align-items:center; padding:.55rem .75rem; font-size:.8rem; background:var(--gum); color:var(--gum-ink); }
+.shell.saved-splits .split-create { background:var(--panel); }
+.history-page .history-empty { padding:.75rem; text-align:center; background:var(--panel); border:1px solid var(--control); border-radius:1rem; }
+.history-page .history-empty p { font-size:.85rem; margin:.35rem 0 .65rem; }
+.history-page .history-empty .button-link { background:var(--gum); color:var(--gum-ink); min-height:2.75rem; }
+.workout-landing-page .workout-plan-hero { background:var(--panel); border:1px solid var(--control); border-radius:1rem; padding:.8rem; }
+.workout-landing-page .workout-plan-actions { justify-self:stretch; width:100%; }
+.workout-landing-page .workout-plan-actions form { flex:1; min-width:0; }
+.workout-landing-page .workout-plan-actions .workout-primary-action, .workout-landing-page .workout-plan-actions .workout-empty-action button { width:100%; min-height:2.75rem; font-size:.9rem; }
+.workout-landing-page .workout-plan-actions .workout-rest-action { background:var(--gum); color:var(--gum-ink); }
+.workout-landing-page .cardio-tracker.cardio-daily-card { background:var(--panel); border-color:var(--control); }
+@media(max-height:700px) { .progress-page .overview-deck { padding:.4rem .15rem .2rem; } .progress-page .overview-slide-main .line-chart { max-height:8.5rem; } }

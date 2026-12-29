@@ -72,6 +72,7 @@
     const firstExerciseButton = page.querySelector('[data-open-first-exercise]');
     const firstExercisePanel = page.querySelector('[data-first-exercise-panel]');
     if (firstExerciseButton && firstExercisePanel) {
+      firstExercisePanel.dataset.launcherReady = 'true';
       firstExerciseButton.addEventListener('click', () => {
         firstExercisePanel.open = true;
         firstExercisePanel.scrollIntoView({behavior:'smooth', block:'center'});

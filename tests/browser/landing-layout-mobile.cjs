@@ -78,7 +78,45 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     const bounds=await evaluate("({top:document.querySelector('#cardio-tracker').getBoundingClientRect().top, heading:document.querySelector('#cardio-heading').getBoundingClientRect().bottom})");
     assert.ok(bounds.heading < 680,'Cardio overview should fit above mobile navigation: '+JSON.stringify(bounds));
     await shot('workout-layout-390');
-    console.log('390x844 program, split overview and workout layout passed',bounds);
+    for (const [url,selector,name] of [['/overview','.muscle-recency','overview'],['/progress','#progress-visual-stats','progress'],['/account','.account-details','account'],['/program/splits','.saved-splits','saved-splits'],['/history','.history-page','history']]) {
+      await visit(url,selector);
+      if(name==='progress') await wait("document.querySelector('#progress-visual-stats').getAttribute('aria-busy')!=='true'");
+      await shot('polished-'+name);
+      if(name==='account') {
+        assert.equal(await evaluate("document.querySelector('.account-settings').querySelectorAll('details').length >= 3"),true);
+        await evaluate("document.querySelector('.account-units').open=true");
+        assert.equal(await evaluate("document.querySelector('.account-units input:not([type=hidden])').getBoundingClientRect().height>0"),true);
+      }
+      if(name==='saved-splits') {
+        assert.equal(await evaluate("!!document.querySelector('link[href*=compact]') && !document.querySelector('.split-create').open"),true);
+        await evaluate("document.querySelector('.split-create').open=true");
+        assert.equal(await evaluate("document.querySelector('.split-create input[name=name]').getBoundingClientRect().height>0"),true);
+      }
+      if(name==='progress') {
+        assert.equal(await evaluate("document.querySelector('.progress-history-link').getBoundingClientRect().height>=44"),true);
+        await evaluate("document.querySelector('[data-overview-next]').click()");
+        assert.equal(await evaluate("!document.querySelector('[data-overview-slide=\"Muscle volume\"]').hidden"),true);
+      }
+    }
+    await send('Emulation.setDeviceMetricsOverride',{width:375,height:667,deviceScaleFactor:1,mobile:true});
+    for (const [url,selector,name] of [['/overview','.muscle-recency','overview'],['/progress','#progress-visual-stats','progress'],['/account','.account-details','account'],['/program/splits','.saved-splits','saved-splits'],['/history','.history-page','history'],['/workout','#cardio-tracker','workout']]) {
+      await visit(url,selector);
+      if(name==='progress') await wait("document.querySelector('#progress-visual-stats').getAttribute('aria-busy')!=='true'");
+      await shot('polished-'+name+'-short');
+      assert.equal(await evaluate("document.querySelector('.tabs').getBoundingClientRect().bottom <= innerHeight+1"),true,name+' navigation fits');
+    }
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await evaluate("document.querySelector('form[action=\"/workouts/start\"] button, form[action=\"/workouts/empty\"] button, .resume-workout-link').click()");
+    await wait("document.readyState==='complete' && !!document.querySelector('[data-workout-session-id]')");
+    await shot('polished-live-workout');
+    if(await evaluate("!!document.querySelector('[data-open-first-exercise]')")) {
+      await wait("!!document.querySelector('[data-launcher-ready]')");
+      assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-first-exercise-panel]')).display"),'none','Duplicate empty workout launcher hidden');
+      await evaluate("document.querySelector('[data-open-first-exercise]').click()");
+      assert.equal(await evaluate("document.querySelector('[data-first-exercise-panel]').open && document.querySelector('#extra-exercise-id').getBoundingClientRect().height>0"),true,'Add first exercise form visible');
+    }
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,'Active workout horizontal overflow');
+    console.log('Mobile layouts passed at 390x844 and 375x667; active workout opened in disposable preview',bounds);
   } finally { if(ws)ws.close(); chrome.kill(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
 

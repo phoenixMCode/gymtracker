@@ -7,7 +7,7 @@
             <div id="overview-deck-slides">
                 <article class="overview-slide" data-overview-slide="Training consistency" aria-roledescription="slide">
                     <div class="overview-slide-main">
-                        <h3>Training consistency</h3>
+                        <h3>Training consistency</h3><p class="stats-period">Last 14 days</p>
                         {% set training_days = snapshot.daily|selectattr('value','gt',0)|list|length %}
                         <div class="consistency-summary"><strong>{{ training_days }}</strong><span>days trained</span></div>
                         <div class="line-chart" data-label="Working sets" data-units="sets" data-zero="true" data-collapse-readout="true" data-points="{{ snapshot.daily|tojson|forceescape }}"></div>
@@ -15,7 +15,7 @@
                     <details class="overview-slide-explanation"><summary>About training consistency</summary><p class="muted">{{ snapshot.sessions }} workouts and {{ snapshot.sets }} working sets over the last 14 days. This shows when you trained, not workout quality or recovery.</p></details>
                 </article>
                 <article class="overview-slide" data-overview-slide="Muscle volume" aria-roledescription="slide" hidden>
-                    <div class="overview-slide-main"><h3>Muscle volume</h3>
+                    <div class="overview-slide-main"><h3>Muscle volume</h3><p class="stats-period">Last 30 days</p>
                         {% if volume_wheel.groups %}<div class="muscle-volume-visual">
                             <div class="muscle-wheel" data-values="{{ volume_wheel.groups|tojson|forceescape }}" role="img" aria-label="Primary muscle group working sets, {{ volume_wheel.start }} to {{ volume_wheel.end }}"></div>
                             <details class="muscle-volume-categories"><summary>Muscle groups</summary><div class="muscle-wheel-legend">

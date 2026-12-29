@@ -1,8 +1,9 @@
 {% extends 'shared/layout.html' %}
 {% block content %}
 <header class="page-header"><div><p class="eyebrow">Your account</p><h1>Account</h1></div></header>
+<section class="account-settings" aria-label="Account settings">
 <details class="card compact-section account-details">
-    <summary>Account information</summary>
+    <summary><span>Account information<small>Profile &amp; time zone</small></span></summary>
     <dl>
         <div><dt>Account type</dt><dd>{{ 'Private cloud account' if cloud_mode else 'Local account' }}</dd></div>
         {% if account_email %}<div><dt>Signed in as</dt><dd>{{ account_email }}</dd></div>{% endif %}
@@ -10,7 +11,7 @@
     </dl>
 </details>
 <details class="card compact-section account-units"{% if units_saved %} open{% endif %}>
-    <summary id="display-units-heading">Your preferences <small>Units &amp; muscle map</small></summary>
+    <summary id="display-units-heading"><span>Your preferences<small>Units &amp; muscle map</small></span></summary>
     <p class="muted">Saved to your account. Changing display units keeps your original workout values.</p>
     <form method="post" action="/account/preferences">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -20,7 +21,7 @@
     </form>
 </details>
 <details class="card compact-section account-refresh"{% if request.query_params.get("refreshed") %} open{% endif %}>
-    <summary id="refresh-app-heading">App maintenance</summary>
+    <summary id="refresh-app-heading"><span>App maintenance<small>Refresh app files</small></span></summary>
     <p class="muted">Reload the latest app files on this device. Your workouts and preferences are kept.</p>
     <button type="button" class="secondary" data-refresh-app>Refresh app</button>
     {% if request.query_params.get('refreshed') %}<p class="notice" role="status">App refreshed.</p>{% endif %}
@@ -28,4 +29,5 @@
 {% if cloud_mode %}<details class="card compact-section"><summary>Sign out</summary><p class="muted">End this account session on this device.</p><form method="post" action="/logout">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Sign out</button>
 </form></details>{% endif %}
+</section>
 {% endblock %}

@@ -424,3 +424,12 @@
 @keyframes set-saved-ring { 0% { transform:scale(.55); opacity:.9; } 100% { transform:scale(1.65); opacity:0; } }
 @keyframes workout-celebration-ring { from { transform:scale(.2); opacity:.9; } to { transform:scale(1.25); opacity:0; } }
 @keyframes workout-celebration-flash { 0% { filter:drop-shadow(0 0 0 transparent); } 45% { filter:drop-shadow(0 0 .8rem color-mix(in srgb,var(--accent) 85%,transparent)); } 100% { filter:drop-shadow(0 0 0 transparent); } }
+
+/* One clear start action in an empty workout, with compact secondary controls. */
+.workout-shell [data-first-exercise-panel][data-launcher-ready]:not([open]) { display:none; }
+.workout-shell:not(.has-save-dock) .empty-workout-state { padding:1rem; margin-bottom:.65rem; border-style:solid; }
+.workout-shell:not(.has-save-dock) .workout-tools-grid { margin:.4rem 0; }
+.workout-shell:not(.has-save-dock) .finish-workout-button { min-height:2.75rem; background:var(--gum-tint); color:var(--gum-ink); border-color:var(--control); font-size:.9rem; }
+.workout-shell:not(.has-save-dock) .delete-workout { padding:.25rem .5rem; margin:.25rem 0; }
+.workout-shell .workout-history { grid-column:1/-1; width:100%; }
+.workout-shell .workout-history > summary { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
