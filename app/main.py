@@ -1088,6 +1088,8 @@ def program(request: Request, exercise_day: int | None = None, exercise_notice: 
         exercises = list_exercises(database)
         splits = list_active_splits(database)
         muscles = muscle_map(database)
+        from app.programs.exercise_search import exercise_search_index
+        search_index = {e['id']: e['search_text'] for e in exercise_search_index(database)}
         muscle_options = [{'name':name,'kind':'group'} for name in MUSCLE_GROUPS] + [{'name':name,'kind':'focus'} for names in MUSCLE_GROUPS.values() for name in names]
         tag_reviews = {row['exercise_id']:dict(row) for row in database.execute('SELECT * FROM exercise_tag_reviews')}
         exercise_details={r['exercise_id']:dict(r) for r in database.execute('SELECT * FROM exercise_details')}
@@ -1098,7 +1100,7 @@ def program(request: Request, exercise_day: int | None = None, exercise_notice: 
     token = csrf_token(request)
     response = templates.TemplateResponse(request, "programs/program.html", {
         "page_title": "Program", "exercises": exercises, "splits": splits, "csrf_token": token,
-        "muscles": muscles, "muscle_options": muscle_options,
+        "muscles": muscles, "muscle_options": muscle_options, "search_index": search_index,
         "muscle_catalog": MUSCLE_GROUPS, "exercise_day": exercise_day,
         "exercise_notice": CUSTOM_EXERCISE_NOTICES.get(exercise_notice),
         "exercise_added": exercise_notice == "added",
@@ -2004,7 +2006,8 @@ def saved_split_page(request: Request, edit: int | None = None):
                                              'targets': {key: item[key] for key in ('target_sets','target_reps_min','target_reps_max')},
                                              'fixed_sets': item['fixed_sets']}
                                             for item in day['items']]})
-        exercises = [dict(e) for e in db.execute('SELECT id,display_name,archived_at FROM exercises ORDER BY display_name') if 'Enter Exercise Name' not in e['display_name']]
+        from app.programs.exercise_search import exercise_search_index
+        exercises = [e for e in exercise_search_index(db) if 'Enter Exercise Name' not in e['display_name']]
         overviews = {split['id']: saved.cycle_overview(db, split['id']) for split in splits}
     token = csrf_token(request)
     response = templates.TemplateResponse(request, 'programs/saved_splits.html', {
@@ -2056,3 +2059,14 @@ def saved_split_action(split_id: int, action: str, request: Request,
     except (ValueError, TypeError, OverflowError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return RedirectResponse(f"/program/splits?edit={split_id}", status_code=303)
+
+
+@app.get('/program/splits/overview', response_class=HTMLResponse)
+def saved_split_overview(request: Request):
+    from app.programs import saved_splits as saved
+    with connect(settings.database_target) as db:
+        current = next((split for split in saved.library(db) if split['is_active']), None)
+        cycle = saved.cycle_overview(db, current['id']) if current else []
+    return templates.TemplateResponse(request, 'programs/split_overview.html', {
+        'page_title': 'Saved splits', 'current': current, 'cycle': cycle,
+    })

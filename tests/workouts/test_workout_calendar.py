@@ -188,7 +188,7 @@ def test_calendar_page_has_csrf_protected_move_action(monkeypatch):
         response = client.get('/calendar')
         assert response.status_code == 200
         assert response.text.count('data-calendar-day') == 7
-        assert 'href="/program/splits"' in response.text
+        assert 'href="/program/splits/overview"' in response.text
         assert 'calendar-workout-details' in response.text
         assert client.post('/calendar/move', data={'csrf_token':'wrong','mode':'all','target_date':'2026-12-18'}).status_code == 403
 

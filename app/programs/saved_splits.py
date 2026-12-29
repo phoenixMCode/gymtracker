@@ -236,6 +236,7 @@ def cycle_overview(db, split_id):
     pattern += [day_id for day_id in by_id if day_id not in pattern]
     return [
         {'name': 'Rest day', 'count': None} if token is None
-        else {'name': by_id[token]['day_name'], 'count': len(by_id[token]['items'])}
+        else {'name': by_id[token]['day_name'], 'count': len(by_id[token]['items']),
+              'exercises': [item['label'] or item['display_name'] for item in by_id[token]['items']]}
         for token in pattern if token is None or token in by_id
     ]

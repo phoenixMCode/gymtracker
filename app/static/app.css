@@ -1136,6 +1136,9 @@ nav.tabs a.active::before { content:none; }
   }
 }
 
+/* Search results must stay hidden even when card styles set display. */
+.exercise-entry[hidden] { display:none !important; }
+
 /* Saved split library */
 .saved-splits { max-width: 760px; }
 .saved-splits .saved-title, .saved-splits .saved-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; }
@@ -1155,3 +1158,12 @@ nav.tabs a.active::before { content:none; }
   .saved-splits .saved-card, .saved-splits .saved-slot { padding:.7rem; }
   .saved-splits .saved-actions { gap:.35rem; }
 }
+
+.current-split-card h2, .current-split-overview h2 { margin-top:0; }
+.current-split-overview .saved-title { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.current-split-overview .saved-active { color:var(--accent-text); }
+.current-cycle { padding-left:1.5rem; }
+.current-cycle > li { padding:.35rem 0; border-bottom:1px solid var(--border); }
+.current-cycle > li:last-child { border:0; }
+.current-cycle summary { min-height:2.5rem; padding:.45rem 0; }
+.current-cycle ol { padding-left:1.5rem; }

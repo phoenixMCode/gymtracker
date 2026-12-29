@@ -15,12 +15,20 @@
     initializedRoots.add(root);
 
     const librarySearch = document.getElementById('library-search');
-    librarySearch?.addEventListener('input', () => {
-      const value = librarySearch.value.toLowerCase();
+    const filterLibrary = () => {
+      let count = 0;
       document.querySelectorAll('.exercise-entry').forEach(entry => {
-        entry.hidden = !entry.textContent.toLowerCase().includes(value);
+        const match = window.GymExerciseSearch.matches(entry.dataset.search || entry.dataset.name, librarySearch.value);
+        entry.hidden = !match;
+        if (match) count++;
       });
-    });
+      const status = document.getElementById('library-search-status');
+      if (status) status.textContent = librarySearch.value.trim() ? count + ' exercises found' : '';
+    };
+    if (librarySearch) {
+      ['input','search','change'].forEach(event => librarySearch.addEventListener(event, filterLibrary));
+      filterLibrary();
+    }
 
     const focusInput = document.getElementById('focus');
     const groupsInput = document.getElementById('muscle_groups');

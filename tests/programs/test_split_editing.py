@@ -98,7 +98,7 @@ def test_edit_split_links_and_save_return_to_open_day():
 
     with TestClient(main.app) as client:
         assert 'href="/program/splits"' in client.get('/program').text
-        assert 'href="/program/splits"' in client.get('/calendar').text
+        assert 'href="/program/splits/overview"' in client.get('/calendar').text
         assert 'href="/program/splits"' in client.get('/overview/heavy').text
         with connect(main.settings.database_path) as db:
             split_id = db.execute('SELECT id FROM split_templates WHERE is_active=1').fetchone()['id']

@@ -157,3 +157,26 @@ def test_name_only_save_does_not_reset_calendar_or_day_ids():
         assert changed is False
         assert [tuple(row) for row in before] == [tuple(row) for row in after]
         assert saved.revision_days(db, split_id)[0]['id'] == day_id
+
+
+def test_current_split_overview_and_search_index():
+    from app.programs.exercise_search import exercise_search_index
+    from app.programs.muscles import set_muscles
+
+    with TestClient(main.app) as client:
+        with connect(main.settings.database_path) as db, transaction(db):
+            active = db.execute('SELECT id FROM split_templates WHERE is_active=1').fetchone()['id']
+            other = saved.create_saved(db, 'Inactive only')
+            eid = db.execute("INSERT INTO exercises(stable_id,display_name,equipment) VALUES('search-test','Élévation','Cable')").lastrowid
+            db.execute('INSERT INTO exercise_aliases(exercise_id,historical_name) VALUES(?,?)', (eid, 'Side raise'))
+            set_muscles(db, eid, ['Shoulders'], ['Lateral deltoid'])
+            entry = next(e for e in exercise_search_index(db) if e['id'] == eid)
+            assert all(term in entry['search_text'] for term in ('Élévation', 'Cable', 'Side raise', 'Shoulders', 'Lateral deltoid'))
+        page = client.get('/program/splits/overview')
+        assert page.status_code == 200
+        assert 'Current split' in page.text and 'Inactive only' not in page.text
+        assert f'/program/splits?edit={active}' in page.text
+        calendar = client.get('/calendar').text
+        assert calendar.index('id="calendar-week"') < calendar.index('id="split-overview"')
+        assert 'href="/program/splits/overview"' in calendar
+        assert 'Side raise' in client.get(f'/program/splits?edit={other}').text

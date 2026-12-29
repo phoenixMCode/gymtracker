@@ -87,20 +87,27 @@
           const select = element('select');
           select.setAttribute('aria-label', 'Choose exercise');
           select.append(new Option('Choose exercise', ''));
-          data.exercises.forEach(e => {
-            if (!e.archived_at && !slot.items.some(i => i.exercise_id === e.id)) select.append(new Option(e.display_name, String(e.id)));
-          });
           const search = element('input');
-          search.type = 'search'; search.placeholder = 'Find an exercise';
-          search.setAttribute('aria-label', 'Find an exercise');
-          search.addEventListener('input', () => {
-            const term = search.value.trim().toLowerCase();
-            Array.from(select.options).forEach((option, i) => {
-              option.hidden = i > 0 && !option.textContent.toLowerCase().includes(term);
-            });
-            select.value = '';
+          search.type = 'search'; search.placeholder = 'Find an exercise or muscle';
+          search.setAttribute('aria-label', 'Find an exercise or muscle');
+          const resultStatus = element('p', '', 'muted');
+          resultStatus.setAttribute('role', 'status');
+          const filter = () => {
+            const matches = data.exercises.filter(e => !e.archived_at
+              && !slot.items.some(i => i.exercise_id === e.id)
+              && window.GymExerciseSearch.matches(e.search_text || e.display_name, search.value));
+            // Rebuild options for browsers that ignore hidden on option elements.
+            select.replaceChildren(new Option('Choose exercise', ''));
+            matches.forEach(e => select.append(new Option(e.display_name, String(e.id))));
+            if (search.value.trim() && matches.length) select.value = String(matches[0].id);
+            resultStatus.textContent = search.value.trim() ? matches.length + ' exercises found' : '';
+          };
+          ['input','search','change'].forEach(event => search.addEventListener(event, filter));
+          search.addEventListener('keydown', event => {
+            if (event.key === 'Enter') { event.preventDefault(); select.focus(); }
           });
-          exercises.append(search, select, button('Add exercise', () => {
+          filter();
+          exercises.append(search, resultStatus, select, button('Add exercise', () => {
             if (!select.value) return;
             openExercises.add(slot); slot.items.push({exercise_id: Number(select.value)}); render();
           }));
