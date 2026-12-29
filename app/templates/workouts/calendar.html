@@ -6,6 +6,7 @@
 {% if warning %}
 <section class="card"><p class="empty-state">{{ warning }}</p><a href="/program/splits">Review your active split</a></section>
 {% elif entries %}
+<div class="program-section-heading"><h2>Upcoming week</h2><span>Swipe to browse <span aria-hidden="true">↔</span></span></div>
 <section class="calendar-grid" id="calendar-week" aria-label="Upcoming workout schedule" tabindex="0">
     {% for day in days %}
     <article class="calendar-day{% if day.is_today %} is-today{% endif %}" data-calendar-day data-date="{{ day.date }}">
@@ -33,7 +34,7 @@
                 </div>
             </details>
         </div>
-        {% else %}<p class="calendar-rest">Rest</p>{% endif %}
+        {% else %}<p class="calendar-rest"><span aria-hidden="true" class="rest-icon">☾</span><strong>Rest day</strong></p>{% endif %}
     </article>
     {% endfor %}
 </section>
@@ -48,17 +49,21 @@
 <section class="card"><p>No future workouts are planned yet.</p></section>
 {% endif %}
 <section class="card current-split-card" id="split-overview" aria-labelledby="saved-splits-heading">
-    <div class="saved-title"><div><p class="eyebrow">Program</p><h2 id="saved-splits-heading">Saved splits</h2></div>{% if active_split %}<span class="saved-active">Active</span>{% endif %}</div>
+    <div class="saved-title"><h2 id="saved-splits-heading">Saved splits</h2>{% if active_split %}<span class="saved-active"><span aria-hidden="true"></span>Active</span>{% endif %}</div>
     {% if active_split %}
     <p class="current-split-name">{{ active_split.name }}</p>
     <p class="muted cycle-caption">{{ split_days|length }} workout days · {{ split_pattern|length }} cycle slots</p>
-    {% if split_pattern %}<p class="split-cycle-preview"><span class="muted">Cycle preview</span> {% for slot in split_pattern[:3] %}<span>{{ slot.name }}</span>{% endfor %}{% if split_pattern|length > 3 %}<span>+{{ split_pattern|length - 3 }} more</span>{% endif %}</p>{% endif %}
+    {% if split_pattern %}
+    <div class="split-cycle-summary"><p class="muted">Cycle preview</p>
+        <ol class="split-cycle-preview">{% for slot in split_pattern[:3] %}<li><span class="preview-index">{{ loop.index }}</span><span>{{ slot.name }}</span></li>{% endfor %}{% if split_pattern|length > 3 %}<li class="preview-more"><span aria-hidden="true">···</span><span>+{{ split_pattern|length - 3 }} more</span></li>{% endif %}</ol>
+    </div>
+    {% endif %}
     {% else %}<p class="muted">No active split yet.</p>{% endif %}
     <div class="split-card-actions">
-        <a class="button-link" href="/program/splits">View all splits</a>
-        {% if active_split %}<a class="button-link" href="/program/splits/overview">View split overview</a>{% endif %}
-        <a class="button-link" href="/program?library=1#library-search">Exercise list</a>
+        <a class="button-link split-manage" href="/program/splits">View all splits <span aria-hidden="true">›</span></a>
+        {% if active_split %}<a class="button-link split-detail" href="/program/splits/overview">View split overview <span aria-hidden="true">›</span></a>{% endif %}
     </div>
+    <a class="button-link program-library-link" href="/program?library=1#library-search"><span>Exercise list</span><span aria-hidden="true">›</span></a>
 </section>
 
 {% endblock %}

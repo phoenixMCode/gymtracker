@@ -51,7 +51,24 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     };
     await visit('/calendar','#split-overview');
     assert.equal(await evaluate("!!document.querySelector('#split-overview a[href=\"/program/splits\"]')"),true,'View all splits');
-    await shot('program-layout-390');
+    const assertProgram = async (width, height) => {
+      const metrics = await evaluate(`(() => {
+        const rail = document.querySelector('#calendar-week'), cards = [...rail.querySelectorAll('.calendar-day')];
+        const viewport = rail.getBoundingClientRect(), second = cards[1].getBoundingClientRect();
+        const split = document.querySelector('#split-overview').getBoundingClientRect();
+        const nav = document.querySelector('.tabs').getBoundingClientRect();
+        return { second: second.right, rail: viewport.right, screen: innerWidth, splitRight: split.right, split: split.bottom, nav: nav.top,
+          actions: [...document.querySelectorAll('.split-card-actions a, .program-library-link')].map(a => a.getBoundingClientRect().height) };
+      })()`);
+      assert.ok(metrics.second <= metrics.rail + 1 && metrics.second <= metrics.splitRight + 1 && metrics.rail <= metrics.screen, 'Two complete calendar cards: '+JSON.stringify(metrics));
+      assert.ok(metrics.split <= metrics.nav, 'Split summary fits above nav: '+JSON.stringify(metrics));
+      assert.ok(metrics.actions.every(h=>h>=44), 'Touch targets: '+JSON.stringify(metrics));
+      await shot('program-layout-'+width+'x'+height);
+    };
+    await assertProgram(390,844);
+    await send('Emulation.setDeviceMetricsOverride',{width:375,height:667,deviceScaleFactor:1,mobile:true});
+    await assertProgram(375,667);
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await visit('/program/splits/overview','.current-cycle');
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.cycle-slot summary')).display"), 'grid','Accessible disclosure layout');
     await shot('split-layout-390');
