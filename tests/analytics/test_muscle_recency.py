@@ -83,7 +83,8 @@ def test_overview_places_inline_muscle_views_before_stats_and_keeps_mobile_contr
         heavy = client.get('/overview/heavy')
 
     assert response.status_code == 200
-    assert response.text.index('Muscle recency') < response.text.index('overview-heavy-content')
+    assert 'class="screen-options overview-options"' in response.text
+    assert response.text.index('class="screen-options overview-options"') < response.text.index('overview-heavy-content')
     assert 'data-muscle-figure="front"' in response.text
     assert 'data-muscle-figure="back"' in response.text
     assert 'data-muscle-view=' not in response.text

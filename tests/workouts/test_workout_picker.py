@@ -563,5 +563,5 @@ def test_landing_secondary_tools_are_above_chart_and_collapsed():
         form = page.index('action="/cardio"', manage)
         end = page.index('</details>', form)
         chart = page.index('<div class="cardio-week-chart"', end)
-        assert quick < manage < form < end < chart
+        assert page.index('class="screen-options workout-options"') < manage < form < end < quick < chart
         assert '<form' not in page[chart:page.index('</main>', chart)]

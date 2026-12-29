@@ -1,6 +1,15 @@
 {% extends 'shared/layout.html' %}
 {% block content %}
-<header class="page-header overview-page-header"><h1>Overview</h1></header>
+<header class="page-header overview-page-header"><h1>Overview</h1>
+    <details class="screen-options overview-options">
+        <summary aria-label="Overview options"><span aria-hidden="true">☰</span><span>Options</span></summary>
+        <div class="screen-options-panel" aria-label="Overview options">
+            <section id="overview-heavy-content" class="overview-heavy" aria-busy="true" aria-live="polite">
+    <p class="muted overview-loading">Loading training details…</p>
+</section>
+        </div>
+    </details>
+</header>
 <section class="card muscle-recency" data-region-axes="{{ muscle_region_axes|tojson|forceescape }}" aria-labelledby="muscle-recency-title" aria-busy="true">
     <header class="muscle-recency-header"><h2 id="muscle-recency-title">Muscle recency</h2></header>
     <div class="muscle-recency-figures">
@@ -25,9 +34,7 @@
             </div></div>
         </figure>
     </div>
-    <div class="muscle-recency-detail" data-muscle-detail aria-live="polite" aria-atomic="true"></div>
+    <div class="muscle-recency-detail" data-muscle-detail aria-live="polite" aria-atomic="true"><span>Swipe to turn · Tap a muscle for details</span></div>
 </section>
-<section id="overview-heavy-content" class="overview-heavy" aria-busy="true" aria-live="polite">
-    <p class="muted overview-loading">Loading training details…</p>
-</section>
+
 {% endblock %}

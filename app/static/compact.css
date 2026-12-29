@@ -109,11 +109,7 @@ body:not(.workout-landing-page) .app-footer {
 .shell-overview .next-workout-card p { margin: .25rem 0; }
 .shell-overview .metric-grid { gap: .5rem; }
 .shell-overview .metric-grid .metric { padding: .5rem; }
-.shell-overview .muscle-recency .muscle-recency-art {
-  --art-height: clamp(14rem, calc(100svh - 26rem), 27rem);
-  width: min(100cqw, calc(var(--art-height) * .75));
-  min-width: 0;
-}
+
 .shell-overview .muscle-recency-detail:empty { display: none; }
 .shell-overview > .muscle-recency { margin-bottom: .5rem; }
 .shell-overview > .overview-heavy { margin-top: .5rem; }
@@ -135,7 +131,7 @@ body:not(.workout-landing-page) .app-footer {
 
 /* Workout landing: the weekly chart is the final visible content.
    Secondary actions open the existing overlay without pushing the screen down. */
-.workout-landing-page .shell { justify-content: flex-start; gap: clamp(.5rem, 2dvh, 1rem); }
+.workout-landing-page .shell { justify-content: space-between; gap: clamp(.35rem, 1.5dvh, .85rem); }
 .workout-landing-page .workout-quick-set:not([open]) { margin: 0; }
 .workout-landing-page .workout-quick-set > summary { padding: .25rem .4rem; cursor: pointer; }
 .workout-landing-page .cardio-entry-manager:not([open]) { border: 0; padding: 0; margin: 0; }
@@ -152,3 +148,74 @@ body:not(.workout-landing-page) .app-footer {
 /* Explicitly hide collapsed tool contents (also guarantees no layout contribution). */
 .workout-landing-page .workout-quick-set:not([open]) > :not(summary),
 .workout-landing-page .cardio-entry-manager:not([open]) > :not(summary) { display: none; }
+
+/* Phone-first fullscreen pages and shared top-corner secondary tools. */
+body.overview-page {
+  height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top); padding-bottom: calc(4.9rem + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+body.overview-page .shell.shell-overview {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  padding: .55rem .75rem .15rem; overflow-y: auto; gap: .15rem;
+}
+body.overview-page .app-footer { flex: none; padding: .1rem 1rem; font-size: .6rem; }
+.shell-overview > .overview-page-header { flex: none; margin: 0; }
+.shell-overview > .muscle-recency {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  margin: 0; padding: .1rem 0 0; gap: .15rem;
+}
+.shell-overview .muscle-recency-header { flex: none; }
+.shell-overview .muscle-recency-header h2 { font-size: 1rem; }
+.shell-overview .muscle-recency-figures {
+  flex: 1; min-height: 0; grid-template-rows: minmax(0,1fr);
+  align-items: stretch; container-type: size; overflow: hidden;
+}
+.shell-overview .muscle-recency-view { position: relative; height: 100%; display: block !important; }
+.shell-overview .muscle-recency .muscle-recency-art {
+  width: min(145cqw, calc(100cqh * .75)); max-height: none;
+  position: absolute; min-width: 0; margin: 0; left: 50%; top: 50%; transform: translate(-50%, -50%);
+}
+.shell-overview .muscle-recency-detail {
+  flex: none; display: block; min-height: 2.6rem; margin: 0;
+  font-size: .78rem; line-height: 1.25; text-align: center;
+}
+.shell-overview .muscle-recency-detail strong { font-size: .9rem; }
+.workout-header-actions { display: flex; align-items:center; gap: .35rem; flex-shrink: 0; }
+.screen-options { flex: none; position: relative; z-index: 12; margin: 0; }
+.screen-options > summary {
+  display: flex; align-items: center; justify-content: center; gap: .3rem;
+  min-height: 2.75rem; padding: .25rem .55rem; border: 1px solid var(--border);
+  border-radius: .6rem; font-size: .74rem; font-weight: 650; cursor: pointer;
+  list-style: none; background: var(--canvas);
+}
+.screen-options > summary::-webkit-details-marker { display:none; }
+.screen-options > summary:focus-visible { outline: 2px solid var(--focus); }
+.screen-options[open] > summary { background: var(--gum); color: var(--gum-ink); }
+.screen-options-panel {
+  position: fixed; z-index: 12;
+  inset: calc(4.6rem + env(safe-area-inset-top)) .5rem calc(5.4rem + env(safe-area-inset-bottom));
+  width: min(calc(100% - 1rem), 38rem); margin: 0 auto; padding: .85rem;
+  overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border);
+  border-radius: .8rem; background: var(--canvas);
+  box-shadow: 0 .35rem 1.75rem var(--shadow);
+}
+.screen-options:not([open]) > .screen-options-panel { display: none; }
+.workout-landing-page .screen-options-panel > details {
+  position: static; z-index: auto; width: auto; margin: 0 0 .5rem; padding: .5rem;
+  overflow: visible; background: transparent; box-shadow: none; border: 1px solid var(--control);
+  border-radius: .6rem;
+}
+.workout-landing-page .screen-options-panel > details[open] > summary {
+  position: static; padding: .25rem 0; background: transparent; cursor: pointer;
+}
+.workout-landing-page .workout-options[open] > summary::after { content: none; }
+.screen-options-panel .overview-heavy { margin: 0; }
+.workout-landing-page .cardio-tracker {
+  flex: 1; min-height: 0; align-content: stretch;
+  grid-template-rows: auto auto auto minmax(5rem,1fr);
+}
+.workout-landing-page .cardio-week-chart { min-height: 0; height: 100%; align-items: stretch; }
+.workout-landing-page .cardio-day { min-height: 0; grid-template-rows: minmax(0,1fr) .95rem .9rem; }
+.workout-landing-page .cardio-day-track { background: color-mix(in srgb,var(--gum) 12%,var(--canvas)); }
+.workout-landing-page .cardio-chart-empty { top: 35%; height: auto; padding: .35rem; background: var(--canvas); border-radius: .4rem; }
