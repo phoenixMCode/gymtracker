@@ -611,6 +611,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
       resume: document.querySelector('.resume-workout-bar')?.outerHTML,
       account: document.querySelector('.account-toolbar')?.outerHTML,
       title: document.title,
+      bodyClass: document.body.className,
       scrollY: window.scrollY,
     });
   }
@@ -657,6 +658,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
           resume: parsed.querySelector('.resume-workout-bar')?.outerHTML,
           account: parsed.querySelector('.account-toolbar')?.outerHTML,
           title: parsed.querySelector('title')?.textContent || document.title,
+          bodyClass: parsed.body.className,
           scrollY: 0,
         };
         if (!state.main) throw new Error('Page has no application shell');
@@ -706,6 +708,7 @@ document.addEventListener('app:navigated', initExerciseSearch);
       currentResume.remove();
     }
     document.title = state.title;
+    document.body.className = state.bodyClass || '';
     document.dispatchEvent(new CustomEvent('app:navigated'));
     bindTabLinks();
   }

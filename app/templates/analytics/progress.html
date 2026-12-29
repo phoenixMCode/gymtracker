@@ -27,14 +27,14 @@
         <button type="submit">Update chart</button>
     </form>
     </details>
-    <p class="muted chart-note">{% if metric == 'e1rm' %}Best daily Epley estimate from 2&ndash;10 rep working sets: load &times; (1 + reps &divide; 30). An estimate, not a tested maximum.{% elif metric == 'volume' %}Sum of logged load &times; reps per workout date. Sets without a load are excluded.{% elif metric == 'sets' %}Number of working sets per workout date.{% elif metric == 'reps' %}Most reps in a working set per workout date. Loads may differ.{% else %}Heaviest working-set load per workout date.{% endif %} Warm-ups, drop sets and failure sets are excluded here. lb/kg loads are converted to your chosen units. Exercise variation and range of motion still affect comparability.</p>
+    <details class="compact-subsection"><summary>How this chart is calculated</summary><p class="muted chart-note">{% if metric == 'e1rm' %}Best daily Epley estimate from 2&ndash;10 rep working sets: load &times; (1 + reps &divide; 30). An estimate, not a tested maximum.{% elif metric == 'volume' %}Sum of logged load &times; reps per workout date. Sets without a load are excluded.{% elif metric == 'sets' %}Number of working sets per workout date.{% elif metric == 'reps' %}Most reps in a working set per workout date. Loads may differ.{% else %}Heaviest working-set load per workout date.{% endif %} Warm-ups, drop sets and failure sets are excluded here. lb/kg loads are converted to your chosen units. Exercise variation and range of motion still affect comparability.</p><p class="muted">Charts use workouts logged in this app. Unreviewed imported records are not mixed into these trends.</p></details>
 </section>
 {% else %}
 <section class="progress-stats-wrap" id="progress-visual-stats" aria-label="Visual training stats" aria-busy="true">
     <p class="progress-stats-state" data-progress-state role="status">Loading your training stats...</p>
 </section>
 <section class="progress-search-panel" aria-labelledby="progress-search-heading">
-<h2 id="progress-search-heading">Find a workout</h2><form method="get" action="/progress" class="progress-search-form">
+<h2 id="progress-search-heading">Find an exercise</h2><form method="get" action="/progress" class="progress-search-form">
     <label class="visually-hidden" for="progress-exercise-search">Find an exercise</label>
     <input id="progress-exercise-search" type="search" aria-label="Find an exercise" data-exercise-search data-auto-select="true" aria-controls="progress-exercise" data-list="progress-exercise-options" data-status-target="progress-exercise-search-status" list="progress-exercise-options" autocomplete="off" placeholder="Type an exercise name" required>
     <datalist id="progress-exercise-options">{% for e in exercises %}<option value="{{ e.display_name }}">{% endfor %}</datalist>
@@ -45,10 +45,11 @@
     <p id="progress-exercise-search-status" class="exercise-search-status" role="status" aria-live="polite"></p>
     <button class="primary">View progress</button>
 </form></section>
-<section class="progress-exercises" aria-label="Exercises with logged progress">
-    <h2>Recent progress</h2>
+<details class="card compact-section progress-exercises" aria-label="Exercises with logged progress">
+    <summary>Recent progress <small>{{ history|length }} exercises</small></summary>
     <div class="progress-list" role="list">{% for item in history %}<a role="listitem" class="card progress-link button-link" href="/progress?exercise_id={{ item.exercise.id }}"><span class="progress-exercise-name">{{ item.exercise.display_name }}</span><small><span>{{ item.samples }} working sets</span><span class="progress-chart-action">View chart &rarr;</span></small></a>{% else %}<p class="muted">Log working sets to start building your charts.</p>{% endfor %}</div>
-</section>
+    <p class="muted">Charts use workouts logged in this app. Unreviewed imported records are not mixed into these trends.</p>
+</details>
 {% endif %}
-<p class="muted">Charts use workouts logged in this app. Unreviewed imported records are not mixed into these trends.</p>
+
 {% endblock %}

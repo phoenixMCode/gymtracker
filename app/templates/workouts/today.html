@@ -6,6 +6,7 @@
     {% include 'shared/theme_meta.html' %}
     <title>{{ page_title }} — Workout</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/compact.css?v={{ asset_version }}">
     <link rel="stylesheet" href="/static/workout.css?v={{ asset_version }}">
     {% include 'shared/app_shell_scripts.html' %}
 </head>
@@ -240,6 +241,7 @@
 
         </section>
 
+        <details class="card compact-section workout-settings"><summary>Workout settings</summary>
         <details class="card workout-tools">
             <summary>Workout date and phase</summary>
             <p>Today · <strong>{{ calendar.today }}</strong> · {{ calendar.timezone }}</p>
@@ -259,6 +261,7 @@
             <p id="workout-notification-status" role="status"></p>
         </details>
         <p><a href="/history">Workout history</a></p>
+        </details>
     </main>
     {% include 'shared/app_footer.html' %}
 </body>

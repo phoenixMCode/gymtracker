@@ -7,10 +7,11 @@
     {% include 'shared/theme_meta.html' %}
     <title>{{ page_title }} — Workout</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/compact.css?v={{ asset_version }}">
     {% include 'shared/app_shell_scripts.html' %}
 </head>
 
-<body>
+<body class="program-page">
     {% include 'shared/nav.html' %}
     <main class="shell" data-phase-presets="{{ phase_presets|tojson|forceescape }}">
         <header class="page-header">
@@ -21,7 +22,8 @@
             <a href="/program/splits">Splits</a>
         </header>
 
-        <details class="card" id="phases">
+
+        <details class="card compact-section" id="phases">
             <summary><h2>Training phases</h2></summary>
             <p>Today: <strong>{{ calendar.today }}</strong> · {{ calendar.timezone }}</p>
             {% if calendar.current %}<p>Current: <strong>{{ calendar.current.name }}</strong> · Week {{ calendar.week }}, day {{ calendar.day }}{% if calendar.review_due %} · Review due{% endif %}</p>{% else %}<p>No phase scheduled for today.</p>{% endif %}
@@ -40,8 +42,9 @@
             </form>
             {% for phase in phases %}<article class="card"><strong>{{ phase.name }}</strong> · {{ phase.kind|capitalize }}<p>{{ phase.starts_on }} through {{ phase.ends_on }} · Review {{ phase.review_on }}</p>{% if phase.tempo %}<p>Tempo: {{ phase.tempo }}</p>{% endif %}<p>{{ phase.notes }}</p></article>{% endfor %}
         </details>
-        <details class="card" id="library"{% if request.query_params.get('library') == '1' %} open{% endif %}>
+        <details class="card compact-section" id="library"{% if request.query_params.get('library') == '1' %} open{% endif %}>
             <summary><h2>Exercise library</h2></summary>
+            <details class="compact-subsection"><summary>Create an exercise</summary>
             <form method="post" action="/program/exercises">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <label for="exercise_name">Exercise name</label>
@@ -60,7 +63,7 @@
                 <p class="muted">Choose groups and specific muscles to make this exercise available in matching substitutions.</p>
                 <div id="creation-matches" aria-live="polite"></div>
                 <button type="submit" class="primary">Add exercise</button>
-            </form>
+            </form></details>
             <datalist id="group-options">{% for m in muscle_options if m.kind == 'group' %}<option value="{{ m.name }}">{% endfor %}</datalist>
             <datalist id="focus-options">{% for m in muscle_options if m.kind == 'focus' %}<option value="{{ m.name }}">{% endfor %}</datalist>
             {% if exercises %}
@@ -92,10 +95,10 @@
 
         <section class="card" id="edit-split"><a id="split-overview" href="/program/splits/overview">Saved splits</a><p class="muted">View and edit your workout cycles.</p></section>
 
-        <section class="card">
-            <h2>Local data</h2><a class="button-link" href="/imports">Notion history and import review</a>
+        <details class="card compact-section">
+            <summary>Import &amp; export</summary><a class="button-link" href="/imports">Notion history and import review</a>
             <a class="button-link" href="/export/workout-history">Export workout history CSV</a>
-        </section>
+        </details>
     </main>
 {% include 'shared/app_footer.html' %}
 </body>

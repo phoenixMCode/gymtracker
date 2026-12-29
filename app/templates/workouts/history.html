@@ -6,10 +6,11 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">{% include 'shared/theme_meta.html' %}
     <title>{{ page_title }}</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/compact.css?v={{ asset_version }}">
     <script src="/static/units.js?v={{ asset_version }}" defer></script>
 </head>
 
-<body>
+<body class="history-page">
     {% include 'shared/nav.html' %}
     <main class="shell">
         <header class="page-header">
@@ -18,8 +19,8 @@
                 <h1>History</h1>
             </div>
         </header>
-        {% for session in sessions %}<article class="card">
-            <h2>{{ session.name }}</h2>
+        {% for session in sessions %}<details class="card compact-section history-session" id="history-session-{{ session.id }}">
+            <summary><span><strong>{{ session.name }}</strong><small>{{ session.workout_date or "Date not recorded" }} &middot; {{ "Completed" if session.status == "completed" else "In progress" }} &middot; {{ session.set_count or 0 }} {{ 'set' if session.set_count == 1 else 'sets' }}</small></span></summary>
             <p>Workout date: {{ session.workout_date or 'Not recorded' }}{% if session.date_timezone %} · {{ session.date_timezone }}{% endif %}</p>
             {% if session.phase_snapshot %}{% set saved_phase = session.phase_snapshot|phase_details %}<p><strong>{{ saved_phase.name }}</strong> · {{ saved_phase.kind|capitalize }}</p>{% if saved_phase.tempo %}<p>Tempo: {{ saved_phase.tempo }}</p>{% endif %}{% endif %}
             <p class="muted">{{ "Completed" if session.status == "completed" else "In progress" }}</p>
@@ -43,7 +44,7 @@
             </form>
             {% else %}<a class="button-link" href="/?session_id={{ session.id }}#log-set">View / edit workout</a>{% endif %}
             {% include 'workouts/delete_workout.html' %}
-        </article>{% else %}<section class="card">
+        </details>{% else %}<section class="card">
             <p class="muted">Your workouts will appear here.</p>
         </section>{% endfor %}
     </main>

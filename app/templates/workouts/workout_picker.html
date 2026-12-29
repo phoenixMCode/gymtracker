@@ -6,6 +6,7 @@
     {% include 'shared/theme_meta.html' %}
     <title>Workout - Gym Tracker</title>
     <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/compact.css?v={{ asset_version }}">
     {% include 'shared/app_shell_scripts.html' %}
 </head>
 <body class="workout-landing-page">
@@ -89,7 +90,7 @@
                 <button class="secondary" type="submit" aria-label="Add cardio">Add</button>
             </form>
         </section>
-        <details class="card">
+        <details class="card workout-quick-set">
             <summary>Log an individual set</summary>
             <p class="muted">Save one set directly to History without opening a workout. It will appear as a completed one-set entry.</p>
             {% if exercises %}<form method="post" action="/sets/quick">

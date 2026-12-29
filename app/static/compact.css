@@ -1,0 +1,134 @@
+/* Shared compact screens. Keep forms readable and scrolling available when needed. */
+body:not(.workout-landing-page) .shell:not(.workout-shell) {
+  padding-top: max(.75rem, env(safe-area-inset-top));
+  padding-bottom: .75rem;
+}
+body:not(.workout-landing-page) .app-footer {
+  padding: .25rem 1rem calc(5.15rem + env(safe-area-inset-bottom));
+}
+.shell .page-header { margin-bottom: .75rem; gap: .65rem; }
+.shell .page-header h1 { font-size: clamp(1.75rem, 7vw, 2.25rem); line-height: 1.15; }
+.shell .page-header .eyebrow { margin-bottom: .15rem; }
+.shell .card.compact-section {
+  margin: 0 0 .4rem;
+  padding: 0;
+  border: 1px solid var(--control);
+  border-radius: .75rem;
+  background: transparent;
+  box-shadow: none;
+}
+.shell .compact-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  min-height: 3.25rem;
+  margin: 0;
+  padding: .65rem .8rem;
+  border: 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: .95rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.shell .compact-section > summary::-webkit-details-marker { display: none; }
+.shell .compact-section > summary::before { content: none; }
+.shell .compact-section > summary::after { content: '+'; flex: none; color: var(--muted); font-size: 1.15rem; }
+.shell .compact-section[open] > summary::after { content: '−'; }
+.shell .compact-section > summary h2 { margin: 0; font: inherit; }
+.shell .compact-section > summary small {
+  display: block;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 400;
+}
+.shell .compact-section[open] { padding: 0 .8rem .75rem; }
+.shell .compact-section[open] > summary {
+  margin-inline: -.8rem;
+  margin-bottom: .5rem;
+  border-bottom: 1px solid var(--control);
+}
+.compact-section > summary:focus-visible,
+.compact-subsection > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: .5rem; }
+.shell .compact-subsection { margin: .35rem 0; }
+.shell .compact-subsection > summary { min-height: 2.75rem; align-content: center; cursor: pointer; font-size: .85rem; }
+.shell .compact-subsection[open] > summary { margin-bottom: .5rem; padding-bottom: .4rem; }
+.shell details { scroll-margin-top: .75rem; }
+.shell .compact-section form { margin-block: .5rem; }
+.shell .compact-section .field-grid { gap: .5rem; }
+.shell .compact-section input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]),
+.shell .compact-section select { min-height: 2.75rem; font-size: 1rem; }
+.shell .compact-section button { min-height: 2.75rem; }
+
+/* The calendar is the daily view; setup is an on-demand menu. */
+.shell .calendar-program-actions { margin: .35rem 0 .5rem; }
+.shell .calendar-move-status:empty { display: none; }
+.shell .program-split-cycle-list { gap: .35rem; }
+.shell .program-split-cycle-slot { padding: .5rem .65rem; }
+.shell .split-editor .split-day { margin: 0; padding: .4rem .5rem; }
+.shell .split-editor .split-day > summary { min-height: 2.75rem; }
+.shell .account-details dl { gap: .5rem; }
+.shell .account-details dl div { padding-top: .4rem; }
+.shell .account-details dd { overflow-wrap: anywhere; }
+
+/* Keep the main progress chart visible without a tall empty carousel. */
+.progress-page .overview-deck { margin: 0 0 .5rem; padding: .4rem 0; }
+.progress-page .progress-stats-wrap { margin-bottom: .25rem; }
+.progress-page .overview-deck-content { min-height: 0; }
+.progress-page .overview-slide:not([hidden]) { min-height: 0; }
+.progress-page .overview-slide-main { min-height: 12rem; }
+.progress-page .overview-deck-header { display: none; }
+.progress-page .overview-slide h3 { margin: .2rem 0 .4rem; font-size: 1rem; }
+.progress-page .overview-slide-main > .line-chart { margin-top: .25rem; }
+.progress-page .consistency-summary strong { font-size: 2.5rem; }
+.progress-page .consistency-summary { display: flex; align-items: baseline; justify-content: center; gap: .5rem; }
+.progress-page .muscle-wheel { width: min(100%, 11rem); }
+.progress-page .progress-search-panel { margin: .6rem 0; padding: .65rem; }
+.progress-page .progress-search-panel h2 { font-size: 1rem; margin-bottom: .35rem; }
+.progress-page .progress-search-form { grid-template-columns: minmax(0,1fr) auto; gap: .35rem; }
+.progress-page .progress-search-form input { grid-row: 1; margin: 0; min-height: 2.75rem; }
+.progress-page .progress-search-form button { grid-column: 2; grid-row: 1; width: auto; min-width: 0; min-height: 2.75rem; font-size: .8rem; padding-inline: .6rem; }
+.progress-page .exercise-search-status:empty { display: none; }
+.progress-page .progress-list { gap: 0; }
+.progress-page .progress-list .progress-link {
+  padding: .65rem .25rem;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--control);
+  border-radius: 0;
+  text-align: left;
+  justify-items: start;
+  gap: .1rem;
+}
+.progress-page .progress-link .progress-exercise-name { font-size: .95rem; text-align: left; }
+.progress-page .progress-link small { justify-content: flex-start; font-size: .75rem; }
+.progress-page .progress-link .progress-chart-action { min-height: 0; }
+.shell-overview .next-workout-card { margin: .35rem 0 .6rem; padding: .4rem 0; }
+.shell-overview .next-workout-card h2 { font-size: 1rem; margin-bottom: .25rem; }
+.shell-overview .next-workout-card p { margin: .25rem 0; }
+.shell-overview .metric-grid { gap: .5rem; }
+.shell-overview .metric-grid .metric { padding: .5rem; }
+.shell-overview .muscle-recency .muscle-recency-art {
+  --art-height: clamp(14rem, calc(100svh - 26rem), 27rem);
+  width: min(100cqw, calc(var(--art-height) * .75));
+  min-width: 0;
+}
+.shell-overview .muscle-recency-detail:empty { display: none; }
+.shell-overview > .muscle-recency { margin-bottom: .5rem; }
+.shell-overview > .overview-heavy { margin-top: .5rem; }
+.shell .history-session > summary { min-height: 3.75rem; }
+.shell .history-session > summary small { margin-top: .2rem; }
+
+/* Save and finish remain primary actions; secondary settings share one row. */
+.workout-page .workout-shell .workout-tools-grid { gap: .4rem; }
+.workout-page .workout-shell .workout-end-actions { margin-top: .5rem; padding-top: .4rem; }
+.workout-page .workout-shell .finish-workout-form { margin: .25rem 0; padding: .25rem 0; }
+.workout-page .workout-shell .workout-settings { margin-top: .5rem; }
+.workout-page .workout-settings .workout-tools { margin: 0; padding: .5rem 0; }
+.workout-page .workout-settings .workout-notification { margin: .25rem 0; }
+.workout-page .workout-settings > p { margin: .25rem 0; }
+@media (max-width: 380px) {
+  .shell .compact-section > summary { flex-wrap: wrap; gap: .2rem .5rem; }
+  .shell .compact-section > summary::after { margin-left: auto; }
+}

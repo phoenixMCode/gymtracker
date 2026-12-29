@@ -1217,3 +1217,86 @@ details[open] > summary .cycle-chevron { transform:rotate(225deg); margin-bottom
 .workout-landing-page .workout-plan-actions { width:100%; }
 .workout-landing-page .workout-plan-actions form { flex:0 1 auto; width:auto; }
 .workout-landing-page .workout-plan-actions button { margin:0; }
+
+/* Fit the workout landing screen between the safe area and bottom navigation. */
+body.workout-landing-page {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: calc(4.9rem + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.workout-landing-page .shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .45rem;
+  padding: .6rem 1rem .25rem;
+  /* Retain access with enlarged text or an unusually short viewport. */
+  overflow-y: auto;
+}
+.workout-landing-page .shell > * { flex-shrink: 0; }
+.workout-landing-page .workout-page-header { width: 100%; margin: 0; }
+.workout-landing-page .workout-landing-header h1 { font-size: clamp(1.4rem, 6vw, 1.9rem); }
+.workout-landing-page .workout-header-chip { font-size: .8rem; padding-inline: .65rem; }
+.workout-landing-page .shell > .card { margin: 0; padding: .25rem 0; }
+.workout-landing-page .workout-plan-hero,
+.workout-landing-page .workout-plan-hero.is-rest-day {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  gap: .5rem;
+  align-content: start;
+}
+.workout-landing-page .workout-plan-copy h2 { font-size: clamp(1.35rem, 5.5vw, 2rem); line-height: 1.1; }
+.workout-landing-page .workout-plan-caption,
+.workout-landing-page .workout-next-up { font-size: .85rem; line-height: 1.35; }
+.workout-landing-page .workout-plan-actions { display: flex; flex-wrap: wrap; align-items: center; justify-self: stretch; gap: .4rem .65rem; }
+.workout-landing-page .workout-plan-actions button { min-height: 2.75rem; padding: .45rem .7rem; font-size: .85rem; }
+.workout-landing-page .workout-yesterday-summary { gap: .1rem; margin-top: .2rem; padding: .35rem .6rem; font-size: .8rem; }
+.workout-landing-page .workout-yesterday-summary strong { font-size: .85rem; }
+.workout-landing-page .cardio-tracker { gap: .3rem .65rem; }
+.workout-landing-page .cardio-week-chart { min-height: 0; padding: .15rem 0; }
+.workout-landing-page .cardio-day { grid-template-rows: clamp(1rem, 4dvh, 2.5rem) .8rem .8rem; }
+.workout-landing-page .cardio-chart-empty { top: .15rem; height: clamp(1rem, 4dvh, 2.5rem); font-size: .7rem; }
+.workout-landing-page .cardio-log-form input { min-height: 2.75rem; font-size: 1rem; }
+.workout-landing-page .cardio-log-form button { min-height: 2.75rem; }
+.workout-landing-page .workout-quick-set > summary { min-height: 2.75rem; align-content: center; font-size: .85rem; }
+.workout-landing-page .app-footer { flex: none; padding: .1rem 1rem; font-size: .6rem; }
+.workout-landing-page .resume-workout-bar { flex: none; position: static; margin-top: .25rem; padding: .15rem; }
+.workout-landing-page .notice { margin: 0; padding: .25rem .5rem; }
+/* Expanded tools stay above the screen instead of increasing the page height. */
+.workout-landing-page .workout-quick-set[open],
+.workout-landing-page .cardio-entry-manager[open] {
+  position: fixed;
+  z-index: 11;
+  inset: max(.5rem, env(safe-area-inset-top)) .5rem calc(5.4rem + env(safe-area-inset-bottom));
+  width: min(calc(100% - 1rem), 38rem);
+  margin: 0 auto;
+  padding: 1rem;
+  overflow-y: auto;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  box-shadow: 0 0 0 100vmax rgba(0,0,0,.25);
+}
+.workout-landing-page .workout-quick-set[open] > summary,
+.workout-landing-page .cardio-entry-manager[open] > summary {
+  position: sticky;
+  top: -1rem;
+  padding: .65rem 0;
+  background: var(--canvas);
+  z-index: 1;
+}
+.workout-landing-page details[open] > summary::after { content: ' — Close'; font-size: .8rem; }
+@media (max-height: 740px) {
+  .workout-landing-page .shell { gap: .2rem; padding-top: .25rem; }
+  .workout-landing-page .workout-plan-copy { gap: .1rem; }
+  .workout-landing-page .workout-plan-copy h2 { font-size: 1.35rem; }
+  .workout-landing-page .cardio-reminder { font-size: .75rem; line-height: 1.3; }
+  .workout-landing-page .cardio-tracker { gap: .15rem .5rem; }
+}

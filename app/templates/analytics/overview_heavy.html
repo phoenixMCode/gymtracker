@@ -1,4 +1,5 @@
 <div id="overview-heavy-content" data-muscle-recency="{{ muscle_coverage|tojson|forceescape }}">
+<details class="card compact-section"><summary>Training summary <small>{{ snapshot.sessions }} workouts &middot; {{ snapshot.sets }} working sets</small></summary>
 <p class="eyebrow">Last 14 days &middot; {{ snapshot.start }} to {{ snapshot.end }}</p>
 <section class="metric-grid" aria-label="Last 14 days summary">
     <article class="card metric"><small>Workouts logged</small><strong>{{ snapshot.sessions }}</strong><span>With working sets</span></article>
@@ -6,8 +7,10 @@
     <article class="card metric"><small>Logged volume</small><strong>{{ display_weight(snapshot.volume, 'lb', display_units) }}</strong><span>{{ display_units }} &times; reps{% if snapshot.unknown_load %} &middot; {{ snapshot.unknown_load }} sets without comparable load excluded{% endif %}</span></article>
     <article class="card metric"><small>Muscle groups covered</small><strong>{{ snapshot.muscles|selectattr('total','gt',0)|list|length }}</strong><span>From your exercise tags</span></article>
 </section>
-<section class="card next-workout-card"><h2>Next workout</h2>{% if next_workout %}<p><strong>{{ next_workout.day_name }}</strong> · {{ next_workout.planned_date }}</p><a href="/?split_day_id={{ next_workout.split_day_id }}#log-set">Open recommended workout</a>{% elif calendar_warning %}<p class="muted">{{ calendar_warning }}</p>{% endif %}<p><a href="/calendar">Open workout calendar</a></p></section>
-<details class="card training-tools"><summary>Training tools <span class="muted">Review, split &amp; tracking</span></summary>
+<p class="muted chart-note">Only workouts logged in this app are included. Unreviewed imported history remains separate.</p>
+</details>
+<details class="card compact-section next-workout-card"><summary>Next workout{% if next_workout %}<small>{{ next_workout.day_name }}</small>{% endif %}</summary>{% if next_workout %}<p><strong>{{ next_workout.day_name }}</strong> · {{ next_workout.planned_date }}</p><a href="/?split_day_id={{ next_workout.split_day_id }}#log-set">Open recommended workout</a>{% elif calendar_warning %}<p class="muted">{{ calendar_warning }}</p>{% endif %}<p><a href="/calendar">Open workout calendar</a></p></details>
+<details class="card training-tools compact-section"><summary>Training tools <span class="muted">Review, split &amp; tracking</span></summary>
 <div class="training-tools-content">
 <details class="tool-row" id="weekly-review"><summary><span class="eyebrow">Weekly coach review &middot; {{ review.week }}</span><strong>{{ review.headline }}</strong></summary><ul class="focus-list">{% for focus in review.focuses %}<li>{{ focus }}</li>{% endfor %}</ul><p class="muted chart-note">Based on logged workouts from {{ review.start }} to {{ review.end }}. Your next review appears when you open Overview on or after {{ review.next_due }}. This is a data-based review, not a change to your program.</p></details>
 <details class="tool-row" id="muscle-volume"><summary>Muscle coverage details</summary><p class="muted">Primary-target sets over the last two weeks. Supporting work is listed separately.</p>
@@ -52,5 +55,5 @@
 </details>
 <div class="tool-links"><a href="/history">Workout history</a><a href="/program">Edit program</a></div>
 </div></details>
-<p class="muted chart-note">Only workouts logged in this app are included. Unreviewed imported history remains separate.</p>
+
 </div>

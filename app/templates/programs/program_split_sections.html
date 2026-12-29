@@ -1,5 +1,5 @@
-<section class="card program-split-overview" id="split-overview" aria-labelledby="split-overview-heading">
-    <header class="section-heading"><div><h2 id="split-overview-heading">Split overview</h2><p class="muted">Your workout days and recovery days in order.</p></div></header>
+<details class="card compact-section program-split-overview" id="split-overview"{% if pattern_saved %} open{% endif %}>
+    <summary id="split-overview-heading">Split overview <small>Workout &amp; recovery days</small></summary>
     {% if pattern_saved %}<p class="notice" role="status">Split changes saved ✓</p>{% endif %}
     {% if split_pattern %}
     <form class="split-pattern-editor" method="post" action="/program/split-pattern" data-split-pattern-editor data-editing="false">
@@ -35,16 +35,17 @@
     </form>
     {% for slot in split_pattern if slot.token != 'rest' %}<form id="delete-split-day-{{ slot.slot }}" method="post" action="/program/days/{{ slot.token }}/delete" class="split-day-delete-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}</form>{% endfor %}
     {% else %}<p class="muted">Create a split to see its workout and recovery days.</p><a class="button-link" href="#edit-split">Create split</a>{% endif %}
-</section>
+</details>
 
-<section class="card split-editor" id="edit-split" aria-labelledby="split-heading">
-    <h2 id="split-heading">Weekly split</h2>
+<details class="card compact-section split-editor" id="edit-split"{% if exercise_day or not active_split %} open{% endif %}>
+    <summary id="split-heading">Edit weekly split <small>Days, exercises &amp; targets</small></summary>
     {% if active_split %}
+    <details class="compact-subsection"><summary>Rename split</summary>
     <form method="post" action="/program/splits/{{ active_split.id }}/rename">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}
         <label>Split name<input name="name" maxlength="120" required value="{{ active_split.name }}"></label>
         <button class="secondary" type="submit">Rename split</button>
-    </form>
+    </form></details>
     <p class="muted">Open a day to see its exercises. Tap an exercise to edit its targets.</p>
     <div class="program-split-day-list" aria-label="Workout days">
     {% for day in split_days %}
@@ -111,4 +112,4 @@
         <button type="submit" class="primary">Activate split</button>
     </form>
     </details>
-</section>
+</details>
