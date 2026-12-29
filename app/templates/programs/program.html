@@ -40,7 +40,7 @@
             </form>
             {% for phase in phases %}<article class="card"><strong>{{ phase.name }}</strong> · {{ phase.kind|capitalize }}<p>{{ phase.starts_on }} through {{ phase.ends_on }} · Review {{ phase.review_on }}</p>{% if phase.tempo %}<p>Tempo: {{ phase.tempo }}</p>{% endif %}<p>{{ phase.notes }}</p></article>{% endfor %}
         </details>
-        <details class="card" id="library">
+        <details class="card" id="library"{% if request.query_params.get('library') == '1' %} open{% endif %}>
             <summary><h2>Exercise library</h2></summary>
             <form method="post" action="/program/exercises">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

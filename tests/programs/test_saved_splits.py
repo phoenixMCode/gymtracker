@@ -181,5 +181,8 @@ def test_current_split_overview_and_search_index():
         assert 'href="/program/splits/overview"' in calendar
         assert 'href="/program/splits"' in calendar and 'View all splits' in calendar
         assert 'Cycle preview' in calendar
+        assert 'href="/program?library=1#library-search"' in calendar
+        library = client.get('/program?library=1').text
+        assert 'id="library" open' in library and 'id="library-search"' in library
         assert 'class="cycle-number"' in page.text and 'class="cycle-chevron"' in page.text
         assert 'Side raise' in client.get(f'/program/splits?edit={other}').text
