@@ -169,7 +169,7 @@ def test_exercise_search_controls_cover_workout_program_and_coaching_pickers():
         coaching = client.get('/coaching').text
 
         assert 'id="extra-exercise-search"' in today
-        assert 'aria-controls="template_exercise"' in program
+        assert 'href="/program/splits"' in program
         assert 'aria-controls="coaching-proposal-exercise"' in coaching
         assert 'aria-controls="coaching-chat-exercise"' in coaching
 

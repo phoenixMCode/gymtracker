@@ -1135,3 +1135,23 @@ nav.tabs a.active::before { content:none; }
     --art-height:min(calc((100svh - 20rem) * 1.28), calc(100svh - 13.5rem - env(safe-area-inset-bottom)));
   }
 }
+
+/* Saved split library */
+.saved-splits { max-width: 760px; }
+.saved-splits .saved-title, .saved-splits .saved-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; }
+.saved-splits .saved-title { justify-content:space-between; overflow-wrap:anywhere; }
+.saved-splits .saved-actions form { margin:0; }
+.saved-splits .saved-card, .saved-splits .saved-slot { border:1px solid var(--border, #7776); border-radius:12px; padding:.8rem; margin:.65rem 0; min-width:0; }
+.saved-splits .saved-active { border:1px solid currentColor; border-radius:20px; padding:.15rem .6rem; color:var(--accent, #38a879); }
+.saved-splits .saved-grip { touch-action:none; cursor:grab; padding:.4rem; font-size:1.35rem; }
+.saved-splits input, .saved-splits select { max-width:100%; min-width:0; }
+.saved-splits button { min-height:40px; }
+
+.saved-splits .saved-actions button { width:auto; margin:0; padding:.35rem .65rem; min-height:36px; }
+.saved-splits .saved-slot > details { margin:.65rem 0; }
+.saved-splits .saved-slot > details > summary { cursor:pointer; }
+.saved-splits .saved-slot .saved-title { gap:.4rem; }
+@media (max-width: 480px) {
+  .saved-splits .saved-card, .saved-splits .saved-slot { padding:.7rem; }
+  .saved-splits .saved-actions { gap:.35rem; }
+}

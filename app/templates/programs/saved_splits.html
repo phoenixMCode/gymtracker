@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{% include 'shared/theme_meta.html' %}
+<title>Saved splits — Workout</title>
+<link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+{% include 'shared/app_shell_scripts.html' %}
+<script src="/static/saved-splits.js?v={{ asset_version }}" defer></script>
+</head>
+<body>
+{% include 'shared/nav.html' %}
+<main class="shell saved-splits">
+<header class="page-header"><div><p class="eyebrow">Program</p><h1>Saved splits</h1></div><a href="/program">Program</a></header>
+<p class="muted">Activate a saved split to start its cycle tomorrow. Previous workout sessions and calendar dates are retained.</p>
+{% if selected %}
+<section class="card">
+<h2>Edit {{ selected.name }}</h2>
+<form method="post" action="/program/splits/{{ selected.id }}/save" data-saved-editor>
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label>Split name<input name="name" maxlength="120" required value="{{ selected.name }}"></label>
+<input type="hidden" name="slots" data-saved-value>
+<p><a href="/program#library" target="_blank" rel="noopener">Create an exercise in the library</a></p>
+<div data-saved-slots></div>
+<div class="saved-actions"><button type="button" class="secondary" data-add-workout>Add workout</button><button type="button" class="secondary" data-add-rest>Add rest</button></div>
+<p class="muted" data-saved-status role="status">Drag grips or use the move buttons to reorder.</p>
+<button class="primary" type="submit">Save split</button>
+<a href="/program/splits">Cancel</a>
+<noscript>Enable JavaScript to edit the cycle.</noscript>
+<script type="application/json" data-saved-data>{{ {'slots':slots,'exercises':exercises}|tojson }}</script>
+</form>
+</section>
+{% endif %}
+<section class="card"><h2>Split library</h2>
+{% for split in splits %}
+<article class="saved-card">
+<div class="saved-title"><strong>{{ split.name }}</strong>{% if split.is_active %}<span class="saved-active">Active</span>{% else %}<span class="muted">Inactive</span>{% endif %}</div>
+<p class="muted">{{ split.day_count }} workout days</p>
+<details><summary>Cycle overview</summary><ol>{% for day in overviews[split.id] %}<li>{{ day['name'] }}{% if day['count'] is not none %} · {{ day['count'] }} exercises{% endif %}</li>{% endfor %}</ol></details>
+<div class="saved-actions"><a href="/program/splits?edit={{ split.id }}">View / edit</a>
+{% if not split.is_active %}<form method="post" action="/program/splits/{{ split.id }}/activate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="primary">Activate</button></form>{% endif %}</div>
+<details><summary>Rename or duplicate</summary>
+<form method="post" action="/program/splits/{{ split.id }}/library-rename"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Name<input name="name" required maxlength="120" value="{{ split.name }}"></label><button class="secondary">Rename</button></form>
+<form method="post" action="/program/splits/{{ split.id }}/duplicate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Copy name<input name="name" required maxlength="120" value="{{ (split.name ~ ' copy')[:120] }}"></label><button class="secondary">Duplicate</button></form>
+</details>
+</article>
+{% else %}<p>No saved splits yet.</p>{% endfor %}
+</section>
+<section class="card"><h2>Create split</h2>
+<form method="post" action="/program/splits/create"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label>Split name<input name="name" maxlength="120" required placeholder="Upper / Lower"></label>
+<button class="primary">Create and edit</button></form></section>
+</main>
+</body></html>

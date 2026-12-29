@@ -12,7 +12,7 @@ def setup_client():
         day = db.execute("SELECT id FROM split_days ORDER BY id").fetchone()["id"]
     c = TestClient(main.app)
     page = c.get("/program")
-    assert "Create exercise for Upper 1" in page.text
+    assert 'href="/program/splits"' in page.text
     return c, day
 
 

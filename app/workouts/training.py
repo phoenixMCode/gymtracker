@@ -31,7 +31,7 @@ def list_active_splits(database: sqlite3.Connection) -> list[sqlite3.Row]:
     return database.execute(
         "SELECT s.id, s.name, d.id AS day_id, d.day_name, d.day_order, d.phase_kind "
         "FROM split_templates s JOIN split_days d ON d.split_id=s.id "
-        "WHERE s.is_active=1 ORDER BY d.day_order"
+        "WHERE s.is_active=1 AND d.day_order>0 ORDER BY d.day_order"
     ).fetchall()
 
 
@@ -334,21 +334,23 @@ def move_split_day(database: sqlite3.Connection, split_day_id: int, direction: i
         raise ValueError("Workout day does not exist")
     target_order = row["day_order"] + direction
     target = database.execute("SELECT id FROM split_days WHERE split_id=? AND day_order=?", (row["split_id"], target_order)).fetchone()
-    if target:
-        database.execute("UPDATE split_days SET day_order=? WHERE id=?", (-1, split_day_id))
+    if target and row["day_order"] > 0 and target_order > 0:
+        temporary = database.execute("SELECT MAX(day_order) FROM split_days WHERE split_id=?", (row["split_id"],)).fetchone()[0] + 1
+        database.execute("UPDATE split_days SET day_order=? WHERE id=?", (temporary, split_day_id))
         database.execute("UPDATE split_days SET day_order=? WHERE id=?", (row["day_order"], target["id"]))
         database.execute("UPDATE split_days SET day_order=? WHERE id=?", (target_order, split_day_id))
 
 
 def reorder_split_days(database: sqlite3.Connection, split_id: int, ordered_ids: list[int]) -> None:
     current_ids = [row['id'] for row in database.execute(
-        'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,)
+        'SELECT id FROM split_days WHERE split_id=? AND day_order>0 ORDER BY day_order', (split_id,)
     ).fetchall()]
     if (not current_ids or len(ordered_ids) != len(current_ids)
             or len(set(ordered_ids)) != len(ordered_ids) or set(ordered_ids) != set(current_ids)):
         raise ValueError('The submitted order must include every workout day exactly once')
+    highest = database.execute('SELECT MAX(day_order) FROM split_days WHERE split_id=?', (split_id,)).fetchone()[0]
     for index, day_id in enumerate(ordered_ids, start=1):
-        database.execute('UPDATE split_days SET day_order=? WHERE id=?', (-index, day_id))
+        database.execute('UPDATE split_days SET day_order=? WHERE id=?', (highest + index, day_id))
     for index, day_id in enumerate(ordered_ids, start=1):
         database.execute('UPDATE split_days SET day_order=? WHERE id=?', (index, day_id))
 
@@ -358,7 +360,7 @@ def delete_split_day(database: sqlite3.Connection, split_day_id: int) -> None:
     if not row:
         raise ValueError("Workout day does not exist")
     database.execute("DELETE FROM split_days WHERE id=?", (split_day_id,))
-    remaining = database.execute("SELECT id FROM split_days WHERE split_id=? ORDER BY day_order", (row["split_id"],)).fetchall()
+    remaining = database.execute("SELECT id FROM split_days WHERE split_id=? AND day_order>0 ORDER BY day_order", (row["split_id"],)).fetchall()
     for order, item in enumerate(remaining, start=1):
         database.execute("UPDATE split_days SET day_order=? WHERE id=?", (order, item["id"]))
 

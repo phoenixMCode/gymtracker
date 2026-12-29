@@ -41,7 +41,7 @@ def install_baseline(db):
     if existing:
         return existing[0]
     split=create_split(db,'Default four-day split',[day[0] for day in DAYS])
-    days=db.execute('SELECT * FROM split_days WHERE split_id=? ORDER BY day_order',(split['id'],)).fetchall()
+    days=db.execute('SELECT * FROM split_days WHERE split_id=? AND day_order>0 ORDER BY day_order',(split['id'],)).fetchall()
     for day,(_,items) in zip(days,DAYS):
         for order,(label,name,classification,fixed) in enumerate(items,1):
             stable='chest_supported_machine_row' if name=='Chest-supported machine row' else 'baseline:'+name.lower().replace(' ','_')
@@ -68,7 +68,7 @@ def active_split_plan(db):
         "FROM split_templates s JOIN split_days d ON d.split_id=s.id "
         "LEFT JOIN template_exercises t ON t.split_day_id=d.id "
         "LEFT JOIN exercises e ON e.id=t.exercise_id "
-        "WHERE s.is_active=1 ORDER BY d.day_order,t.exercise_order"
+        "WHERE s.is_active=1 AND d.day_order>0 ORDER BY d.day_order,t.exercise_order"
     ).fetchall()
     plans = {}
     item_columns = (

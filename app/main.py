@@ -472,7 +472,7 @@ def save_account_preferences(
                 split = create_split(database, split_name, day_names)
                 if rest_text:
                     day_ids = [row['id'] for row in database.execute(
-                        'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split['id'],)
+                        'SELECT id FROM split_days WHERE split_id=? AND day_order>0 ORDER BY day_order', (split['id'],)
                     ).fetchall()]
                     pattern = []
                     rest_positions = set(rest_after)
@@ -576,7 +576,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 selected_day = database.execute(
                     'SELECT d.id,d.day_name FROM split_days d '
                     'JOIN split_templates t ON t.id=d.split_id '
-                    'WHERE d.id=? AND t.is_active=1',
+                    'WHERE d.id=? AND t.is_active=1 AND d.day_order>0',
                     (split_day_id,),
                 ).fetchone()
                 if not selected_day:
@@ -863,7 +863,7 @@ def start_workout(
     with connect(settings.database_target) as database, transaction(database):
         if not database.execute(
             'SELECT d.id FROM split_days d JOIN split_templates t ON t.id=d.split_id '
-            'WHERE d.id=? AND t.is_active=1',
+            'WHERE d.id=? AND t.is_active=1 AND d.day_order>0',
             (split_day_id,),
         ).fetchone():
             raise HTTPException(status_code=404, detail='Workout day not found in active split')
@@ -1053,8 +1053,8 @@ def edit_set(
 
 
 def split_editor_context(database, active_split):
-    split_days = database.execute("SELECT id,day_name,day_order,split_id FROM split_days WHERE split_id=? ORDER BY day_order", (active_split["id"],)).fetchall() if active_split else []
-    template_exercises = database.execute("SELECT te.*,e.display_name FROM template_exercises te JOIN exercises e ON e.id=te.exercise_id WHERE te.split_day_id IN (SELECT id FROM split_days WHERE split_id=?) ORDER BY te.split_day_id,te.exercise_order", (active_split["id"],)).fetchall() if active_split else []
+    split_days = database.execute("SELECT id,day_name,day_order,split_id FROM split_days WHERE split_id=? AND day_order>0 ORDER BY day_order", (active_split["id"],)).fetchall() if active_split else []
+    template_exercises = database.execute("SELECT te.*,e.display_name FROM template_exercises te JOIN exercises e ON e.id=te.exercise_id WHERE te.split_day_id IN (SELECT id FROM split_days WHERE split_id=? AND day_order>0) ORDER BY te.split_day_id,te.exercise_order", (active_split["id"],)).fetchall() if active_split else []
     exercises_by_day = {day['id']: [] for day in split_days}
     for item in template_exercises:
         exercises_by_day[item['split_day_id']].append(item['display_name'])
@@ -1173,7 +1173,7 @@ def create_exercise_for_day(
     with connect(settings.database_target) as db, transaction(db):
         active_day = db.execute(
             "SELECT d.id FROM split_days d JOIN split_templates s ON s.id=d.split_id "
-            "WHERE d.id=? AND s.is_active=1", (day_id,),
+            "WHERE d.id=? AND s.is_active=1 AND d.day_order>0", (day_id,),
         ).fetchone()
         if not active_day:
             return result("day")
@@ -1977,3 +1977,82 @@ def coaching_chat_send(request: Request, csrf_token_value: str = Form(alias="csr
                 ("assistant", answer, json.dumps(workout_context)[:100000]),
             )
     return RedirectResponse("/coaching/chat", status_code=303)
+
+@app.get("/program/splits", response_class=HTMLResponse)
+def saved_split_page(request: Request, edit: int | None = None):
+    from app.programs import saved_splits as saved
+    with connect(settings.database_target) as db:
+        splits = saved.library(db)
+        selected = next((s for s in splits if s['id'] == edit), None) if edit is not None else None
+        if edit is not None and not selected:
+            raise HTTPException(status_code=404, detail="Split not found")
+        slots = []
+        if selected:
+            days = saved.revision_days(db, edit)
+            by_id = {day['id']: day for day in days}
+            pattern = db.execute('SELECT pattern_json FROM training_calendar_patterns WHERE split_id=?', (edit,)).fetchone()
+            from app.workouts.calendar import _default_pattern
+            tokens = json.loads(pattern['pattern_json']) if pattern else _default_pattern(db, edit, list(by_id))
+            tokens += [day_id for day_id in by_id if day_id not in tokens]
+            for token in tokens:
+                if token is None:
+                    slots.append({'rest': True})
+                elif token in by_id:
+                    day = by_id[token]
+                    slots.append({'day_id': day['id'], 'name': day['day_name'],
+                                  'items': [{'template_id': item['id'], 'exercise_id': item['exercise_id'],
+                                             'targets': {key: item[key] for key in ('target_sets','target_reps_min','target_reps_max')},
+                                             'fixed_sets': item['fixed_sets']}
+                                            for item in day['items']]})
+        exercises = [dict(e) for e in db.execute('SELECT id,display_name,archived_at FROM exercises ORDER BY display_name') if 'Enter Exercise Name' not in e['display_name']]
+        overviews = {split['id']: saved.cycle_overview(db, split['id']) for split in splits}
+    token = csrf_token(request)
+    response = templates.TemplateResponse(request, 'programs/saved_splits.html', {
+        'page_title': 'Saved splits', 'splits': splits, 'selected': selected,
+        'slots': slots, 'exercises': exercises, 'overviews': overviews, 'csrf_token': token,
+    })
+    if not request.cookies.get('csrf_token'):
+        response.set_cookie("csrf_token", token, httponly=True, secure=settings.cloud_mode, samesite="strict")
+    return response
+
+
+@app.post("/program/splits/create")
+def create_saved_split(request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form()):
+    from app.programs import saved_splits as saved
+    validate_csrf(request, csrf_token_value)
+    try:
+        with connect(settings.database_target) as db, transaction(db):
+            split_id = saved.create_saved(db, name)
+            saved.insert_day(db, split_id, 'Workout 1', 1)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return RedirectResponse(f"/program/splits?edit={split_id}", status_code=303)
+
+
+@app.post("/program/splits/{split_id}/{action}")
+def saved_split_action(split_id: int, action: str, request: Request,
+                       csrf_token_value: str = Form(alias="csrf_token"),
+                       name: str = Form(default=""), slots: str = Form(default="")):
+    from app.programs import saved_splits as saved
+    validate_csrf(request, csrf_token_value)
+    try:
+        with connect(settings.database_target) as db, transaction(db):
+            if not db.execute('SELECT 1 FROM split_templates WHERE id=?', (split_id,)).fetchone():
+                raise HTTPException(status_code=404, detail='Split not found')
+            if action == 'duplicate':
+                split_id = saved.duplicate(db, split_id, name)
+            elif action == 'library-rename':
+                db.execute('UPDATE split_templates SET name=? WHERE id=?', (saved.clean_name(name), split_id))
+            elif action == 'activate':
+                saved.activate(db, split_id)
+                prepare_schedule(db, split_id, local_today())
+            elif action == 'save':
+                changed = saved.save_revision(db, split_id, name, json.loads(slots))
+                active = db.execute('SELECT is_active FROM split_templates WHERE id=?', (split_id,)).fetchone()
+                if changed and active['is_active']:
+                    prepare_schedule(db, split_id, local_today())
+            else:
+                raise HTTPException(status_code=404, detail="Unknown split action")
+    except (ValueError, TypeError, OverflowError) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return RedirectResponse(f"/program/splits?edit={split_id}", status_code=303)

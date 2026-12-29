@@ -30,7 +30,7 @@ def short_day_name(day_name):
 
 def _split_days(database, split_id):
     rows = database.execute(
-        'SELECT id,day_name FROM split_days WHERE split_id=? ORDER BY day_order',
+        'SELECT id,day_name FROM split_days WHERE split_id=? AND day_order>0 ORDER BY day_order',
         (split_id,),
     ).fetchall()
     aliases = {
@@ -58,7 +58,7 @@ def _fill_horizon(database, split_id, pattern):
         (split_id,),
     ).fetchone()
     rows = database.execute(
-        'SELECT COUNT(*) AS count FROM training_calendar_entries WHERE split_id=?',
+        'SELECT COUNT(*) AS count FROM training_calendar_entries WHERE split_id=? AND position>0',
         (split_id,),
     ).fetchone()
     count = rows['count']
@@ -88,7 +88,7 @@ def _fill_horizon(database, split_id, pattern):
 def prepare_schedule(database, split_id, today=None):
     today = today or local_today()
     day_ids = [row['id'] for row in database.execute(
-        'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,)
+        'SELECT id FROM split_days WHERE split_id=? AND day_order>0 ORDER BY day_order', (split_id,)
     ).fetchall()]
     if not day_ids:
         raise ValueError('Add at least one workout day before scheduling workouts')
@@ -110,7 +110,7 @@ def prepare_schedule(database, split_id, today=None):
 
     while True:
         entry = database.execute(
-            'SELECT * FROM training_calendar_entries WHERE split_id=? ORDER BY position LIMIT 1',
+            'SELECT * FROM training_calendar_entries WHERE split_id=? AND position>0 ORDER BY position LIMIT 1',
             (split_id,),
         ).fetchone()
         if not entry or date.fromisoformat(entry['planned_date']) >= today:
@@ -123,12 +123,12 @@ def prepare_schedule(database, split_id, today=None):
         ).fetchone()
         if logged:
             database.execute(
-                'DELETE FROM training_calendar_entries WHERE split_id=? AND position=?',
+                'DELETE FROM training_calendar_entries WHERE split_id=? AND position>0 AND position=?',
                 (split_id, entry['position']),
             )
         else:
             later = database.execute(
-                'SELECT position,planned_date FROM training_calendar_entries WHERE split_id=? ORDER BY position',
+                'SELECT position,planned_date FROM training_calendar_entries WHERE split_id=? AND position>0 ORDER BY position',
                 (split_id,),
             ).fetchall()
             for item in later:
@@ -151,7 +151,7 @@ def prepare_schedule(database, split_id, today=None):
     return database.execute(
         'SELECT e.position,e.sequence_index,e.planned_date,e.split_day_id,d.day_name '
         'FROM training_calendar_entries e JOIN split_days d ON d.id=e.split_day_id '
-        'WHERE e.split_id=? ORDER BY e.position',
+        'WHERE e.split_id=? AND e.position>0 ORDER BY e.position',
         (split_id,),
     ).fetchall()
 
@@ -161,7 +161,7 @@ def _default_pattern(database, split_id, day_ids):
         role_ids = _split_days(database, split_id)
     except ValueError:
         ordered = [row['id'] for row in database.execute(
-            'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,)
+            'SELECT id FROM split_days WHERE split_id=? AND day_order>0 ORDER BY day_order', (split_id,)
         ).fetchall()]
         pattern = []
         for index, day_id in enumerate(ordered, start=1):
@@ -201,7 +201,7 @@ def _ensure_pattern(database, split_id, day_ids):
                 )
             if pattern:
                 for entry in database.execute(
-                    'SELECT position,split_day_id,sequence_index FROM training_calendar_entries WHERE split_id=?',
+                    'SELECT position,split_day_id,sequence_index FROM training_calendar_entries WHERE split_id=? AND position>0',
                     (split_id,),
                 ).fetchall():
                     old_index = entry['sequence_index'] % len(pattern)
@@ -232,7 +232,7 @@ def _ensure_pattern(database, split_id, day_ids):
             (next_index, split_id),
         )
         for entry in database.execute(
-            'SELECT position,split_day_id,sequence_index FROM training_calendar_entries WHERE split_id=?',
+            'SELECT position,split_day_id,sequence_index FROM training_calendar_entries WHERE split_id=? AND position>0',
             (split_id,),
         ).fetchall():
             old_index = entry['sequence_index'] % len(ROTATION)
@@ -249,7 +249,7 @@ def _ensure_pattern(database, split_id, day_ids):
 
 def save_calendar_pattern(database, split_id, values):
     day_ids = [row['id'] for row in database.execute(
-        'SELECT id FROM split_days WHERE split_id=? ORDER BY day_order', (split_id,)
+        'SELECT id FROM split_days WHERE split_id=? AND day_order>0 ORDER BY day_order', (split_id,)
     ).fetchall()]
     if not day_ids:
         raise ValueError('Add at least one workout day before editing the schedule')
@@ -262,7 +262,7 @@ def save_calendar_pattern(database, split_id, values):
 
     old_pattern = _ensure_pattern(database, split_id, day_ids)
     last = database.execute(
-        'SELECT split_day_id,sequence_index FROM training_calendar_entries WHERE split_id=? ORDER BY position DESC LIMIT 1',
+        'SELECT split_day_id,sequence_index FROM training_calendar_entries WHERE split_id=? AND position>0 ORDER BY position DESC LIMIT 1',
         (split_id,),
     ).fetchone()
     next_index = 0
@@ -282,7 +282,7 @@ def save_calendar_pattern(database, split_id, values):
     if last:
         # Preserve scheduled dates while translating their sequence positions to the saved cycle.
         for entry in database.execute(
-            'SELECT position,split_day_id,sequence_index FROM training_calendar_entries WHERE split_id=?',
+            'SELECT position,split_day_id,sequence_index FROM training_calendar_entries WHERE split_id=? AND position>0',
             (split_id,),
         ).fetchall():
             old_index = entry['sequence_index'] % len(old_pattern)
@@ -303,11 +303,9 @@ def save_calendar_pattern(database, split_id, values):
             (next_index, split_id),
         )
 
+    from app.workouts.training import reorder_split_days
     ordered_days = list(dict.fromkeys(value for value in values if value is not None))
-    for order, day_id in enumerate(ordered_days, start=1):
-        database.execute('UPDATE split_days SET day_order=? WHERE id=?', (-order, day_id))
-    for order, day_id in enumerate(ordered_days, start=1):
-        database.execute('UPDATE split_days SET day_order=? WHERE id=?', (order, day_id))
+    reorder_split_days(database, split_id, ordered_days)
     return values
 
 
@@ -333,7 +331,7 @@ def move_schedule(database, split_id, *, mode, position=None, target_date, today
     if mode == 'one_skip_prior' and target == today:
         # Only discard pending slots in this split. Keep the rotation cursor intact.
         database.execute(
-            'DELETE FROM training_calendar_entries WHERE split_id=? AND position<?',
+            'DELETE FROM training_calendar_entries WHERE split_id=? AND position>0 AND position<?',
             (split_id, start_position),
         )
     elif prior and target <= date.fromisoformat(prior[-1]['planned_date']):

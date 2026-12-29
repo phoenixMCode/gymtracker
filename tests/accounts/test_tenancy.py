@@ -177,3 +177,24 @@ async def test_allowed_account_refresh_and_revocation(monkeypatch):
     allowed, session = await auth.authenticate(settings, request)
     assert allowed and session and request.state.user_id == OTHER
     assert await auth.authenticate(replace(settings, additional_user_ids=()), request) == (False, None)
+
+
+def test_saved_split_edits_stay_in_private_postgres_schema(private_database):
+    from datetime import date
+    from app.programs import saved_splits as saved
+    from app.database.connection import transaction
+    from app.workouts.calendar import prepare_schedule
+
+    settings = private_database
+    with tenancy.scope(tenancy.tenant_for(settings, OWNER)), connect(settings.database_target) as db, transaction(db):
+        original = db.execute('SELECT id FROM split_templates WHERE is_active=1').fetchone()['id']
+        copied = saved.duplicate(db, original, 'Owner copy')
+        days = saved.revision_days(db, copied)
+        saved.save_revision(db, copied, 'Owner edited', [
+            {'day_id':days[0]['id'], 'name':'Empty day', 'items':[]}, {'rest':True},
+        ])
+        saved.activate(db, copied)
+        assert prepare_schedule(db, copied, date(2026, 12, 28))[0]['planned_date'] == '2026-12-29'
+    with tenancy.scope(tenancy.tenant_for(settings, OTHER)), connect(settings.database_target) as db:
+        assert not db.execute("SELECT 1 FROM split_templates WHERE name='Owner edited'").fetchone()
+        assert db.execute('SELECT name FROM split_templates WHERE is_active=1').fetchone()['name'] != 'Owner edited'

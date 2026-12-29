@@ -220,7 +220,7 @@ def training_snapshot(db, end=None, rows=None, roles=None):
     roles = exercise_group_roles(db) if roles is None else roles
     mapping = {eid:role['primary'] for eid,role in roles.items()}
     supporting_map = {eid:role['supporting'] for eid,role in roles.items()}
-    planned = {r[0] for r in db.execute('SELECT t.exercise_id FROM template_exercises t JOIN split_days d ON d.id=t.split_day_id JOIN split_templates s ON s.id=d.split_id WHERE s.is_active=1')}
+    planned = {r[0] for r in db.execute('SELECT t.exercise_id FROM template_exercises t JOIN split_days d ON d.id=t.split_day_id JOIN split_templates s ON s.id=d.split_id WHERE s.is_active=1 AND d.day_order>0')}
     group_names = set().union(*(mapping.get(eid, set()) for eid in planned | {r['exercise_id'] for r in rows})) if planned or rows else set()
     target_groups = set(group_names)
     group_names |= set().union(*(supporting_map.get(r['exercise_id'],set()) for r in rows)) if rows else set()

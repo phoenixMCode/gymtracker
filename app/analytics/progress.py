@@ -85,7 +85,7 @@ def overview_summary(database: sqlite3.Connection, rows=None) -> dict:
     )
     splits = database.execute(
         "SELECT s.id,s.name,s.is_active,d.day_name,d.day_order "
-        "FROM split_templates s LEFT JOIN split_days d ON d.split_id=s.id "
+        "FROM split_templates s LEFT JOIN split_days d ON d.split_id=s.id AND d.day_order>0 "
         "WHERE s.is_active=1 ORDER BY d.day_order"
     ).fetchall()
     body_weight = database.execute(
