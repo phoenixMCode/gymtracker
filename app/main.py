@@ -672,6 +672,7 @@ def today(request: Request, split_day_id: int | None = None, session_id: int | N
                 'today_plan_completed': today_plan_completed,
                 'cardio_entries': cardio_entries, 'cardio_minutes': cardio_minutes,
                 'cardio_daily': cardio_daily,
+                'cardio_today_minutes': cardio_by_date[today_date.isoformat()], 'cardio_daily_goal': 20,
                 'cardio_goal': 140, 'week_start': week_start.isoformat(), 'week_end': week_end.isoformat(),
                 'cardio_today': today_date.isoformat(),
                 'yesterday_summary': yesterday_summary,

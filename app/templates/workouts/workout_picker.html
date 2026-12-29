@@ -85,7 +85,7 @@
             {% if today_plan %}<p class="eyebrow">Scheduled for today</p>{% endif %}
             {% if today_plan %}
             <h2 id="today-plan-heading">{{ today_plan.day_name }}</h2>
-            <p class="workout-plan-caption">Your next session is set. Start when you're ready.</p>
+            {% if not today_plan_completed %}<p class="workout-plan-caption">Ready when you are.</p>{% endif %}
             {% elif next_workout %}
             <h2 id="today-plan-heading">Rest day</h2>
             <p class="workout-next-up">Next up: <strong>{{ next_workout.day_name }}</strong> &middot; <time datetime="{{ next_workout.planned_date }}">{% if next_workout.planned_date == tomorrow_date %}Tomorrow{% else %}{{ next_workout_date_short }}{% endif %}</time></p>
@@ -106,23 +106,27 @@
             </div>
         </section>
 
-        {% set cardio_percent = (cardio_minutes * 100 // cardio_goal) if cardio_goal else 0 %}
-        <section class="card cardio-tracker" id="cardio-tracker" aria-labelledby="cardio-heading">
-            <header class="cardio-heading-row">
-                <div><p class="eyebrow">Weekly movement</p><h2 id="cardio-heading">Cardio</h2></div>
-                <strong class="cardio-week-total">{{ cardio_minutes }} / {{ cardio_goal }} min</strong>
-            </header>
-            <p class="muted cardio-reminder">{% if cardio_minutes >= cardio_goal %}Weekly cardio goal complete. Nice work!{% elif cardio_minutes == 0 %}Aim for 20 minutes a day. Add a little cardio when it fits.{% else %}{{ cardio_goal - cardio_minutes }} minutes to go this week. Try 20 minutes today.{% endif %}</p>
-            <div class="cardio-visual{% if cardio_minutes >= cardio_goal %} is-goal-reached{% endif %}" aria-hidden="true">
-                <span class="cardio-visual-orbit cardio-visual-orbit-one"></span><span class="cardio-visual-orbit cardio-visual-orbit-two"></span>
-                <span class="cardio-visual-core"><svg viewBox="0 0 48 48"><path d="M7 27h8l5-13 8 23 5-13h8"/></svg></span>
-                <span class="cardio-visual-spark cardio-spark-one">✦</span><span class="cardio-visual-spark cardio-spark-two">✦</span>
+        {% set daily_percent = [cardio_today_minutes * 100 // cardio_daily_goal, 100]|min %}
+        {% set daily_remaining = [cardio_daily_goal - cardio_today_minutes, 0]|max %}
+        <section class="card cardio-tracker cardio-daily-card" id="cardio-tracker" aria-labelledby="cardio-heading">
+            <header class="cardio-heading-row"><h2 id="cardio-heading">Cardio</h2><small class="cardio-week-total">{{ cardio_minutes }} / {{ cardio_goal }} min this week</small></header>
+            <div class="cardio-today">
+                <div class="cardio-daily-ring{% if daily_remaining == 0 %} is-complete{% endif %}" role="progressbar" aria-label="Today's cardio goal" aria-valuemin="0" aria-valuemax="{{ cardio_daily_goal }}" aria-valuenow="{{ [cardio_today_minutes, cardio_daily_goal]|min }}" style="--daily-progress:{{ daily_percent }}%">
+                    <span><strong>{{ cardio_today_minutes }}</strong><small>/ {{ cardio_daily_goal }} min</small></span>
+                </div>
+                <div class="cardio-today-copy">
+                    <strong>{% if daily_remaining == 0 %}Daily goal reached{% else %}{{ daily_remaining }} min to go today{% endif %}</strong>
+                    <p class="muted">{% if daily_remaining == 0 %}Nice work! Extra minutes still count.{% else %}Aim for 20 minutes a day.{% endif %}</p>
+                    {% if daily_remaining > 0 %}<form method="post" action="/cardio" class="cardio-quick-log">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="cardio_date" value="{{ cardio_today }}">
+                        <label class="cardio-quick-minutes"><span>Minutes</span><input type="number" name="minutes" value="{{ daily_remaining }}" min="1" max="1440" required inputmode="numeric" aria-label="Cardio minutes"></label>
+                        <button class="primary" type="submit" aria-label="Log cardio today">Log cardio</button>
+                    </form>{% endif %}
+                </div>
             </div>
-            <div class="cardio-progress-track" role="progressbar" aria-label="Weekly cardio goal" aria-valuemin="0" aria-valuemax="{{ cardio_goal }}" aria-valuenow="{{ [cardio_minutes, cardio_goal]|min }}"><span style="width:{{ [cardio_percent, 100]|min }}%"></span></div>
-
             <div class="cardio-week-chart" role="img" aria-label="Cardio minutes by day this week: {% for day in cardio_daily %}{{ day.date }} {{ day.minutes }} minutes{% if not loop.last %}, {% endif %}{% endfor %}">
-                {% if cardio_minutes == 0 %}<p class="cardio-chart-empty">No cardio logged this week yet.</p>{% endif %}
-                {% for day in cardio_daily %}{% set bar_height = [day.minutes * 100 // cardio_goal, 100]|min %}<div class="cardio-day"><div class="cardio-day-track"><span style="height:{{ bar_height }}%"></span></div><strong>{{ day.minutes }}</strong><small aria-hidden="true">{{ day.date[8:] }}</small></div>{% endfor %}
+                {% for day in cardio_daily %}{% set bar_height = [day.minutes * 100 // cardio_daily_goal, 100]|min %}<div class="cardio-day{% if day.date == cardio_today %} is-today{% endif %}{% if day.minutes >= cardio_daily_goal %} is-complete{% endif %}"><div class="cardio-day-track"><span style="height:{{ bar_height }}%"></span></div><strong>{{ day.minutes }}</strong><small aria-hidden="true">{{ day.date[8:] }}</small></div>{% endfor %}
             </div>
         </section>
     </main>

@@ -444,8 +444,10 @@ def test_cardio_logs_and_weekly_progress(monkeypatch):
         assert '0 / 140 min' in page.text
         assert 'Add cardio' in page.text
         assert 'Aim for 20 minutes a day' in page.text
-        assert 'class="cardio-visual' in page.text
-        assert 'cardio-visual-core' in page.text
+        assert '20 min to go today' in page.text
+        assert "Today's cardio goal" in page.text
+        assert 'aria-valuemax="20" aria-valuenow="0"' in page.text
+        assert 'aria-label="Log cardio today"' in page.text
         response = client.post('/cardio', data={
             'csrf_token': client.cookies['csrf_token'],
             'minutes': 20,
@@ -456,7 +458,10 @@ def test_cardio_logs_and_weekly_progress(monkeypatch):
         assert response.headers['location'] == '/workout#cardio-tracker'
         updated = client.get('/workout').text
         assert '20 / 140 min' in updated
-        assert '120 minutes to go this week' in updated
+        assert 'Daily goal reached' in updated
+        assert 'aria-valuemax="20" aria-valuenow="20"' in updated
+        assert 'Extra minutes still count.' in updated
+        assert 'aria-label="Log cardio today"' not in updated
         assert '20 min · Walk' in updated
         assert 'aria-label="Cardio minutes by day this week:' in updated
         assert '2026-12-17 20 minutes' in updated
@@ -467,6 +472,13 @@ def test_cardio_logs_and_weekly_progress(monkeypatch):
         })
         summed = client.get('/workout').text
         assert '2026-12-17 35 minutes' in summed
+        assert '35 / 140 min this week' in summed
+        assert 'aria-valuemax="20" aria-valuenow="20"' in summed
+        monkeypatch.setattr(main, 'local_today', lambda: today + timedelta(days=1))
+        next_day = client.get('/workout').text
+        assert '20 min to go today' in next_day
+        assert '35 / 140 min this week' in next_day
+        monkeypatch.setattr(main, 'local_today', lambda: today)
         response = client.post('/cardio', data={
             'csrf_token': client.cookies['csrf_token'],
             'minutes': 20,
