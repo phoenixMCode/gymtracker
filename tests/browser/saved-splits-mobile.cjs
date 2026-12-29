@@ -76,6 +76,43 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     await evaluate("window.__beforeSave=true; document.querySelector('[data-saved-editor]').requestSubmit()");
     await wait("!window.__beforeSave && document.readyState==='complete' && !!document.querySelector('[data-saved-editor]') && document.querySelector('[data-saved-value]').value.includes('rest')");
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
+    const libraryUrl = await evaluate("document.querySelector('a[href*=library]').href");
+    assert.equal(libraryUrl, origin+'/program#library');
+    await send('Page.navigate', {url: libraryUrl});
+    await wait("document.querySelector('#library')?.open");
+    await evaluate(`
+      document.querySelector('#library > details > summary').click();
+      document.querySelector('#exercise_name').value = 'Mobile curl';
+      document.querySelector('#library .muscle-picker summary').click();
+    `);
+    const tap = async selector => {
+      const point = await evaluate(`(() => {
+        const input = document.querySelector('${selector}');
+        input.scrollIntoView({block:'center',behavior:'instant'});
+        const box = input.getBoundingClientRect();
+        return {x:box.x+box.width/2,y:box.y+box.height/2};
+      })()`);
+      await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+      await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await pause(200);
+    };
+    await tap('#library input[value="Biceps"]');
+    await tap('#library input[value="Forearms"]');
+    assert.equal(await evaluate("document.querySelectorAll('#library > details form input:checked').length"),2);
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+    await tap('#library > details button[type=submit]');
+    const entry = '.exercise-entry[data-name="Mobile curl"]';
+    await wait(`!!document.querySelector('${entry}')`);
+    await evaluate(`document.querySelector('#library').open=true; document.querySelector('${entry}').open=true;
+      document.querySelector('${entry} .muscle-picker summary').click()`);
+    await tap(entry+' input[value="Forearms"]');
+    await tap(entry+' .muscle-picker:nth-of-type(2) summary');
+    await tap(entry+' input[name=supporting_muscles][value="Lats"]');
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+    await tap(entry+' button[type=submit]');
+    await wait(`location.hash.startsWith('#library-') && document.querySelector('${entry}').textContent.includes('Supporting: Lats')`);
+    assert.equal(await evaluate(`document.querySelector('${entry}').dataset.muscles`),'Biceps,Lats');
+    console.log('Mobile exercise create and edit passed');
     console.log('390x844 mobile library, editor, vertical drag and save passed');
   } finally { if(ws)ws.close(); chrome.kill(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

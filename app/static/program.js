@@ -1,4 +1,18 @@
 (() => {
+  document.addEventListener('change', event => {
+    const picker = event.target.closest('.muscle-picker');
+    if (!picker) return;
+    if (event.target.checked) {
+      for (const other of picker.closest('form').querySelectorAll('.muscle-picker input:checked')) {
+        if (other !== event.target && other.value === event.target.value) {
+          other.checked = false;
+          other.dispatchEvent(new Event('change', {bubbles:true}));
+        }
+      }
+    }
+    const selected = Array.from(picker.querySelectorAll('input:checked'), input => input.value);
+    picker.querySelector('summary small').textContent = selected.join(', ') || 'Select muscles';
+  });
   const initializedRoots = new WeakSet();
   function revealSection() {
     const target = document.getElementById(location.hash.slice(1));
@@ -30,13 +44,11 @@
       filterLibrary();
     }
 
-    const focusInput = document.getElementById('focus');
-    const groupsInput = document.getElementById('muscle_groups');
+    const creation = document.querySelector('form[action="/program/exercises"]');
     const matches = document.getElementById('creation-matches');
     const showMuscleMatches = () => {
-      if (!matches || !focusInput || !groupsInput) return;
-      const selected = (focusInput.value.trim() || groupsInput.value).toLowerCase()
-        .split(',').map(value => value.trim()).filter(Boolean);
+      if (!matches || !creation) return;
+      const selected = Array.from(creation.querySelectorAll('input:checked'), input => input.value.toLowerCase());
       matches.replaceChildren();
       if (!selected.length) return;
       const seen = new Set();
@@ -60,8 +72,7 @@
       }
       if (!seen.size) matches.textContent = 'No existing exercise has these tags yet. Your new exercise will be included in future matches.';
     };
-    focusInput?.addEventListener('input', showMuscleMatches);
-    groupsInput?.addEventListener('input', showMuscleMatches);
+    creation?.addEventListener('change', showMuscleMatches);
 
     const phaseKind = document.getElementById('phase-kind');
     const preview = document.getElementById('phase-preview');

@@ -21,7 +21,7 @@ def test_merge_preserves_sets_tags_and_keeps_variations():
         assert len(merge_duplicates(db))==1
         row=db.execute('SELECT * FROM performed_sets WHERE id=?',(logged['id'],)).fetchone()
         assert row['exercise_id']==a and row['reps']==5 and row['load']==100
-        assert set(muscle_map(db)[a]['focus'])=={'Quad','Glute'}
+        assert set(muscle_map(db)[a]['focus'])=={'Quadriceps','Glutes'}
         assert db.execute('SELECT 1 FROM exercises WHERE id=?',(distinct,)).fetchone()
         assert merge_duplicates(db)==[]
         assert db.execute('PRAGMA foreign_key_check').fetchall()==[]

@@ -73,7 +73,7 @@ def test_substitutions_prioritize_focus_and_exclude_self_unrelated(tmp_path):
                 set_muscles(db,eid,['Legs'],focus)
         matches=recommend_substitutions(db,ids[0])
         assert [m['name'] for m in matches] == ['Leg press','Leg extension']
-        assert matches[0]['shared_focus'] == ['Glute','Quad']
+        assert matches[0]['shared_focus'] == ['Glutes','Quadriceps']
 
 
 def test_program_tags_csrf_and_import_page(tmp_path):

@@ -1,0 +1,19 @@
+{% macro picker(title, field, selected=[]) %}
+<details class="muscle-picker">
+    <summary>{{ title }} <small>{{ selected|join(', ') or 'Select muscles' }}</small></summary>
+    <div class="muscle-options">
+        {% for group, choices in muscle_catalog.items() %}
+        <label><input type="checkbox" name="{{ field }}" value="{{ group }}"{% if group in selected %} checked{% endif %}>{{ group }}</label>
+        {% endfor %}
+        <details>
+            <summary>Specific muscles</summary>
+            {% for group, choices in muscle_catalog.items() if choices != [group] %}
+            <strong>{{ group }}</strong>
+            {% for name in choices %}
+            <label><input type="checkbox" name="{{ field }}" value="{{ name }}"{% if name in selected %} checked{% endif %}>{{ name }}</label>
+            {% endfor %}
+            {% endfor %}
+        </details>
+    </div>
+</details>
+{% endmacro %}

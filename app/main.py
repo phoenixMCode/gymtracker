@@ -48,7 +48,8 @@ from app.accounts.config import get_settings, validate_configuration
 from app.database.connection import connect, migrate, transaction
 from app.programs.muscle_catalog import MUSCLE_GROUPS, save_roles
 from app.programs.onboarding import split_preset
-from app.programs.muscles import muscle_map, recommend_substitutions, set_muscles
+from app.programs.anatomy import groups_for, normalized
+from app.programs.muscles import normalize_roles, normalize_stored, muscle_map, recommend_substitutions, set_muscles
 from app.integrations.ollama import chat, propose_json
 from app.programs.phases import (
     KINDS,
@@ -178,6 +179,7 @@ async def lifespan(application: FastAPI):
                     with transaction(database):
                         if not database.execute("SELECT 1 FROM split_templates LIMIT 1").fetchone():
                             install_baseline(database)
+                        normalize_stored(database)
             yield
 
 
@@ -1091,9 +1093,10 @@ def program(request: Request, exercise_day: int | None = None, exercise_notice: 
         muscles = muscle_map(database)
         from app.programs.exercise_search import exercise_search_index
         search_index = {e['id']: e['search_text'] for e in exercise_search_index(database)}
-        muscle_options = [{'name':name,'kind':'group'} for name in MUSCLE_GROUPS] + [{'name':name,'kind':'focus'} for names in MUSCLE_GROUPS.values() for name in names]
         tag_reviews = {row['exercise_id']:dict(row) for row in database.execute('SELECT * FROM exercise_tag_reviews')}
         exercise_details={r['exercise_id']:dict(r) for r in database.execute('SELECT * FROM exercise_details')}
+        for detail in exercise_details.values():
+            detail['primary'], detail['supporting'] = normalize_roles(detail)
         phases = database.execute('SELECT * FROM training_phases ORDER BY starts_on').fetchall()
         calendar = phase_context(database)
         active_split = database.execute("SELECT id,name FROM split_templates WHERE is_active=1 LIMIT 1").fetchone()
@@ -1101,7 +1104,7 @@ def program(request: Request, exercise_day: int | None = None, exercise_notice: 
     token = csrf_token(request)
     response = templates.TemplateResponse(request, "programs/program.html", {
         "page_title": "Program", "exercises": exercises, "splits": splits, "csrf_token": token,
-        "muscles": muscles, "muscle_options": muscle_options, "search_index": search_index,
+        "muscles": muscles, "search_index": search_index,
         "muscle_catalog": MUSCLE_GROUPS, "exercise_day": exercise_day,
         "exercise_notice": CUSTOM_EXERCISE_NOTICES.get(exercise_notice),
         "exercise_added": exercise_notice == "added",
@@ -1159,7 +1162,7 @@ def exercise_editor_redirect(return_to: str, day_id: int, notice: str) -> str:
 def create_exercise_for_day(
     request: Request, day_id: int, csrf_token_value: str = Form(alias="csrf_token"),
     return_to: str = Form(default="program"),
-    name: str = Form(), primary_group: str = Form(), focus: str = Form(default=""),
+    name: str = Form(), primary_group: list[str] = Form(default=[]), focus: str = Form(default=""),
     equipment: str = Form(default=""), units: str = Form(default="lb"),
     target_sets: int = Form(default=3), target_reps_min: int = Form(default=6),
     target_reps_max: int = Form(default=10),
@@ -1169,8 +1172,13 @@ def create_exercise_for_day(
         return RedirectResponse(exercise_editor_redirect(return_to, day_id, code), status_code=303)
     name = " ".join(name.split())
     equipment = equipment.strip()
+    try:
+        selected = normalized(primary_group, strict=True)
+        specific = normalized([focus], strict=True)
+    except ValueError:
+        return result("invalid")
     if (not name or len(name) > 120 or len(equipment) > 120 or units not in ("lb", "kg")
-            or primary_group not in MUSCLE_GROUPS or (focus and focus not in MUSCLE_GROUPS[primary_group])
+            or not selected or (specific and not set(groups_for(specific)).issubset(selected))
             or not (1 <= target_sets <= 100 and 1 <= target_reps_min <= target_reps_max <= 1000)):
         return result("invalid")
     with connect(settings.database_target) as db, transaction(db):
@@ -1183,17 +1191,24 @@ def create_exercise_for_day(
         if any(" ".join(row["display_name"].split()).casefold() == name.casefold() for row in list_exercises(db)):
             return result("duplicate")
         exercise_id = add_exercise(db, name, units)["id"]
-        if focus:
-            save_roles(db, exercise_id, [focus], [], status="custom", notes="Created from the split editor.")
+        choices = specific + [m for m in selected if m not in groups_for(specific)]
+        if all(m in MUSCLE_GROUPS for m in choices):
+            set_muscles(db, exercise_id, choices, [])
         else:
-            set_muscles(db, exercise_id, [primary_group], [])
+            save_roles(db, exercise_id, choices, [], status="custom", notes="Created from the split editor.")
         db.execute("UPDATE exercises SET equipment=? WHERE id=?", (equipment, exercise_id))
         assign_template_exercise(db, day_id, exercise_id, target_sets, target_reps_min, target_reps_max)
     return result("added")
 
 
+def form_tags(value):
+    # Older clients also submitted broad regions used by the original baseline.
+    return [m for label in value.split(',') for m in
+            ([label.strip().title()] if label.strip().lower() in ('back', 'legs') else normalized([label], strict=True))]
+
+
 @app.post("/program/exercises", response_class=RedirectResponse)
-def create_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form(), units: str = Form(default="lb"), muscle_groups: str = Form(default=""), focus: str = Form(default=""), equipment: str = Form(default="")) -> RedirectResponse:
+def create_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_token"), name: str = Form(), primary_muscles: list[str] = Form(default=[]), units: str = Form(default="lb"), muscle_groups: str = Form(default=""), focus: str = Form(default=""), equipment: str = Form(default="")) -> RedirectResponse:
     validate_csrf(request, csrf_token_value)
     if not name.strip() or len(name) > 120 or units not in ('lb','kg'):
         raise HTTPException(status_code=422, detail="Exercise name is required")
@@ -1201,7 +1216,10 @@ def create_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_t
         with transaction(database):
             exercise = add_exercise(database, name, units)
             try:
-                set_muscles(database,exercise['id'],muscle_groups.split(','),focus.split(','))
+                if primary_muscles:
+                    save_roles(database, exercise['id'], primary_muscles, [], status='custom')
+                else:
+                    set_muscles(database, exercise['id'], form_tags(muscle_groups), form_tags(focus))
             except ValueError as error:
                 raise HTTPException(status_code=422, detail=str(error))
             database.execute('UPDATE exercises SET equipment=? WHERE id=?',(equipment[:120],exercise['id']))
@@ -1209,16 +1227,17 @@ def create_exercise(request: Request, csrf_token_value: str = Form(alias="csrf_t
 
 
 @app.post('/program/exercises/{exercise_id}/muscles')
-def edit_muscles(request: Request, exercise_id: int, csrf_token_value: str = Form(alias='csrf_token'), muscle_groups: str = Form(default=''), focus: str = Form(default=''), equipment: str = Form(default=''), primary_muscles: str | None = Form(default=None), supporting_muscles: str = Form(default='')):
+def edit_muscles(request: Request, exercise_id: int, csrf_token_value: str = Form(alias='csrf_token'), muscle_groups: str = Form(default=''), focus: str = Form(default=''), equipment: str = Form(default=''), primary_muscles: list[str] = Form(default=[]), supporting_muscles: list[str] = Form(default=[]), picker: bool = Form(default=False)):
     validate_csrf(request,csrf_token_value)
     with connect(settings.database_target) as db, transaction(db):
         try:
-            if primary_muscles is not None:
+            if picker or primary_muscles or supporting_muscles:
                 current = db.execute('SELECT movement FROM exercise_details WHERE exercise_id=?',(exercise_id,)).fetchone()
-                save_roles(db,exercise_id,primary_muscles.split(','),supporting_muscles.split(','),
+                save_roles(db,exercise_id,[m for v in primary_muscles for m in v.split(',')],
+                           [m for v in supporting_muscles for m in v.split(',')],
                            current['movement'] if current else 'User-defined exercise',notes='Muscle roles edited by you.',status='custom')
             else:
-                set_muscles(db,exercise_id,muscle_groups.split(','),focus.split(','))
+                set_muscles(db,exercise_id,form_tags(muscle_groups),form_tags(focus))
                 # Old clients editing simple tags must not leave stale reviewed roles behind.
                 db.execute('DELETE FROM exercise_details WHERE exercise_id=?',(exercise_id,))
                 db.execute('DELETE FROM exercise_tag_reviews WHERE exercise_id=?',(exercise_id,))

@@ -5,7 +5,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from app.programs.muscle_catalog import MUSCLE_GROUPS
+from app.programs.anatomy import MUSCLE_GROUPS, groups_for
 from app.programs.phases import local_today, timezone_name
 
 METRICS = {'e1rm': 'Estimated 1RM', 'load': 'Heaviest load', 'reps': 'Best set reps',
@@ -87,20 +87,8 @@ def exercise_chart(db, exercise_id, metric='e1rm', units='lb', days=84, today=No
 
 
 # Specific legacy aliases remain readable, but broad regions are not volume buckets.
-TAG_GROUPS = {name:{name.casefold(),*(muscle.casefold() for muscle in muscles)} for name,muscles in MUSCLE_GROUPS.items()}
-for group,aliases in {
-    'Chest':['mid chest','upper chest'], 'Lats':['lats'], 'Trapezius':['traps','middle trapezius'],
-    'Rhomboids':['rhomboids'], 'Spinal erectors':['lower back'],
-    'Front delts':['front delt'], 'Side delts':['side delt'], 'Rear delts':['rear delt','rear deltoids'],
-    'Biceps':['bicep','biceps','bicep long head','bicep short head'], 'Triceps':['tricep','tricep lateral head','tricep long head'],
-    'Quadriceps':['quad','quads'], 'Hamstrings':['hamstring'], 'Glutes':['glute'], 'Calves':['calf'],
-}.items():
-    TAG_GROUPS[group].update(aliases)
-
-
 def recognized_groups(names):
-    names={name.casefold() for name in names}
-    return {group for group,aliases in TAG_GROUPS.items() if names & aliases}
+    return set(groups_for(names))
 
 
 def exercise_group_roles(db):

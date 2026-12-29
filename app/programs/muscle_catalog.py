@@ -1,32 +1,10 @@
 """Reviewed exercise metadata. Roles describe major targets/support, not equal stimulus."""
 import json
 
-from app.programs.muscles import set_muscles
+from app.programs.muscles import normalize_roles, set_muscles
 
-MUSCLE_GROUPS = {
-    'Quadriceps': ['Rectus femoris', 'Vastus lateralis', 'Vastus medialis', 'Vastus intermedius'],
-    'Hamstrings': ['Biceps femoris (long head)', 'Biceps femoris (short head)', 'Semitendinosus', 'Semimembranosus'],
-    'Glutes': ['Gluteus maximus', 'Gluteus medius', 'Gluteus minimus'],
-    'Adductors': ['Adductor magnus', 'Adductor longus', 'Adductor brevis'],
-    'Calves': ['Gastrocnemius', 'Soleus'],
-    'Chest': ['Pectoralis major (sternal fibers)', 'Pectoralis major (clavicular fibers)'],
-    'Lats': ['Latissimus dorsi', 'Teres major'],
-    'Trapezius': ['Upper trapezius', 'Middle trapezius', 'Lower trapezius'],
-    'Rhomboids': ['Rhomboid major', 'Rhomboid minor'],
-    'Spinal erectors': ['Erector spinae'],
-    'Front delts': ['Anterior deltoid'],
-    'Side delts': ['Lateral deltoid'],
-    'Rear delts': ['Posterior deltoid'],
-    'Biceps': ['Biceps brachii (long head)', 'Biceps brachii (short head)'],
-    'Brachialis': ['Brachialis'],
-    'Forearms': ['Brachioradialis', 'Wrist flexors', 'Wrist extensors'],
-    'Triceps': ['Triceps brachii (long head)', 'Triceps brachii (lateral head)', 'Triceps brachii (medial head)'],
-    'Abdominals': ['Rectus abdominis', 'Transversus abdominis'],
-    'Obliques': ['Internal oblique', 'External oblique'],
-    'Rotator cuff': ['Supraspinatus', 'Infraspinatus', 'Teres minor', 'Subscapularis'],
-    'Serratus anterior': ['Serratus anterior'],
-}
-MUSCLE_TO_GROUP = {muscle.casefold(): group for group,muscles in MUSCLE_GROUPS.items() for muscle in muscles}
+from app.programs.anatomy import MUSCLE_GROUPS, MUSCLE_TO_GROUP, groups_for, normalized
+
 SOURCES = [
     'https://www.nasm.org/workout-exercise-guidance',
     'https://www.nasm.org/resource-center/exercise-library/barbell-bench-press',
@@ -143,20 +121,23 @@ register('crunch',['Cable Crunch'])
 register('twist_crunch',['Weighted Twist Crunch'])
 
 
-def groups_for(muscles):
-    return sorted({MUSCLE_TO_GROUP[m.casefold()] for m in muscles if m.casefold() in MUSCLE_TO_GROUP})
-
-
 def save_roles(db, exercise_id, primary, secondary, movement='User-defined exercise', notes='', status='reviewed', sources=()):
-    primary = list(dict.fromkeys(m.strip() for m in primary if m.strip()))
-    secondary = [m for m in dict.fromkeys(m.strip() for m in secondary if m.strip()) if m not in primary]
-    if any(m.casefold() not in MUSCLE_TO_GROUP for m in primary+secondary):
-        raise ValueError('Choose specific muscles from the muscle list')
+    primary = normalized(primary, strict=True)
+    secondary = [m for m in normalized(secondary, strict=True) if m not in primary]
     if not primary:
         raise ValueError('Select at least one primary muscle')
-    set_muscles(db,exercise_id,groups_for(primary+secondary),primary+secondary)
-    existing=db.execute('SELECT tracking FROM exercise_details WHERE exercise_id=?',(exercise_id,)).fetchone()
-    tracking=existing['tracking'] if existing else json.dumps(['Weight','Reps','Sets','RPE','RIR'])
+    groups = groups_for(primary + secondary)
+    focus = [m for m in primary + secondary if m.casefold() in MUSCLE_TO_GROUP]
+    # Preserve unrecognized imported tags even when equipment or roles change.
+    for row in db.execute('SELECT m.name,m.kind FROM muscle_groups m JOIN exercise_muscles e ON e.muscle_id=m.id WHERE e.exercise_id=?', (exercise_id,)):
+        if not groups_for([row['name']]):
+            (groups if row['kind'] == 'group' else focus).append(row['name'])
+    old = db.execute('SELECT * FROM exercise_details WHERE exercise_id=?', (exercise_id,)).fetchone()
+    if old:
+        for values, previous in zip((primary, secondary), normalize_roles(old)):
+            values.extend(m for m in previous if not groups_for([m]))
+    set_muscles(db, exercise_id, groups, focus)
+    tracking=old['tracking'] if old else json.dumps(['Weight','Reps','Sets','RPE','RIR'])
     db.execute('INSERT INTO exercise_details VALUES(?,?,?,?,?) ON CONFLICT(exercise_id) DO UPDATE SET movement=excluded.movement,primary_muscles=excluded.primary_muscles,secondary_muscles=excluded.secondary_muscles',
                (exercise_id,movement,json.dumps(primary),json.dumps(secondary),tracking))
     db.execute('INSERT INTO exercise_tag_reviews(exercise_id,status,notes,sources_json) VALUES(?,?,?,?) ON CONFLICT(exercise_id) DO UPDATE SET status=excluded.status,notes=excluded.notes,sources_json=excluded.sources_json,reviewed_at=strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\')',

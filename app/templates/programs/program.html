@@ -54,18 +54,14 @@
                     <option>lb</option>
                     <option>kg</option>
                 </select>
-                <label for="muscle_groups">Muscle groups (comma separated)</label>
-                <input id="muscle_groups" name="muscle_groups" list="group-options" placeholder="Quadriceps, Glutes">
-                <label for="focus">Specific muscles (comma separated)</label>
-                <input id="focus" name="focus" list="focus-options" placeholder="Rectus femoris, Gluteus maximus">
+                {% from "programs/muscle_picker.html" import picker with context %}
+                {{ picker('Muscles used', 'primary_muscles') }}
                 <label for="equipment">Equipment</label>
                 <input id="equipment" name="equipment" maxlength="120" placeholder="Barbell, cable, dumbbell…">
                 <p class="muted">Choose groups and specific muscles to make this exercise available in matching substitutions.</p>
                 <div id="creation-matches" aria-live="polite"></div>
                 <button type="submit" class="primary">Add exercise</button>
             </form></details>
-            <datalist id="group-options">{% for m in muscle_options if m.kind == 'group' %}<option value="{{ m.name }}">{% endfor %}</datalist>
-            <datalist id="focus-options">{% for m in muscle_options if m.kind == 'focus' %}<option value="{{ m.name }}">{% endfor %}</datalist>
             {% if exercises %}
             <label for="library-search">Find an exercise or muscle</label>
             <input id="library-search" type="search" placeholder="Search name, muscle, or source">
@@ -76,13 +72,14 @@
                 <details id="library-{{ exercise.id }}" class="card exercise-entry" data-name="{{ exercise.display_name }}" data-search="{{ search_index.get(exercise.id, exercise.display_name) }}" data-muscles="{{ (tags.group + tags.focus)|join(',') }}">
                     <summary><strong>{{ exercise.display_name }}</strong> · {{ tags.group|join(', ') or 'Needs an exercise name / muscle review' }}</summary>
                     {% if exercise.source_label %}<p class="muted">Source: {{ exercise.source_label }} · #{{ exercise.id }}</p>{% endif %}
-                    {% set detail = exercise_details.get(exercise.id) %}{% if detail %}<p>{{ detail.movement }}</p><p>Primary: {{ (detail.primary_muscles|phase_details)|join(', ') }}</p><p>Supporting: {{ (detail.secondary_muscles|phase_details)|join(', ') }}</p><p>Track: {{ (detail.tracking|phase_details)|join(', ') }}</p>{% endif %}
+                    {% set detail = exercise_details.get(exercise.id) %}{% if detail %}<p>{{ detail.movement }}</p><p>Primary: {{ detail.primary|join(', ') }}</p><p>Supporting: {{ detail.supporting|join(', ') }}</p><p>Track: {{ (detail.tracking|phase_details)|join(', ') }}</p>{% endif %}
                     {% if tag_reviews.get(exercise.id) %}<p class="muted">{{ tag_reviews[exercise.id].notes }}</p>{% endif %}
                     <form method="post" action="/program/exercises/{{ exercise.id }}/muscles">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <label>Primary muscles (comma separated)<input name="primary_muscles" list="focus-options" value="{{ (detail.primary_muscles|phase_details)|join(', ') if detail else '' }}" required></label>
-                        <label>Supporting muscles (comma separated)<input name="supporting_muscles" list="focus-options" value="{{ (detail.secondary_muscles|phase_details)|join(', ') if detail else '' }}"></label>
-                        <p class="muted">Muscle groups are derived from these specific muscles. Supporting muscles count separately in Overview.</p>
+                        <input type="hidden" name="picker" value="true">
+                        {{ picker('Primary muscles', 'primary_muscles', detail.primary if detail else (tags.group + tags.focus)|unique|list) }}
+                        {{ picker('Supporting muscles', 'supporting_muscles', detail.supporting if detail else []) }}
+                        <p class="muted">Choose at least one primary muscle. Supporting muscles count separately in Overview.</p>
                         <label>Equipment<input name="equipment" maxlength="120" value="{{ exercise.equipment or '' }}"></label>
                         <button type="submit">Save muscle tags</button>
                     </form>

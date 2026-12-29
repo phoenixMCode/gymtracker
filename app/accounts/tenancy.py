@@ -61,6 +61,8 @@ def initialize(settings):
                         raise ValueError('Account schema owner mismatch; restore OWNER_USER_ID')
                     if not database.execute('SELECT 1 FROM split_templates LIMIT 1').fetchone():
                         install_baseline(database)
+                    from app.programs.muscles import normalize_stored
+                    normalize_stored(database)
                     if owner['schema_version'] != len(MIGRATIONS) or owner['security_version'] != 1:
                         database.secure_tenant()
                         database.execute('UPDATE account_owner SET schema_version=?,security_version=1 WHERE singleton=1', (len(MIGRATIONS),))

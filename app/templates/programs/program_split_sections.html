@@ -57,21 +57,10 @@
             <form method="post" action="/program/days/{{ day.id }}/custom-exercise">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if request.url.path == "/calendar" %}<input type="hidden" name="return_to" value="calendar">{% endif %}
                 <label>Exercise name<input name="name" required maxlength="120" placeholder="e.g. Cable lateral raise"></label>
-                <label>Primary muscle group
-                    <select name="primary_group" required>
-                        <option value="">Choose a muscle group</option>
-                        {% for group in muscle_catalog %}<option value="{{ group }}">{{ group }}</option>{% endfor %}
-                    </select>
-                </label>
+                {% from "programs/muscle_picker.html" import picker with context %}
+                {{ picker('Primary muscles', 'primary_group') }}
                 <details>
-                    <summary>Optional: specific muscle, equipment and targets</summary>
-                    <label>Specific primary muscle (match the group above)
-                        <select name="focus"><option value="">Group only</option>
-                          {% for group, choices in muscle_catalog.items() %}
-                          <optgroup label="{{ group }}">{% for muscle in choices %}<option value="{{ muscle }}">{{ muscle }}</option>{% endfor %}</optgroup>
-                          {% endfor %}
-                        </select>
-                    </label>
+                    <summary>Optional equipment and targets</summary>
                     <label>Equipment<input name="equipment" maxlength="120" placeholder="e.g. Cable"></label>
                     <div class="field-grid">
                         <label>Load units<select name="units" data-display-unit><option>lb</option><option>kg</option></select></label>
