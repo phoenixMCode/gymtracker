@@ -499,7 +499,7 @@ def test_cardio_sessions_are_collapsed_editable_and_removable(monkeypatch):
         assert logged.status_code == 303
         page = client.get('/workout').text
         assert '<details class="cardio-entry-manager" data-cardio-entry-manager>' in page
-        assert 'Manage sessions <span>(1)</span>' in page
+        assert 'Log / manage cardio <span>(1)</span>' in page
         assert 'data-cardio-edit-toggle aria-pressed="false">Edit sessions' in page
         assert 'class="cardio-entry-edit" data-cardio-edit hidden' in page
         assert 'action="/cardio/' in page and '/edit"' in page
@@ -518,7 +518,10 @@ def test_cardio_sessions_are_collapsed_editable_and_removable(monkeypatch):
         }).status_code == 422
         assert client.post(f'/cardio/{entry_id}/delete', data={'csrf_token': 'bad'}).status_code == 403
         assert client.post(f'/cardio/{entry_id}/delete', data={'csrf_token': token}, follow_redirects=False).status_code == 303
-        assert 'Manage sessions' not in client.get('/workout').text
+        empty = client.get('/workout').text
+        assert 'Log / manage cardio <span>(0)</span>' in empty
+        assert 'data-cardio-edit-toggle' not in empty
+        assert 'action="/cardio"' in empty
 
 
 def test_empty_split_day_never_loads_the_whole_library():
@@ -549,3 +552,16 @@ def test_empty_split_day_never_loads_the_whole_library():
         assert 'data-exercise-name="Assigned to other day"' not in page.text
         with connect(main.settings.database_path) as db:
             assert db.execute('SELECT COUNT(*) FROM template_exercises WHERE split_day_id=?', (empty_day,)).fetchone()[0] == 0
+
+def test_landing_secondary_tools_are_above_chart_and_collapsed():
+    root = Path(__file__).resolve().parents[2]
+    template = (root / 'app' / 'templates' / 'workouts' / 'workout_picker.html').read_text(encoding='utf-8')
+    with TestClient(main.app) as client:
+        page = client.get('/workout').text
+        quick = page.index('<details class="workout-quick-set">')
+        manage = page.index('<details class="cardio-entry-manager" data-cardio-entry-manager>')
+        form = page.index('action="/cardio"', manage)
+        end = page.index('</details>', form)
+        chart = page.index('<div class="cardio-week-chart"', end)
+        assert quick < manage < form < end < chart
+        assert '<form' not in page[chart:page.index('</main>', chart)]

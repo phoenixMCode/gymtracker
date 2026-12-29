@@ -132,3 +132,23 @@ body:not(.workout-landing-page) .app-footer {
   .shell .compact-section > summary { flex-wrap: wrap; gap: .2rem .5rem; }
   .shell .compact-section > summary::after { margin-left: auto; }
 }
+
+/* Workout landing: the weekly chart is the final visible content.
+   Secondary actions open the existing overlay without pushing the screen down. */
+.workout-landing-page .shell { justify-content: flex-start; gap: clamp(.5rem, 2dvh, 1rem); }
+.workout-landing-page .workout-quick-set:not([open]) { margin: 0; }
+.workout-landing-page .workout-quick-set > summary { padding: .25rem .4rem; cursor: pointer; }
+.workout-landing-page .cardio-entry-manager:not([open]) { border: 0; padding: 0; margin: 0; }
+.workout-landing-page .cardio-entry-manager > summary { font-size: .85rem; min-height: 2.75rem; }
+.workout-landing-page .cardio-entry-manager[open] .cardio-log-form {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: .65rem;
+  margin-bottom: 1rem;
+}
+.workout-landing-page .cardio-entry-manager[open] .cardio-date-field,
+.workout-landing-page .cardio-entry-manager[open] .cardio-log-form button { grid-column: 1 / -1; }
+.workout-landing-page .cardio-week-chart { border-bottom: 1px solid var(--border); }
+
+/* Explicitly hide collapsed tool contents (also guarantees no layout contribution). */
+.workout-landing-page .workout-quick-set:not([open]) > :not(summary),
+.workout-landing-page .cardio-entry-manager:not([open]) > :not(summary) { display: none; }
