@@ -1244,7 +1244,7 @@ body.workout-landing-page {
 .workout-landing-page .workout-page-header { width: 100%; margin: 0; }
 .workout-landing-page .workout-landing-header h1 { font-size: clamp(1.4rem, 6vw, 1.9rem); }
 .workout-landing-page .workout-header-chip { font-size: .8rem; padding-inline: .65rem; }
-.workout-landing-page .shell > .card { margin: 0; padding: .25rem 0; }
+.workout-landing-page .shell > .card { margin: 0; }
 .workout-landing-page .workout-plan-hero,
 .workout-landing-page .workout-plan-hero.is-rest-day {
   grid-template-columns: minmax(0, 1fr);

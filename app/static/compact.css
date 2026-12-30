@@ -322,10 +322,19 @@ body.overview-page .app-footer { flex: none; padding: .1rem 1rem; font-size: .6r
 .history-page .history-empty { padding:.75rem; text-align:center; background:var(--panel); border:1px solid var(--control); border-radius:1rem; }
 .history-page .history-empty p { font-size:.85rem; margin:.35rem 0 .65rem; }
 .history-page .history-empty .button-link { background:var(--gum); color:var(--gum-ink); min-height:2.75rem; }
-.workout-landing-page .workout-plan-hero { background:var(--panel); border:1px solid var(--control); border-radius:1rem; padding:.8rem; }
-.workout-landing-page .workout-plan-actions { justify-self:stretch; width:100%; }
-.workout-landing-page .workout-plan-actions form { flex:1; min-width:0; }
-.workout-landing-page .workout-plan-actions .workout-primary-action, .workout-landing-page .workout-plan-actions .workout-empty-action button { width:100%; min-height:2.75rem; font-size:.9rem; }
+/* Match the two landing cards' inner gutters and keep both actions aligned. */
+.workout-landing-page .shell > .workout-plan-hero,
+.workout-landing-page .shell > .cardio-daily-card { padding:.8rem; }
+.workout-landing-page .workout-plan-hero { background:var(--panel); border:1px solid var(--control); border-radius:1rem; gap:.75rem; }
+.workout-landing-page .workout-plan-copy { gap:.2rem; }
+.workout-landing-page .workout-plan-actions { justify-self:stretch; width:100%; align-items:stretch; gap:.5rem; }
+.workout-landing-page .workout-plan-actions form { flex:1 1 7.5rem; min-width:0; display:flex; }
+.workout-landing-page .workout-plan-actions .workout-primary-action, .workout-landing-page .workout-plan-actions .workout-empty-action button { width:100%; min-height:2.75rem; font-size:.85rem; padding:.45rem .4rem; }
 .workout-landing-page .workout-plan-actions .workout-rest-action { background:var(--gum); color:var(--gum-ink); }
 .workout-landing-page .cardio-tracker.cardio-daily-card { background:var(--panel); border-color:var(--control); }
 @media(max-height:700px) { .progress-page .overview-deck { padding:.4rem .15rem .2rem; } .progress-page .overview-slide-main .line-chart { max-height:8.5rem; } }
+
+@media(max-height:700px) {
+  .workout-landing-page .shell > .workout-plan-hero,
+  .workout-landing-page .shell > .cardio-daily-card { padding:.65rem; }
+}
