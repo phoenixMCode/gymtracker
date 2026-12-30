@@ -10,6 +10,6 @@
         </div>
         <label>Recorded units<select name="units"><option value="kg"{% if set.units == 'kg' %} selected{% endif %}>kg</option><option value="lb"{% if set.units == 'lb' %} selected{% endif %}>lb</option></select></label>
         <p class="muted">Leave weight blank for bodyweight. Values use this set’s recorded units.</p>
-        <div class="saved-set-actions"><button type="submit" class="primary">Save changes</button><button type="button" data-cancel-set-edit>Cancel</button></div>
+        <div class="saved-set-actions"><button type="submit" class="primary">Save changes</button><button type="button" data-cancel-set-edit>Cancel</button><button type="submit" class="danger" formaction="/sets/delete" formnovalidate data-delete-set-button>Delete set</button></div>
     </form>
 </details>

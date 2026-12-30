@@ -1013,6 +1013,26 @@ def undo_set(request: Request, csrf_token_value: str = Form(alias="csrf_token"),
     return workout_redirect(session_id)
 
 
+@app.post("/sets/delete", response_class=RedirectResponse)
+def delete_saved_set(
+    request: Request,
+    csrf_token_value: str = Form(alias="csrf_token"),
+    session_id: int = Form(),
+    set_id: int = Form(),
+) -> RedirectResponse:
+    validate_csrf(request, csrf_token_value)
+    with connect(settings.database_target) as database, transaction(database):
+        result = database.execute(
+            "UPDATE performed_sets SET deleted_at=? WHERE id=? AND session_id=? "
+            "AND deleted_at IS NULL AND EXISTS "
+            "(SELECT id FROM sessions WHERE id=? AND status='in_progress')",
+            (utc_now(), set_id, session_id, session_id),
+        )
+        if result.rowcount != 1:
+            raise HTTPException(status_code=404, detail="Saved set not found in this active workout")
+    return RedirectResponse(f"/?session_id={session_id}#saved-sets", status_code=303)
+
+
 @app.post("/sets/edit", response_class=RedirectResponse)
 def edit_set(
     request: Request,

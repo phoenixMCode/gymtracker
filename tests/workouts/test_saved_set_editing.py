@@ -70,3 +70,45 @@ def test_edit_selected_set_preserves_other_sets_and_completed_history():
         assert client.post('/sets/edit', data={**payload, 'load': ''}, follow_redirects=False).status_code == 303
         client.post('/sets/undo', data={'csrf_token': token, 'session_id': session['id']})
         assert client.post('/sets/edit', data={**payload, 'set_id': second['id']}).status_code == 404
+
+
+def test_delete_selected_set_is_scoped_and_updates_totals():
+    with TestClient(main.app) as client:
+        client.get('/workout')
+        token = client.cookies['csrf_token']
+        with connect(main.settings.database_path) as db, transaction(db):
+            exercise = db.execute('SELECT id FROM exercises LIMIT 1').fetchone()[0]
+            session = create_session(db, name='Delete selected')
+            first, _ = log_set(db, session['id'], exercise, 5, 40, 'kg', 'delete-first')
+            middle, _ = log_set(db, session['id'], exercise, 8, 50, 'kg', 'delete-middle')
+            last, _ = log_set(db, session['id'], exercise, 6, 30, 'kg', 'delete-last')
+            other = create_session(db, name='Other workout')
+            foreign, _ = log_set(db, other['id'], exercise, 7, 40, 'kg', 'delete-foreign')
+            record_set_effort(db, middle['id'], 8, 2)
+        payload = dict(csrf_token=token, session_id=session['id'], set_id=middle['id'])
+        page = client.get(f"/?session_id={session['id']}").text
+        assert 'formaction="/sets/delete"' in page and 'data-delete-set-button' in page
+        assert client.post('/sets/delete', data={**payload, 'csrf_token': 'bad'}).status_code == 403
+        assert client.post('/sets/delete', data={**payload, 'set_id': foreign['id']}).status_code == 404
+        assert client.post('/sets/delete', data={**payload, 'set_id': 999999}).status_code == 404
+        response = client.post('/sets/delete', data=payload, follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers['location'].endswith('#saved-sets')
+        page = client.get(response.headers['location']).text
+        assert f'data-set-id="{middle["id"]}"' not in page
+        assert f'data-set-id="{first["id"]}"' in page
+        assert f'data-set-id="{last["id"]}"' in page
+        assert 'data-logged-set-count>2<' in page
+        assert client.post('/sets/delete', data=payload).status_code == 404
+        with connect(main.settings.database_path) as db:
+            deleted = dict(db.execute('SELECT * FROM performed_sets WHERE id=?', (middle['id'],)).fetchone())
+            assert deleted['deleted_at'] is not None
+            for unchanged in (first, last, foreign):
+                assert dict(db.execute('SELECT * FROM performed_sets WHERE id=?', (unchanged['id'],)).fetchone()) == dict(unchanged)
+            assert db.execute('SELECT rpe FROM set_effort WHERE performed_set_id=?', (middle['id'],)).fetchone()[0] == 8
+        client.post(f'/sessions/{session["id"]}/complete', data={'csrf_token': token})
+        assert client.post('/sets/delete', data={**payload, 'set_id': first['id']}).status_code == 404
+        with connect(main.settings.database_path) as db:
+            totals = db.execute('SELECT * FROM session_totals WHERE session_id=?', (session['id'],)).fetchone()
+            assert totals['total_reps'] == 11
+            assert totals['total_volume'] == 380

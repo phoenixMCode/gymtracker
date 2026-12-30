@@ -711,15 +711,20 @@
       originalSelect.addEventListener('change', () => loadSubstitutions(originalSelect.value));
     }
 
+    if (window.location.hash === '#saved-sets') page.querySelector('[data-session-history]').open = true;
     const undoForm = page.querySelector('[data-undo-form]');
     page.addEventListener('submit', event => {
       if (!event.target.matches('[data-edit-form], [data-undo-form]')) return;
       if (pending || submitting) {
         event.preventDefault();
         setSaveStatus('Resolve the pending save before changing logged sets.', 'failed');
-      } else {
-        saveCurrentDraft();
+        return;
       }
+      if (event.submitter?.matches('[data-delete-set-button]') && !window.confirm('Delete this saved set?')) {
+        event.preventDefault();
+        return;
+      }
+      saveCurrentDraft();
     });
     page.addEventListener('click', event => {
       if (event.target.closest('.saved-sets-link')) {
