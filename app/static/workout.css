@@ -281,7 +281,29 @@
   box-shadow: 0 -.3rem 1rem var(--shadow);
 }
 
-.workout-save-dock .save-set-button { margin-top: 0; }
+/* Reserve one quarter of the usable action-row width for the completion toggle. */
+.workout-dock-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  gap: .5rem;
+  align-items: stretch;
+}
+.workout-save-dock .save-set-button { margin: 0; min-width: 0; }
+.workout-dock-actions .complete-exercise-button {
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: .3rem .2rem;
+  font-size: .76rem;
+  font-weight: 750;
+  line-height: 1.18;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.workout-dock-actions .complete-exercise-button[aria-pressed="true"] {
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
 .workout-save-dock .set-save-status { text-align: center; }
 
 .workout-end-actions {

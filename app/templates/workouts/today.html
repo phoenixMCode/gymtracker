@@ -28,10 +28,7 @@
             </div>
             <ol class="workout-segments" aria-label="Workout exercises">
                 {% for exercise in exercises %}
-                {% set target = targets_by_exercise.get(exercise.id) %}
-                {% set exercise_sets = sets|selectattr('exercise_id','equalto',exercise.id)|list %}
-                {% set work_sets = exercise_sets|selectattr('set_kind','equalto','work')|list %}
-                {% set complete = target and target.target_sets is not none and work_sets|length >= target.target_sets %}
+                {% set complete = exercise.id in completed_exercise_ids %}
                 <li>
                     <button type="button" data-progress-exercise="{{ exercise.id }}"
                         aria-label="Go to {{ exercise.display_name }}"{% if complete %} data-complete="true"{% endif %}>
@@ -117,15 +114,17 @@
                         </div>
                     </div>
                 </details>
-                <div class="workout-save-dock" aria-label="Save current set">
-                    <button type="submit" class="primary save-set-button" data-save-button>Save set</button>
+                <div class="workout-save-dock" aria-label="Workout actions">
+                    <div class="workout-dock-actions">
+                        <button type="submit" class="primary save-set-button" data-save-button>Save Set</button>
+                        <button type="button" class="secondary complete-exercise-button" data-complete-exercise aria-pressed="false">Complete Exercise</button>
+                    </div>
                     <p class="set-save-status" data-set-status role="status" aria-live="polite">Ready to log your set.</p>
                 </div>
             </form>
 
             <a class="saved-sets-link" href="#saved-sets">View &amp; edit saved sets</a>
             <div class="exercise-complete-row">
-                <button type="button" class="secondary" data-complete-exercise hidden>Mark exercise complete</button>
                 <span class="muted" data-exercise-complete-status aria-live="polite"></span>
             </div>
         </section>

@@ -170,13 +170,22 @@
       }
     }
 
-    function persistExerciseCompletion(exerciseId, completed) {
+    async function persistExerciseCompletion(exerciseId, completed) {
       const token = page.querySelector('input[name="csrf_token"]')?.value;
-      fetch(`/sessions/${sessionId}/exercises/${exerciseId}/completion`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: new URLSearchParams({csrf_token: token, completed: String(completed)}),
-      }).catch(() => {});
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 15000);
+      try {
+        const response = await fetch(`/sessions/${sessionId}/exercises/${exerciseId}/completion`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: new URLSearchParams({csrf_token: token, completed: String(completed)}),
+          signal: controller.signal,
+        });
+        if (!response.ok || !(await response.json()).ok) throw new Error('Exercise completion was not confirmed.');
+      } finally {
+        window.clearTimeout(timeout);
+      }
     }
 
     function currentExercise() {
@@ -245,8 +254,24 @@
     }
 
     function exerciseIsComplete(exercise) {
-      if (exercise.targetSets !== null) return loggedWorkSets(exercise.id) >= exercise.targetSets;
       return state.completed.includes(exercise.id);
+    }
+
+    function allExercisesComplete() {
+      return exercises.length > 0 && exercises.every(exerciseIsComplete);
+    }
+
+    function updateDock() {
+      const complete = Boolean(currentExercise() && exerciseIsComplete(currentExercise()));
+      const finished = allExercisesComplete() && !pending;
+      saveButton.type = finished ? 'button' : 'submit';
+      saveButton.textContent = submitting ? 'Saving…' : pending ? 'Retry save' : finished ? 'Complete Workout' : 'Save Set';
+      saveButton.disabled = submitting || completing;
+      completeButton.disabled = Boolean(pending || submitting || completing);
+      completeButton.textContent = complete ? 'Mark Exercise Incomplete' : 'Complete Exercise';
+      completeButton.setAttribute('aria-pressed', String(complete));
+      const earlyFinish = finishForm.querySelector('.finish-workout-button');
+      if (earlyFinish) earlyFinish.hidden = finished;
     }
 
     function updateProgress() {
@@ -274,16 +299,10 @@
         mark.setAttribute('aria-label', complete ? `Set ${slot + 1} saved` : `Set ${slot + 1} not yet saved`);
         checkmarks.append(mark);
       }
-      if (target !== null) {
-        completeButton.hidden = true;
-        completeStatus.textContent = `${count} of ${target} work sets${exercise.fixedSets ? ' · fixed target' : ''}`;
-      } else {
-        completeButton.hidden = false;
-        const complete = state.completed.includes(exercise.id);
-        completeButton.textContent = complete ? 'Mark exercise incomplete' : 'Mark exercise complete';
-        completeButton.setAttribute('aria-pressed', String(complete));
-        completeStatus.textContent = `${count} work ${count === 1 ? 'set' : 'sets'} logged · adjustable`;
-      }
+      completeStatus.textContent = target !== null
+        ? `${count} of ${target} work sets${exercise.fixedSets ? ' · fixed target' : ''}`
+        : `${count} work ${count === 1 ? 'set' : 'sets'} logged · adjustable`;
+      updateDock();
     }
 
     function animateSavedSet(exerciseId) {
@@ -331,10 +350,8 @@
       else if (draft?.key) keyInput.value = draft.key;
       else if (keyExerciseId && keyExerciseId !== exercise.id) keyInput.value = makeIdempotencyKey();
       keyExerciseId = exercise.id;
-      setFieldsDisabled(Boolean(state.pending));
+      setFieldsDisabled(Boolean(state.pending || completing));
 
-      completeButton.disabled = exercise.targetSets !== null;
-      completeButton.hidden = exercise.targetSets !== null;
       completeStatus.textContent = '';
 
       const source = exercise.comparables;
@@ -352,8 +369,8 @@
     }
 
     function switchExercise(direction) {
-      if (state.pending) {
-        setSaveStatus('Retry the pending save before switching exercises.', 'failed');
+      if (state.pending || completing) {
+        setSaveStatus('Resolve the pending request before switching exercises.', 'failed');
         return;
       }
       saveCurrentDraft();
@@ -363,23 +380,29 @@
       renderExercise(exercises[nextIndex].id, direction);
     }
 
-    function applyExerciseCompletion() {
-      if (state.pending || hasDirtyDrafts()) {
-        setSaveStatus('Save or discard this draft before marking the exercise complete.', 'failed');
+    async function applyExerciseCompletion() {
+      if (completing || submitting || state.pending) {
+        setSaveStatus('Resolve the pending save before changing exercise completion.', 'failed');
         return;
       }
       const exercise = currentExercise();
-      if (!exercise || exercise.targetSets !== null) return;
-      if (state.completed.includes(exercise.id)) {
-        state.completed = state.completed.filter(id => id !== exercise.id);
-      } else {
-        state.completed.push(exercise.id);
+      if (!exercise) return;
+      const complete = !exerciseIsComplete(exercise);
+      if (complete && hasDirtyDrafts()) {
+        setSaveStatus('Save or discard your draft before completing the exercise.', 'failed');
+        return;
       }
-      persistState();
-      persistExerciseCompletion(exercise.id, state.completed.includes(exercise.id));
-      updateProgress();
-      if (state.completed.includes(exercise.id)) {
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      completing = true;
+      setFieldsDisabled(true);
+      updateDock();
+      try {
+        await persistExerciseCompletion(exercise.id, complete);
+        if (complete) state.completed.push(exercise.id);
+        else state.completed = state.completed.filter(id => id !== exercise.id);
+        persistState();
+        updateProgress();
+        setSaveStatus(complete ? (allExercisesComplete() ? 'All exercises complete.' : 'Exercise marked complete.') : 'Exercise marked incomplete.', 'saved');
+        if (complete && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           celebration?.classList.remove('is-celebrating');
           if (celebration) {
             void celebration.offsetWidth;
@@ -387,13 +410,20 @@
             window.setTimeout(() => celebration.classList.remove('is-celebrating'), 850);
           }
         }
-        setSaveStatus('Exercise marked complete.', 'saved');
-        const index = exercises.findIndex(item => item.id === exercise.id);
-        if (index < exercises.length - 1) {
-          window.setTimeout(() => {
-            if (!hasDirtyDrafts() && !form.querySelector('input:focus,select:focus,textarea:focus')) switchExercise(1);
-          }, 300);
+        if (complete && !allExercisesComplete() && currentExercise().id === exercise.id) {
+          const index = exercises.findIndex(item => item.id === exercise.id);
+          const next = [...exercises.slice(index + 1), ...exercises.slice(0, index)].find(item => !exerciseIsComplete(item));
+          if (next) {
+            saveCurrentDraft();
+            renderExercise(next.id, 1);
+          }
         }
+      } catch (error) {
+        setSaveStatus('Could not confirm exercise completion. Try again.', 'failed');
+      } finally {
+        completing = false;
+        setFieldsDisabled(Boolean(pending));
+        updateDock();
       }
     }
 
@@ -448,6 +478,7 @@
 
     let pending = state.pending || null;
     let submitting = false;
+    let completing = false;
     if (pending) {
       const reconciled = sets.some(set => set.idempotency_key === pending.key);
       if (reconciled) {
@@ -552,23 +583,11 @@
           discardButton.hidden = true;
         }
         keyInput.value = result.next_idempotency_key;
-        saveButton.textContent = 'Save set';
         setFieldsDisabled(false);
         setSaveStatus(result.created ? 'Set saved.' : 'Set was already saved; confirmed with the server.', 'saved');
         persistState();
         updateProgress();
         if (savedWorkSet) animateSavedSet(savedExercise);
-        const exercise = exercises.find(item => item.id === savedExercise);
-        const editing = form.querySelector('input:focus,select:focus,textarea:focus');
-        if (exercise?.targetSets !== null && exercise && loggedWorkSets(exercise.id) >= exercise.targetSets && !editing) {
-          setSaveStatus('Exercise complete.', 'saved');
-          const index = exercises.findIndex(item => item.id === exercise.id);
-          if (index >= 0 && index < exercises.length - 1) {
-            window.setTimeout(() => {
-              if (!hasDirtyDrafts() && !form.querySelector('input:focus,select:focus,textarea:focus')) switchExercise(1);
-            }, 350);
-          }
-        }
       } catch (error) {
         const message = error.name === 'AbortError'
           ? 'Save timed out; the server may have received it.'
@@ -579,14 +598,17 @@
       } finally {
         window.clearTimeout(timeout);
         submitting = false;
-        saveButton.disabled = false;
-        saveButton.textContent = pending ? 'Retry save' : 'Save set';
+        updateDock();
       }
     }
 
     form.addEventListener('submit', event => {
       event.preventDefault();
-      if (submitting) return;
+      if (submitting || completing) return;
+      if (!pending && allExercisesComplete()) {
+        setSaveStatus('Mark an exercise incomplete to log another set.', 'failed');
+        return;
+      }
       submitSet();
     });
 
@@ -612,14 +634,20 @@
     previousButton.addEventListener('click', () => switchExercise(-1));
     nextButton.addEventListener('click', () => switchExercise(1));
     progressSegments.forEach(segment => segment.addEventListener('click', () => {
-      if (pending) {
-        setSaveStatus('Retry the pending save before switching exercises.', 'failed');
+      if (pending || completing) {
+        setSaveStatus('Resolve the pending request before switching exercises.', 'failed');
         return;
       }
       saveCurrentDraft();
       renderExercise(segment.dataset.progressExercise);
     }));
     completeButton.addEventListener('click', applyExerciseCompletion);
+    saveButton.addEventListener('click', event => {
+      if (!pending && allExercisesComplete()) {
+        event.preventDefault();
+        finishForm.requestSubmit();
+      }
+    });
 
     const focusArea = page.querySelector('.workout-focus');
     let pointerStart = null;
@@ -715,7 +743,7 @@
     const undoForm = page.querySelector('[data-undo-form]');
     page.addEventListener('submit', event => {
       if (!event.target.matches('[data-edit-form], [data-undo-form]')) return;
-      if (pending || submitting) {
+      if (pending || submitting || completing) {
         event.preventDefault();
         setSaveStatus('Resolve the pending save before changing logged sets.', 'failed');
         return;
@@ -760,7 +788,7 @@
       setSaveStatus('Unsaved drafts discarded.', 'saved');
     });
     finishForm.addEventListener('submit', event => {
-      if (pending || submitting) {
+      if (pending || submitting || completing) {
         event.preventDefault();
         finishWarning.textContent = 'A set save is still pending or unconfirmed. Retry it before finishing.';
         finishWarning.hidden = false;
@@ -773,6 +801,7 @@
         finishWarning.textContent = 'You have unsaved set values. Save them, or explicitly discard the unsaved draft before finishing.';
         finishWarning.hidden = false;
         discardButton.hidden = false;
+        setSaveStatus('Unsaved set values. Mark the exercise incomplete to save, or discard the draft below.', 'failed');
         form.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
       }
     });
